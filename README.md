@@ -1,0 +1,80 @@
+# NotchTodo · Demo 0.0.2
+
+Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
+
+## 版本
+
+macOS / iOS / iPadOS 统一版本 **0.0.2**，构建号 **2**。初始 Demo 为 0.0.1；补丁递增第三位、常规版本递增第二位、breaking changes 递增第一位。版本唯一来源为 `Config/Version.xcconfig`。
+
+查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本，`./scripts/package.sh` 生成带版本号的 Mac 安装包。
+
+## 运行 Mac demo
+
+已构建的应用：`build/mac/Build/Products/Debug/NotchTodo.app`。
+
+```sh
+open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
+```
+
+`--demo` 会展开面板并打开完整窗口；仅在没有活动待办时添加示例。正常启动不自动添加示例。当前本机构建为 Apple Silicon 开发版。
+
+从源码构建和运行：
+
+```sh
+./scripts/run.sh
+```
+
+要求 Xcode（本轮验证版本 26.3），macOS 14+。首次构建不需要下载 Swift 包。应用的业务和界面使用 Swift；预览通过 WKWebView 加载随应用打包的 JavaScript 渲染资源。
+
+## 使用
+
+- 鼠标移入屏幕刘海区域平滑展开；移出后等待 260ms 再平滑收起。中途移回可连续反向，内容淡入淡出且保留输入和滚动位置。点击固定后可编辑，鼠标移出不会收起。系统启用「减少动态效果」时直接切换状态。
+- `⌘⇧Space` 展开/收起；快捷键可能与其他软件冲突，菜单栏始终提供入口。
+- 输入标题后回车添加；点击圆圈完成；点击标题打开详情。
+- 详情右上角切换编辑/预览，点击「完成」保存标题、笔记和完成状态。
+- 行内公式 `$E=mc^2$`，独立公式使用 `$$` 包围；支持标题、列表、代码和表格。
+- 行末菜单可置顶或删除。当前 demo 没有垃圾箱恢复界面，数据层保留删除标记。
+- 面板右上角展开按钮或菜单栏的「打开待办窗口」提供搜索与宽屏编辑。
+- `Esc` 或收起按钮折叠面板；退出使用菜单栏 NotchTodo 图标 → 退出 NotchTodo。
+- 有刘海时优先放置在有刘海的屏幕；无刘海显示器使用顶部胶囊。
+
+## iOS / iPadOS
+
+打开 `NotchTodo.xcodeproj`，选择 `NotchTodo-iOS` scheme 和目标模拟器，Run。最低 iOS / iPadOS 17。
+
+```sh
+./scripts/build.sh ios
+```
+
+真机运行需在 Signing & Capabilities 中选择自己的开发团队并设置合适的 bundle ID。仓库没有预置开发者账号。
+
+## 当前范围
+
+已实现：新增、编辑、完成/取消完成、置顶、删除、完整窗口搜索、本地持久化、Markdown/公式离线预览、macOS 面板、共享 iOS/iPadOS 界面。
+
+iCloud 已确定为后续方向，本版尚未同步，各端独立保存。LaTeX 指 KaTeX 支持的数学表达式，不是完整 TeX 文档编译。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
+
+Mac 本地数据：`~/Library/Application Support/NotchTodo/tasks.json`。iOS 数据位于应用私有 Application Support/NotchTodo。保存使用原子写入；读取失败不会覆盖原文件；写入失败不会在列表中假装保存成功。数据带 schema version、稳定 ID、更新时间和删除标记，便于之后迁移。
+
+## 结构
+
+- `NotchTodo/Core/`：模型、JSON 持久化、主线程状态管理。
+- `NotchTodo/Platform/`：Mac 面板、屏幕定位、菜单栏和全局快捷键。
+- `NotchTodo/Views/`：共享列表、编辑界面和 WebKit 预览。
+- `NotchTodo/Resources/Renderer/`：离线渲染器、字体与第三方许可证。
+- `scripts/generate_project.py`：可重复生成包含两个 target 和共享 scheme 的 Xcode 工程。
+- `docs/github-research.md`：同类项目调研及后续 iCloud 方案。
+
+## 验证
+
+```sh
+./scripts/test.sh
+```
+
+本轮验证：macOS Debug 与 iOS Simulator Debug 构建成功；Mac 实际启动，完成快速添加、状态切换、中文编辑保存和 Markdown/公式预览；iPhone 16 Pro / iOS 18.3 模拟器实际启动，确认列表与公式预览布局。持久化测试覆盖空标题、增改、完成与置顶、重启恢复、软删除、损坏文件保护、失败写入不更新内存。
+
+尚未实测 iPad 真机、多屏热插拔、所有全屏应用及 Intel Mac。没有 Apple Developer 签名、公证或 App Store 发布。
+
+## 第三方资源
+
+KaTeX 0.16.22（MIT）、marked 15.0.12（MIT）、DOMPurify 3.2.6（Apache-2.0 或 MPL-2.0）。原许可证随资源保留并打包进应用。应用未复制同类 App 的源码。渲染器限制外部资源、清理生成的 HTML，并关闭 KaTeX trust；发布前需再次审查依赖版本与安全更新。

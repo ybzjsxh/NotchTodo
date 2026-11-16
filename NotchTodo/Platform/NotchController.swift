@@ -1,0 +1,242 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+import Carbon
+import QuartzCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var controller: NotchController?
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        controller = NotchController(store: TodoStore())
+        controller?.start()
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
+final class NotchPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+@MainActor
+final class NotchState: ObservableObject {
+    @Published var expanded = false
+    @Published var pinned = false
+    @Published var cutoutHeight: CGFloat = 32
+    @Published var closedWidth: CGFloat = 210
+    @Published var expandedHeight: CGFloat = 490
+    @Published var progress: CGFloat = 0
+    var panelWidth: CGFloat { closedWidth + (420 - closedWidth) * progress }
+    var panelHeight: CGFloat { cutoutHeight + 10 + (expandedHeight - cutoutHeight - 10) * progress }
+}
+
+@MainActor
+final class NotchController: NSObject {
+    let store: TodoStore
+    let state = NotchState()
+    private var panel: NotchPanel!
+    private var statusItem: NSStatusItem!
+    private var mainWindow: NSWindow?
+    private var collapseTask: Task<Void, Never>?
+    private var animationTimer: Timer?
+    private var animationVelocity: CGFloat = 0
+    private var lastAnimationTime: CFTimeInterval = 0
+    private var screenFrame = NSRect.zero
+    private var hotkey: EventHotKeyRef?
+    private var handler: EventHandlerRef?
+    init(store: TodoStore) { self.store = store }
+
+    func start() {
+        panel = NotchPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        panel.isFloatingPanel = true
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        let hosting = NSHostingView(rootView: NotchView(state: state, onHover: hover, onToggle: toggle, onWindow: openWindow, onClose: collapse).environmentObject(store).preferredColorScheme(.dark))
+        // Window geometry has one owner; SwiftUI must not resize it from intrinsic content size.
+        hosting.sizingOptions = []
+        panel.contentView = hosting
+        position()
+        panel.orderFrontRegardless()
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: "NotchTodo")
+        let menu = NSMenu()
+        menu.addItem(withTitle: "展开 / 收起刘海", action: #selector(toggle), keyEquivalent: "")
+        menu.addItem(withTitle: "打开待办窗口", action: #selector(openWindow), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出 NotchTodo", action: #selector(quit), keyEquivalent: "q")
+        for item in menu.items { item.target = self }
+        statusItem.menu = menu
+        NotificationCenter.default.addObserver(self, selector: #selector(position), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        registerHotkey()
+        if ProcessInfo.processInfo.arguments.contains("--demo") { if store.active.isEmpty { store.addExamples() }; openWindow(); expand(pinned: true) }
+    }
+    @objc private func quit() { NSApp.terminate(nil) }
+    @objc func toggle() {
+        if state.expanded && state.pinned { collapse() } else { expand(pinned: true) }
+    }
+    func hover(_ inside: Bool) {
+        collapseTask?.cancel()
+        if inside { if !state.expanded { expand(pinned: false) } }
+        else if !state.pinned {
+            collapseTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(260))
+                guard !Task.isCancelled else { return }
+                guard let self, !self.state.pinned,
+                      !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
+                self.collapse()
+            }
+        }
+    }
+    func expand(pinned: Bool) {
+        collapseTask?.cancel()
+        state.pinned = pinned
+        state.expanded = true
+        animateExpansion()
+        if pinned { panel.makeKeyAndOrderFront(nil) }
+    }
+    func collapse() {
+        guard panel.attachedSheet == nil else { return }
+        collapseTask?.cancel()
+        state.expanded = false
+        state.pinned = false
+        panel.resignKey()
+        animateExpansion()
+    }
+    @objc func position() {
+        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+        let inset = screen.safeAreaInsets.top
+        state.cutoutHeight = max(28, inset)
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            state.closedWidth = max(200, right.minX - left.maxX + 80)
+        } else { state.closedWidth = 210 }
+        state.expandedHeight = min(490, screen.visibleFrame.height - 20)
+        screenFrame = screen.frame
+        applyFrame()
+    }
+    private func applyFrame() {
+        // Keep the top edge and horizontal center attached to the hardware notch.
+        panel.setFrame(NSRect(x: screenFrame.midX - state.panelWidth / 2,
+                              y: screenFrame.maxY - state.panelHeight,
+                              width: state.panelWidth, height: state.panelHeight), display: true)
+    }
+    private func animateExpansion() {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            animationTimer?.invalidate()
+            animationTimer = nil
+            animationVelocity = 0
+            state.progress = state.expanded ? 1 : 0
+            applyFrame()
+            return
+        }
+        // Retarget an in-flight spring without resetting its position or velocity.
+        guard animationTimer == nil else { return }
+        lastAnimationTime = CACurrentMediaTime()
+        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.advanceAnimation() }
+        }
+        animationTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+    private func advanceAnimation() {
+        let now = CACurrentMediaTime()
+        let dt = now - lastAnimationTime
+        lastAnimationTime = now
+        let target: CGFloat = state.expanded ? 1 : 0
+        // Exact critically damped spring: no bounce, frame-rate independent,
+        // and continuous velocity when the pointer reverses direction.
+        let frequency: CGFloat = state.expanded ? 16 : 19
+        let displacement = state.progress - target
+        let coefficient = animationVelocity + frequency * displacement
+        let decay = exp(-frequency * dt)
+        let next = target + (displacement + coefficient * dt) * decay
+        animationVelocity = (animationVelocity - frequency * coefficient * dt) * decay
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            state.progress = min(1, max(0, next))
+            if abs(state.progress - target) < 0.0005 && abs(animationVelocity) < 0.008 {
+                state.progress = target
+                animationVelocity = 0
+                animationTimer?.invalidate()
+                animationTimer = nil
+            }
+            applyFrame()
+        }
+    }
+    @objc func openWindow() {
+        if mainWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.title = "NotchTodo"
+            window.minSize = NSSize(width: 440, height: 520)
+            window.titlebarAppearsTransparent = true
+            window.backgroundColor = NSColor(Theme.background)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: TodoListView().environmentObject(store).preferredColorScheme(.dark).tint(Theme.accent))
+            window.center()
+            mainWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        mainWindow?.makeKeyAndOrderFront(nil)
+    }
+    private func registerHotkey() {
+        var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let pointer = Unmanaged.passUnretained(self).toOpaque()
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, data in
+            guard let data else { return noErr }
+            let controller = Unmanaged<NotchController>.fromOpaque(data).takeUnretainedValue()
+            Task { @MainActor in controller.toggle() }
+            return noErr
+        }, 1, &event, pointer, &handler)
+        let id = EventHotKeyID(signature: 0x4E544F44, id: 1)
+        RegisterEventHotKey(UInt32(kVK_Space), UInt32(cmdKey | shiftKey), id, GetApplicationEventTarget(), 0, &hotkey)
+    }
+}
+
+struct NotchView: View {
+    @ObservedObject var state: NotchState
+    @EnvironmentObject var store: TodoStore
+    let onHover: (Bool) -> Void
+    let onToggle: () -> Void
+    let onWindow: () -> Void
+    let onClose: () -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                Spacer(minLength: 100)
+                Text("\(store.remaining)").font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.accent)
+            }.padding(.horizontal, 18).frame(width: state.panelWidth, height: state.cutoutHeight + 10 * (1 - state.progress)).contentShape(Rectangle()).onTapGesture(perform: onToggle)
+            VStack(spacing: 0) {
+                HStack {
+                    Text("notch").font(.system(size: 18, weight: .semibold, design: .rounded)) + Text("todo").font(.system(size: 18, weight: .light, design: .rounded)).foregroundColor(Theme.accent)
+                    Spacer()
+                    Button(action: onToggle) { Image(systemName: state.pinned ? "pin.fill" : "pin") }.help("固定面板以编辑")
+                    Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("打开完整窗口")
+                    Button(action: onClose) { Image(systemName: "chevron.up") }.help("收起")
+                }.font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
+                TodoListView(compact: true)
+                    .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
+            }
+            // Keep text layout stable while revealing it through the growing panel.
+            // Retaining this view also preserves scroll position and draft input.
+            .frame(width: 420, height: state.expandedHeight - state.cutoutHeight)
+            .opacity(Double(max(0, min(1, (state.progress - 0.18) / 0.82))))
+            .offset(y: -8 * (1 - state.progress))
+            .allowsHitTesting(state.expanded && state.progress > 0.85)
+            .accessibilityHidden(!state.expanded)
+        }
+        .frame(width: state.panelWidth, height: state.panelHeight, alignment: .top)
+        .background(Color.black)
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22))
+        .onHover(perform: onHover)
+        .onExitCommand(perform: onClose)
+    }
+}
+#endif

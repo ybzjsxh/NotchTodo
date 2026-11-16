@@ -1,0 +1,47 @@
+# 版本管理
+
+## 两端统一版本
+
+macOS、iOS 和 iPadOS 使用同一产品版本和构建号，统一发布记录；CHANGELOG 按平台注明实际改动。仅 macOS 改动也可以发布新的统一版本，iOS 的功能不必同时变化。
+
+唯一来源是 `Config/Version.xcconfig`，两个 target 的 Debug / Release 配置都引用它。不要在 Xcode target 或工程生成脚本中覆盖版本号。重新生成工程不会重置版本。
+
+## 版本规则
+
+| 变更类型 | 递增位置 | 当前版本起的示例 |
+| --- | --- | --- |
+| 小修、体验优化、补丁 | 第三位 PATCH | 0.0.2 → 0.0.3 |
+| 常规功能版本 | 第二位 MINOR，第三位归零 | 0.0.2 → 0.1.0 |
+| 破坏性变更 | 第一位 MAJOR，后两位归零 | 0.0.2 → 1.0.0 |
+
+破坏性变更包括不兼容的数据格式、无法兼容的导入导出接口、跨设备同步协议或核心使用方式变化。即使第一位是 0，也遵循上述规则，不借用“0.x 可任意破坏兼容”的例外。
+
+`CURRENT_PROJECT_VERSION` 是两端共用、单调递增的整数构建号，每次版本递增时加一；同一版本重新分发构建时可只递增构建号。普通本地编译不自动改号。
+
+```sh
+python3 scripts/version.py show
+python3 scripts/version.py show --build
+python3 scripts/version.py bump patch --dry-run
+python3 scripts/version.py bump minor
+python3 scripts/version.py bump major
+python3 scripts/version.py bump build
+```
+
+最后三个 bump 命令是不同场景的示例，不要依次运行。版本脚本只修改配置，不自动提交、打标签或发布。
+
+## Git 与发布
+
+- 当前从首个真实快照开始建立 `v0.0.2` 注释标签。
+- `0.0.1` 仅记录历史交付；因为没有对应历史提交，不补造该版本的 Git 标签。
+- 后续功能开发使用 `codex/` 前缀分支，按有意义的改动提交。
+- 交付版本时先更新版本和 CHANGELOG，完成构建验证，再提交并创建 `vX.Y.Z` 注释标签。已发布标签不移动、不覆盖。
+- 构建产物、个人 Xcode 配置和运行数据不提交；第三方渲染资源与许可证随源代码管理。
+- 本地 Git 提交和标签不等于远程发布；推送或创建 GitHub Release 另行执行。
+
+## 打包
+
+```sh
+./scripts/package.sh
+```
+
+脚本构建 Mac 版本，核对 App 内的版本号与构建号，再生成 `build/demo/NotchTodo-X.Y.Z-macOS.zip`；同时更新兼容入口 `NotchTodo-demo.zip`。iOS 用 `./scripts/build.sh ios` 构建模拟器版本，真机分发需配置开发团队。
