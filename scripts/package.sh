@@ -1,6 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
-cd "${0:A:h:h}"
+# Resolve the project root relative to this script.
+cd -- "$(dirname -- "$0")/.."
 ./scripts/build.sh mac
 release_version=$(python3 scripts/version.py show)
 release_build=$(python3 scripts/version.py show --build)
@@ -12,4 +13,4 @@ mkdir -p build/demo
 archive_path="build/demo/NotchTodo-${release_version}-macOS.zip"
 ditto -c -k --sequesterRsrc --keepParent "$app_path" "$archive_path"
 cp "$archive_path" build/demo/NotchTodo-demo.zip
-print "Packaged $archive_path (build $release_build)"
+printf 'Packaged %s (build %s)\n' "$archive_path" "$release_build"
