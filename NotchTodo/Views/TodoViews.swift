@@ -105,6 +105,7 @@ struct TodoListView: View {
             }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 8)
                 .foregroundStyle(showCompleted == completed ? Theme.accent : Color.gray)
                 .background(showCompleted == completed ? Theme.accent.opacity(0.09) : .clear, in: Capsule())
+                .contentShape(Capsule())
         }.buttonStyle(.plain)
     }
     private func add() {

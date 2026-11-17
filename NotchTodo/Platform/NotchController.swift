@@ -215,14 +215,15 @@ struct NotchView: View {
             }.padding(.horizontal, 18).frame(width: state.panelWidth, height: state.cutoutHeight + 10 * (1 - state.progress)).contentShape(Rectangle()).onTapGesture(perform: onToggle)
             VStack(spacing: 0) {
                 HStack {
-                    Text("notch").font(.system(size: 18, weight: .semibold, design: .rounded)) + Text("todo").font(.system(size: 18, weight: .light, design: .rounded)).foregroundColor(Theme.accent)
+                    // Text("notch").font(.system(size: 18, weight: .semibold, design: .rounded)) + Text("todo").font(.system(size: 18, weight: .light, design: .rounded)).foregroundColor(Theme.accent)
+                    Text("notch").font(Font.custom("Poppins", size: 16, relativeTo: .body)) + Text("todo").font(Font.custom("Poppins", size: 16, relativeTo: .body)).foregroundColor(Theme.accent)
                     Spacer()
                     Button(action: onToggle) { Image(systemName: state.pinned ? "pin.fill" : "pin") }.help("固定面板以编辑")
                     Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("打开完整窗口")
                     Button(action: onClose) { Image(systemName: "chevron.up") }.help("收起")
                 }.font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
                 TodoListView(compact: true)
-                    .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
+                //     .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
             }
             // Keep text layout stable while revealing it through the growing panel.
             // Retaining this view also preserves scroll position and draft input.
