@@ -1,24 +1,28 @@
 // !$*UTF8*$!
 { archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
 044D3958EE3FE7EE9600FD4B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/App/NotchTodoApp.swift"; sourceTree = "<group>"; };
+9AEBAA9C8AE08EFB6B9204E9 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Core/AppSettings.swift"; sourceTree = "<group>"; };
 FFF3511E7DC7E4EBB092AF86 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Core/TodoItem.swift"; sourceTree = "<group>"; };
 3F080AEDE26759D2AEA1274B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Core/TodoStore.swift"; sourceTree = "<group>"; };
 B8C137995C4A90E650D5A710 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Platform/NotchController.swift"; sourceTree = "<group>"; };
 65C8009BFF3E83582FEA845C = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Views/MarkdownPreview.swift"; sourceTree = "<group>"; };
+8A783AEB448CA23C4ABA9A2B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Views/SettingsView.swift"; sourceTree = "<group>"; };
 67ADBB2283B78DAE99F70B08 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Views/Theme.swift"; sourceTree = "<group>"; };
 862FB582CF35E26ADC98921A = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotchTodo/Views/TodoViews.swift"; sourceTree = "<group>"; };
 06AF1E0DA7AA5EDF413FCACE = { isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/Renderer; sourceTree = "<group>"; };
 89183CCC37ACFA64DC439E14 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>"; };
 4E6B319F4392BB2B5D504ED5 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = "NotchTodo.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 F9EA68B6A92CD9304E11B325 = { isa = PBXBuildFile; fileRef = 044D3958EE3FE7EE9600FD4B; };
+03025C26B4CF7949435612E0 = { isa = PBXBuildFile; fileRef = 9AEBAA9C8AE08EFB6B9204E9; };
 AABC789B70F951CBC29C4997 = { isa = PBXBuildFile; fileRef = FFF3511E7DC7E4EBB092AF86; };
 D7BA9E92DB1C74796D47BC78 = { isa = PBXBuildFile; fileRef = 3F080AEDE26759D2AEA1274B; };
 135B1C280A2EFF401A8C27BD = { isa = PBXBuildFile; fileRef = B8C137995C4A90E650D5A710; };
 C51C33773CD0962E746DDE73 = { isa = PBXBuildFile; fileRef = 65C8009BFF3E83582FEA845C; };
+90FE421B95D260F79F0A0EE4 = { isa = PBXBuildFile; fileRef = 8A783AEB448CA23C4ABA9A2B; };
 5433AEBF3EC9A37EBBE2FFD3 = { isa = PBXBuildFile; fileRef = 67ADBB2283B78DAE99F70B08; };
 C460071D9A5B6733BAF579E0 = { isa = PBXBuildFile; fileRef = 862FB582CF35E26ADC98921A; };
 2AD24702BD8E30F07AFB4572 = { isa = PBXBuildFile; fileRef = 06AF1E0DA7AA5EDF413FCACE; };
-918FA99255B5FA98E45654B1 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F9EA68B6A92CD9304E11B325,AABC789B70F951CBC29C4997,D7BA9E92DB1C74796D47BC78,135B1C280A2EFF401A8C27BD,C51C33773CD0962E746DDE73,5433AEBF3EC9A37EBBE2FFD3,C460071D9A5B6733BAF579E0,); runOnlyForDeploymentPostprocessing = 0; };
+918FA99255B5FA98E45654B1 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F9EA68B6A92CD9304E11B325,03025C26B4CF7949435612E0,AABC789B70F951CBC29C4997,D7BA9E92DB1C74796D47BC78,135B1C280A2EFF401A8C27BD,C51C33773CD0962E746DDE73,90FE421B95D260F79F0A0EE4,5433AEBF3EC9A37EBBE2FFD3,C460071D9A5B6733BAF579E0,); runOnlyForDeploymentPostprocessing = 0; };
 CDB14E76E5AD88DD3AB700D7 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (2AD24702BD8E30F07AFB4572,); runOnlyForDeploymentPostprocessing = 0; };
 583928B8051D6E9A5DDFD818 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 7839FD2BEDADD2341F7AE0A6 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 89183CCC37ACFA64DC439E14; buildSettings = { PRODUCT_NAME = "NotchTodo"; PRODUCT_BUNDLE_IDENTIFIER = "dev.notchtodo.demo"; SDKROOT = macosx; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic; ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_KEY_LSUIElement = YES; }; };
@@ -27,14 +31,16 @@ CDB14E76E5AD88DD3AB700D7 = { isa = PBXResourcesBuildPhase; buildActionMask = 214
 65BC8E5AEF8E9816FDA774B5 = { isa = PBXNativeTarget; name = "NotchTodo"; productName = "NotchTodo"; productReference = 4E6B319F4392BB2B5D504ED5; productType = "com.apple.product-type.application"; buildConfigurationList = 403D3214AE5F87DF7A4690F3; buildPhases = (918FA99255B5FA98E45654B1,583928B8051D6E9A5DDFD818,CDB14E76E5AD88DD3AB700D7,); buildRules = (); dependencies = (); };
 113CFDA8DA62CA56ABE48D08 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = "NotchTodo-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 C13688B600F52E7F8FF481B0 = { isa = PBXBuildFile; fileRef = 044D3958EE3FE7EE9600FD4B; };
+C500B7C02534328102867D75 = { isa = PBXBuildFile; fileRef = 9AEBAA9C8AE08EFB6B9204E9; };
 32090DA2B6B6A166AB62A571 = { isa = PBXBuildFile; fileRef = FFF3511E7DC7E4EBB092AF86; };
 5E84307796B48542F2E8D8A5 = { isa = PBXBuildFile; fileRef = 3F080AEDE26759D2AEA1274B; };
 B875855EFA892695E5DD72DE = { isa = PBXBuildFile; fileRef = B8C137995C4A90E650D5A710; };
 97A9BE4050D5DEA72B085D28 = { isa = PBXBuildFile; fileRef = 65C8009BFF3E83582FEA845C; };
+61717BC4739E3FBC5CF0EA36 = { isa = PBXBuildFile; fileRef = 8A783AEB448CA23C4ABA9A2B; };
 52DA0DFAE88D993321CF93B1 = { isa = PBXBuildFile; fileRef = 67ADBB2283B78DAE99F70B08; };
 46B6A616FC6972B45AEE0476 = { isa = PBXBuildFile; fileRef = 862FB582CF35E26ADC98921A; };
 0358557413FDE0365587F352 = { isa = PBXBuildFile; fileRef = 06AF1E0DA7AA5EDF413FCACE; };
-7301B14E06D2B14799ECE636 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C13688B600F52E7F8FF481B0,32090DA2B6B6A166AB62A571,5E84307796B48542F2E8D8A5,B875855EFA892695E5DD72DE,97A9BE4050D5DEA72B085D28,52DA0DFAE88D993321CF93B1,46B6A616FC6972B45AEE0476,); runOnlyForDeploymentPostprocessing = 0; };
+7301B14E06D2B14799ECE636 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C13688B600F52E7F8FF481B0,C500B7C02534328102867D75,32090DA2B6B6A166AB62A571,5E84307796B48542F2E8D8A5,B875855EFA892695E5DD72DE,97A9BE4050D5DEA72B085D28,61717BC4739E3FBC5CF0EA36,52DA0DFAE88D993321CF93B1,46B6A616FC6972B45AEE0476,); runOnlyForDeploymentPostprocessing = 0; };
 BB896CE9E70475BF276D705B = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (0358557413FDE0365587F352,); runOnlyForDeploymentPostprocessing = 0; };
 DE4CDF9438B36F29F5405B2C = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 D75849FC24378F6B9B899E33 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 89183CCC37ACFA64DC439E14; buildSettings = { PRODUCT_NAME = "NotchTodo-iOS"; PRODUCT_BUNDLE_IDENTIFIER = "dev.notchtodo.demo"; SDKROOT = iphoneos; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic; ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; }; };
@@ -42,7 +48,7 @@ D75849FC24378F6B9B899E33 = { isa = XCBuildConfiguration; name = Debug; baseConfi
 FC5B5509CBE96ED005A26FA7 = { isa = XCConfigurationList; buildConfigurations = (D75849FC24378F6B9B899E33,95EC6172F90A1D9AF9991129,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 5BB7382D182ABA06AC4A83C2 = { isa = PBXNativeTarget; name = "NotchTodo-iOS"; productName = "NotchTodo-iOS"; productReference = 113CFDA8DA62CA56ABE48D08; productType = "com.apple.product-type.application"; buildConfigurationList = FC5B5509CBE96ED005A26FA7; buildPhases = (7301B14E06D2B14799ECE636,DE4CDF9438B36F29F5405B2C,BB896CE9E70475BF276D705B,); buildRules = (); dependencies = (); };
 FBDC4F23F93125BBEEAE800C = { isa = PBXGroup; name = Products; children = (4E6B319F4392BB2B5D504ED5,113CFDA8DA62CA56ABE48D08,); sourceTree = "<group>"; };
-B28B7AF69320201D1CF206EB = { isa = PBXGroup; children = (044D3958EE3FE7EE9600FD4B,FFF3511E7DC7E4EBB092AF86,3F080AEDE26759D2AEA1274B,B8C137995C4A90E650D5A710,65C8009BFF3E83582FEA845C,67ADBB2283B78DAE99F70B08,862FB582CF35E26ADC98921A,06AF1E0DA7AA5EDF413FCACE,89183CCC37ACFA64DC439E14,FBDC4F23F93125BBEEAE800C,); sourceTree = "<group>"; };
+B28B7AF69320201D1CF206EB = { isa = PBXGroup; children = (044D3958EE3FE7EE9600FD4B,9AEBAA9C8AE08EFB6B9204E9,FFF3511E7DC7E4EBB092AF86,3F080AEDE26759D2AEA1274B,B8C137995C4A90E650D5A710,65C8009BFF3E83582FEA845C,8A783AEB448CA23C4ABA9A2B,67ADBB2283B78DAE99F70B08,862FB582CF35E26ADC98921A,06AF1E0DA7AA5EDF413FCACE,89183CCC37ACFA64DC439E14,FBDC4F23F93125BBEEAE800C,); sourceTree = "<group>"; };
 89E1FD6268CC0F221A2BE178 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { CLANG_ENABLE_MODULES = YES; }; };
 E6DE6C99132752C914FEF632 = { isa = XCBuildConfiguration; name = Release; buildSettings = { CLANG_ENABLE_MODULES = YES; }; };
 862894B703A6DEDF96A9DD6C = { isa = XCConfigurationList; buildConfigurations = (89E1FD6268CC0F221A2BE178,E6DE6C99132752C914FEF632,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };

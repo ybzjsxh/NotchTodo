@@ -9,10 +9,10 @@ struct NotchTodoApp: App {
     #endif
     var body: some Scene {
         #if os(macOS)
-        Settings { Text("通过菜单栏打开 NotchTodo").padding() }
+        Settings { SettingsView() }
         #else
         WindowGroup {
-            TodoListView().environmentObject(store).preferredColorScheme(.dark).tint(Theme.accent)
+            TodoListView().environmentObject(store).modifier(AppStyle())
         }
         #endif
     }

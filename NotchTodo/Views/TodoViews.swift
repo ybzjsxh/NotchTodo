@@ -2,7 +2,10 @@ import SwiftUI
 
 struct TodoListView: View {
     @EnvironmentObject var store: TodoStore
+    @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.colorScheme) private var colorScheme
     var compact = false
+    @State private var showingSettings = false
     @State private var query = ""
     @State private var newTitle = ""
     @State private var showCompleted = false
@@ -22,7 +25,7 @@ struct TodoListView: View {
                         Text("今天，专注当下").font(.system(size: 30, weight: .semibold, design: .rounded))
                     }
                     Spacer()
-                    Image(systemName: "circle.hexagongrid.fill").font(.title).foregroundStyle(Theme.accent)
+                    Button { showingSettings = true } label: { Image(systemName: "gearshape").font(.title2) }.buttonStyle(.plain).accessibilityLabel("设置")
                 }
             }
             HStack(spacing: 6) {
@@ -39,7 +42,7 @@ struct TodoListView: View {
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
                     .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("添加待办")
-            }.padding(14).background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
+            }.padding(14).background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
             if !compact {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -79,7 +82,7 @@ struct TodoListView: View {
                                 Button("删除", systemImage: "trash", role: .destructive) { store.delete(item) }
                             } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 20, height: 20) }
                             .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("待办操作")
-                        }.padding(compact ? 12 : 16).background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
+                        }.padding(compact ? 12 : 16).background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
                     }
                 }
             }
@@ -91,8 +94,9 @@ struct TodoListView: View {
             }.foregroundStyle(.secondary)
         }
         .padding(compact ? 18 : 28)
-        .background(Theme.background)
-        .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store) }
+        .background(Theme.background(for: colorScheme))
+        .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store).modifier(AppStyle()) }
+        .sheet(isPresented: $showingSettings) { SettingsView(showsDone: true) }
         .alert("数据保存", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("知道了") { store.error = nil }
         } message: { Text(store.error ?? "") }
@@ -103,7 +107,7 @@ struct TodoListView: View {
                 Text(title)
                 Text("\(count)").font(.system(size: 10, weight: .semibold, design: .monospaced)).padding(.horizontal, 6).padding(.vertical, 3).background(Color.white.opacity(0.08), in: Capsule())
             }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 8)
-                .foregroundStyle(showCompleted == completed ? Theme.accent : Color.gray)
+                .foregroundStyle(showCompleted == completed ? (colorScheme == .dark ? Theme.accent : Color.primary) : Color.gray)
                 .background(showCompleted == completed ? Theme.accent.opacity(0.09) : .clear, in: Capsule())
                 .contentShape(Capsule())
         }.buttonStyle(.plain)
@@ -115,6 +119,8 @@ struct TodoListView: View {
 
 struct TodoEditor: View {
     @EnvironmentObject var store: TodoStore
+    @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @State var item: TodoItem
     @State private var preview = true
@@ -142,7 +148,7 @@ struct TodoEditor: View {
                 Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }.accessibilityLabel("删除待办")
             }.font(.caption)
         }
-        .padding(24).background(Theme.background).preferredColorScheme(.dark)
+        .padding(24).background(Theme.background(for: colorScheme))
         #if os(macOS)
         .frame(minWidth: 480, idealWidth: 600, minHeight: 420, idealHeight: 560)
         #endif

@@ -1,10 +1,10 @@
-# NotchTodo · Demo 0.0.2
+# NotchTodo · Demo 0.1.0
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.0.2**，构建号 **2**。初始 Demo 为 0.0.1；补丁递增第三位、常规版本递增第二位、breaking changes 递增第一位。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.1.0**，构建号 **3**。初始 Demo 为 0.0.1；补丁递增第三位、常规版本递增第二位、breaking changes 递增第一位。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本，`./scripts/package.sh` 生成带版本号的 Mac 安装包。
 
@@ -37,6 +37,16 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 - 面板右上角展开按钮或菜单栏的「打开待办窗口」提供搜索与宽屏编辑。
 - `Esc` 或收起按钮折叠面板；退出使用菜单栏 NotchTodo 图标 → 退出 NotchTodo。
 - 有刘海时优先放置在有刘海的屏幕；无刘海显示器使用顶部胶囊。
+
+## 设置
+
+点击 Mac 刘海面板或完整窗口的齿轮按钮，或菜单栏「设置…」打开设置；iOS/iPadOS 使用列表右上角齿轮。Mac 也支持 `⌘,`。
+
+- 主题色：叶绿、海蓝、鸢紫、玫红、暖橙。
+- 外观：跟随系统、浅色、深色。默认保持深色；刘海顶部始终黑色，内容区域与笔记预览跟随模式。
+- Mac 刘海：悬停展开开关、移出后的收起延迟（260/500/800ms）、平滑动画开关。
+- 设置即时生效，自动保存到当前设备的 UserDefaults；恢复默认不影响待办。
+- 当前设置不进行跨设备同步。
 
 ## iOS / iPadOS
 

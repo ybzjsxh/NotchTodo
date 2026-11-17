@@ -40,6 +40,7 @@ final class NotchController: NSObject {
     private var panel: NotchPanel!
     private var statusItem: NSStatusItem!
     private var mainWindow: NSWindow?
+    private var settingsWindow: NSWindow?
     private var collapseTask: Task<Void, Never>?
     private var animationTimer: Timer?
     private var animationVelocity: CGFloat = 0
@@ -58,7 +59,7 @@ final class NotchController: NSObject {
         panel.isFloatingPanel = true
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        let hosting = NSHostingView(rootView: NotchView(state: state, onHover: hover, onToggle: toggle, onWindow: openWindow, onClose: collapse).environmentObject(store).preferredColorScheme(.dark))
+        let hosting = NSHostingView(rootView: NotchView(state: state, onHover: hover, onToggle: toggle, onWindow: openWindow, onSettings: openSettings, onClose: collapse).environmentObject(store).modifier(AppStyle()))
         // Window geometry has one owner; SwiftUI must not resize it from intrinsic content size.
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -69,6 +70,7 @@ final class NotchController: NSObject {
         let menu = NSMenu()
         menu.addItem(withTitle: "展开 / 收起刘海", action: #selector(toggle), keyEquivalent: "")
         menu.addItem(withTitle: "打开待办窗口", action: #selector(openWindow), keyEquivalent: "")
+        menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出 NotchTodo", action: #selector(quit), keyEquivalent: "q")
         for item in menu.items { item.target = self }
@@ -83,10 +85,10 @@ final class NotchController: NSObject {
     }
     func hover(_ inside: Bool) {
         collapseTask?.cancel()
-        if inside { if !state.expanded { expand(pinned: false) } }
+        if inside { if AppSettings.shared.hoverEnabled && !state.expanded { expand(pinned: false) } }
         else if !state.pinned {
             collapseTask = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(260))
+                try? await Task.sleep(for: .milliseconds(AppSettings.shared.collapseDelay))
                 guard !Task.isCancelled else { return }
                 guard let self, !self.state.pinned,
                       !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
@@ -127,7 +129,7 @@ final class NotchController: NSObject {
                               width: state.panelWidth, height: state.panelHeight), display: true)
     }
     private func animateExpansion() {
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if !AppSettings.shared.animationsEnabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             animationTimer?.invalidate()
             animationTimer = nil
             animationVelocity = 0
@@ -178,12 +180,24 @@ final class NotchController: NSObject {
             window.titlebarAppearsTransparent = true
             window.backgroundColor = NSColor(Theme.background)
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: TodoListView().environmentObject(store).preferredColorScheme(.dark).tint(Theme.accent))
+            window.contentView = NSHostingView(rootView: TodoListView().environmentObject(store).modifier(AppStyle()))
             window.center()
             mainWindow = window
         }
         NSApp.activate(ignoringOtherApps: true)
         mainWindow?.makeKeyAndOrderFront(nil)
+    }
+    @objc func openSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 620), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = "NotchTodo 设置"
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: SettingsView())
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
     }
     private func registerHotkey() {
         var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -201,10 +215,12 @@ final class NotchController: NSObject {
 
 struct NotchView: View {
     @ObservedObject var state: NotchState
+    @ObservedObject private var settings = AppSettings.shared
     @EnvironmentObject var store: TodoStore
     let onHover: (Bool) -> Void
     let onToggle: () -> Void
     let onWindow: () -> Void
+    let onSettings: () -> Void
     let onClose: () -> Void
     var body: some View {
         VStack(spacing: 0) {
@@ -218,10 +234,11 @@ struct NotchView: View {
                     // Text("notch").font(.system(size: 18, weight: .semibold, design: .rounded)) + Text("todo").font(.system(size: 18, weight: .light, design: .rounded)).foregroundColor(Theme.accent)
                     Text("notch").font(Font.custom("Poppins", size: 16, relativeTo: .body)) + Text("todo").font(Font.custom("Poppins", size: 16, relativeTo: .body)).foregroundColor(Theme.accent)
                     Spacer()
+                    Button(action: onSettings) { Image(systemName: "gearshape") }.help("设置").accessibilityLabel("设置")
                     Button(action: onToggle) { Image(systemName: state.pinned ? "pin.fill" : "pin") }.help("固定面板以编辑")
                     Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("打开完整窗口")
                     Button(action: onClose) { Image(systemName: "chevron.up") }.help("收起")
-                }.font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
+                }.foregroundStyle(.white).font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
                 TodoListView(compact: true)
                 //     .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
             }

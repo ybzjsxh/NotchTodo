@@ -30,6 +30,26 @@ import Foundation
         let forbidden = TodoStore(url: root.appendingPathComponent("tasks.json/child.json"))
         precondition(forbidden.add(title: "cannot persist") == nil)
         precondition(forbidden.active.isEmpty && forbidden.error != nil)
+        let suite = "NotchTodoTests." + UUID().uuidString
+        let preferences = UserDefaults(suiteName: suite)!
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: preferences)
+        precondition(settings.appearance == .dark && settings.accent == .leaf)
+        settings.appearance = .light
+        settings.accent = .purple
+        settings.hoverEnabled = false
+        settings.collapseDelay = 800
+        settings.animationsEnabled = false
+        let restored = AppSettings(defaults: preferences)
+        precondition(restored.appearance == .light && restored.accent == .purple)
+        precondition(!restored.hoverEnabled && restored.collapseDelay == 800 && !restored.animationsEnabled)
+        restored.reset()
+        precondition(AppSettings(defaults: preferences).hoverEnabled)
+        preferences.set("invalid", forKey: "appearance")
+        preferences.set(-1, forKey: "collapseDelay")
+        let invalid = AppSettings(defaults: preferences)
+        precondition(invalid.appearance == .dark && invalid.collapseDelay == 260)
+        print("PASS: settings persistence, defaults, reset and invalid-value fallback")
         print("PASS: validation, CRUD, Unicode/Markdown round trip, restart persistence, soft deletion, corrupt-file protection, failed-write rollback")
     }
 }
