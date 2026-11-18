@@ -1,0 +1,58 @@
+import AppKit
+import WebKit
+
+@main
+struct MarkdownPreviewTests {
+    @MainActor
+    static func main() async throws {
+        _ = NSApplication.shared
+        var failure: String?
+        let coordinator = PreviewCoordinator(onError: { failure = $0 })
+        let view = coordinator.makeView(source: "# First\n\n$E=mc^2$", dark: false, accent: "#73B7FF")
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = view
+        precondition(view.alphaValue == 0, "Cold renderer must not be visible")
+
+        func waitForRender() async throws {
+            for _ in 0..<500 {
+                if let failure { fatalError(failure) }
+                if view.alphaValue == 1 { return }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            fatalError("Preview timed out")
+        }
+        func check(_ script: String, _ message: String) async throws {
+            let result = try await view.evaluateJavaScript(script)
+            precondition(result as? Bool == true, message)
+        }
+        try await waitForRender()
+        try await check("document.documentElement.dataset.appearance === 'light' && getComputedStyle(document.body).backgroundColor === 'rgba(0, 0, 0, 0)'", "Light theme and transparent background")
+        try await check("document.querySelector('h1').textContent === 'First' && document.querySelector('.katex') !== null && document.fonts.status === 'loaded'", "Markdown and formula fonts ready before reveal")
+        _ = try await view.evaluateJavaScript("window.retainedDocument = true")
+
+        coordinator.update("# Draft", isActive: false, dark: false, accent: "#73B7FF")
+        precondition(view.alphaValue == 0, "Stale content must be concealed")
+        try await check("document.querySelector('h1').textContent === 'First'", "Editing must defer rendering")
+        coordinator.update("# Draft", isActive: true, dark: false, accent: "#73B7FF")
+        try await waitForRender()
+        try await check("window.retainedDocument && document.querySelector('h1').textContent === 'Draft'", "Return to preview reuses the document")
+
+        coordinator.update("# Stale", isActive: true, dark: true, accent: "#BAE87D")
+        coordinator.update("# Latest\n\n<script>window.unsafe = true</script>", isActive: true, dark: false, accent: "#73B7FF")
+        try await waitForRender()
+        try await check("document.querySelector('h1').textContent === 'Latest' && document.documentElement.dataset.appearance === 'light' && !window.unsafe && !document.querySelector('#content script')", "Latest render wins and HTML remains sanitized")
+        _ = try await view.evaluateJavaScript("window.savedRender = window.renderNote; window.renderNote = () => { throw new Error('test failure'); }; true")
+        coordinator.update("# Failure", isActive: true, dark: false, accent: "#73B7FF")
+        for _ in 0..<500 {
+            if failure != nil { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        precondition(failure != nil && view.alphaValue == 0, "Render failure must report an error without revealing stale content")
+        _ = try await view.evaluateJavaScript("window.renderNote = window.savedRender; true")
+        failure = nil
+        coordinator.update("# Recovered", isActive: true, dark: false, accent: "#73B7FF")
+        try await waitForRender()
+        try await check("document.querySelector('h1').textContent === 'Recovered'", "Renderer recovers on subsequent content update")
+        print("PASS: cold reveal, theme, formula fonts, deferred editing, document reuse, rapid updates, sanitization, error reporting and recovery")
+    }
+}

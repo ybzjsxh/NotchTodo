@@ -136,11 +136,17 @@ struct TodoEditor: View {
             }
             TextField("待办标题", text: $item.title).font(.title2.weight(.semibold)).textFieldStyle(.plain)
             Divider()
-            if preview {
-                MarkdownPreview(source: item.notes.isEmpty ? "*还没有笔记，点击「编辑」写下想法。*" : item.notes)
-            } else {
-                Text("使用 Markdown；$…$ 行内公式，$$…$$ 块级公式").font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $item.notes).font(.system(size: 14, design: .monospaced)).scrollContentBackground(.hidden)
+            ZStack(alignment: .topLeading) {
+                MarkdownPreview(source: item.notes.isEmpty ? "*还没有笔记，点击「编辑」写下想法。*" : item.notes, isActive: preview)
+                    .opacity(preview ? 1 : 0)
+                    .allowsHitTesting(preview)
+                    .accessibilityHidden(!preview)
+                if !preview {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text("使用 Markdown；$…$ 行内公式，$$…$$ 块级公式").font(.caption).foregroundStyle(.secondary)
+                        TextEditor(text: $item.notes).font(.system(size: 14, design: .monospaced)).scrollContentBackground(.hidden)
+                    }
+                }
             }
             HStack {
                 Toggle("已完成", isOn: $item.isCompleted).toggleStyle(.checkboxCompat)
