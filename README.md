@@ -1,10 +1,10 @@
-# NotchTodo · Demo 0.1.0
+# NotchTodo · Demo 0.1.1
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.1.0**，构建号 **3**。初始 Demo 为 0.0.1；补丁递增第三位、常规版本递增第二位、breaking changes 递增第一位。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.1.1**，构建号 **4**。初始 Demo 为 0.0.1；补丁递增第三位、常规版本递增第二位、breaking changes 递增第一位。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本，`./scripts/package.sh` 生成带版本号的 Mac 安装包。
 
@@ -24,7 +24,7 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 ./scripts/run.sh
 ```
 
-要求 Xcode（本轮验证版本 26.3），macOS 14+。首次构建不需要下载 Swift 包。应用的业务和界面使用 Swift；预览通过 WKWebView 加载随应用打包的 JavaScript 渲染资源。
+要求 Xcode（本轮验证版本 26.3），macOS 14+。原生预览依赖 Swift 6.2 工具链，首次构建需下载 Swift 包，运行时离线可用。默认使用 MarkdownView + SwiftMath 原生显示正文和公式；详情「预览选项」提供兼容预览，使用随应用打包的 WebKit / KaTeX。
 
 ## 使用
 
@@ -62,7 +62,7 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 
 已实现：新增、编辑、完成/取消完成、置顶、删除、完整窗口搜索、本地持久化、Markdown/公式离线预览、macOS 面板、共享 iOS/iPadOS 界面。
 
-iCloud 已确定为后续方向，本版尚未同步，各端独立保存。LaTeX 指 KaTeX 支持的数学表达式，不是完整 TeX 文档编译。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
+iCloud 已确定为后续方向，本版尚未同步，各端独立保存。LaTeX 指数学表达式，不是完整 TeX 文档编译。默认原生引擎与 KaTeX 的命令覆盖有差异，复杂公式可切换「兼容预览」。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
 
 Mac 本地数据：`~/Library/Application Support/NotchTodo/tasks.json`。iOS 数据位于应用私有 Application Support/NotchTodo。保存使用原子写入；读取失败不会覆盖原文件；写入失败不会在列表中假装保存成功。数据带 schema version、稳定 ID、更新时间和删除标记，便于之后迁移。
 
@@ -70,7 +70,7 @@ Mac 本地数据：`~/Library/Application Support/NotchTodo/tasks.json`。iOS �
 
 - `NotchTodo/Core/`：模型、JSON 持久化、主线程状态管理。
 - `NotchTodo/Platform/`：Mac 面板、屏幕定位、菜单栏和全局快捷键。
-- `NotchTodo/Views/`：共享列表、编辑界面和 WebKit 预览。
+- `NotchTodo/Views/`：共享列表、编辑界面、原生预览和 WebKit 兼容预览。
 - `NotchTodo/Resources/Renderer/`：离线渲染器、字体与第三方许可证。
 - `scripts/generate_project.py`：可重复生成包含两个 target 和共享 scheme 的 Xcode 工程。
 - `docs/github-research.md`：同类项目调研及后续 iCloud 方案。
@@ -81,10 +81,14 @@ Mac 本地数据：`~/Library/Application Support/NotchTodo/tasks.json`。iOS �
 ./scripts/test.sh
 ```
 
-本轮验证：macOS Debug 与 iOS Simulator Debug 构建成功；Mac 实际启动，完成快速添加、状态切换、中文编辑保存和 Markdown/公式预览；iPhone 16 Pro / iOS 18.3 模拟器实际启动，确认列表与公式预览布局。持久化测试覆盖空标题、增改、完成与置顶、重启恢复、软删除、损坏文件保护、失败写入不更新内存。
+历史 Demo 验证：macOS Debug 与 iOS Simulator Debug 构建成功；Mac 实际启动，完成快速添加、状态切换、中文编辑保存和 Markdown/公式预览；iPhone 16 Pro / iOS 18.3 模拟器实际启动，确认列表与公式预览布局。持久化测试覆盖空标题、增改、完成与置顶、重启恢复、软删除、损坏文件保护、失败写入不更新内存。
+
+2026-11-18 原生预览改动：macOS Debug 构建、核心测试和 WebKit 兼容回归通过；Mac 实机检查了原生中文、行内/块级公式、任务列表、表格及兼容模式切换。当前 Xcode 缺少 iOS 26.2 平台组件，本轮 iOS 构建未完成。原生与旧实现的端到端首帧性能尚未进行同条件量化对比。
 
 尚未实测 iPad 真机、多屏热插拔、所有全屏应用及 Intel Mac。没有 Apple Developer 签名、公证或 App Store 发布。
 
 ## 第三方资源
 
-KaTeX 0.16.22（MIT）、marked 15.0.12（MIT）、DOMPurify 3.2.6（Apache-2.0 或 MPL-2.0）。原许可证随资源保留并打包进应用。应用未复制同类 App 的源码。渲染器限制外部资源、清理生成的 HTML，并关闭 KaTeX trust；发布前需再次审查依赖版本与安全更新。
+原生预览：MarkdownView（MIT，固定提交 `bc8f5fb`）、SwiftMath 1.7.3（MIT）、RichText 1.0.0（MIT）、Highlightr 2.3.0（MIT）、swift-markdown / swift-cmark 0.8.0。依赖锁定文件为 `NotchTodo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`，许可证随 Renderer 资源打包。
+
+兼容预览：KaTeX 0.16.22（MIT）、marked 15.0.12（MIT）、DOMPurify 3.2.6（Apache-2.0 或 MPL-2.0）。原许可证随资源保留并打包进应用。应用未复制同类 App 的源码。渲染器限制外部资源、清理生成的 HTML，并关闭 KaTeX trust；发布前需再次审查依赖版本与安全更新。

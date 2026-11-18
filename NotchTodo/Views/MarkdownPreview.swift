@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 // Keep the renderer mounted while the editor is visible.
-struct MarkdownPreview: View {
+struct WebMarkdownPreview: View {
     var source: String
     var isActive = true
     @State private var error: String?

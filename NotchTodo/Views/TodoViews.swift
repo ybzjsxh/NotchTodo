@@ -125,19 +125,31 @@ struct TodoEditor: View {
     @State var item: TodoItem
     @State private var preview = true
     @State private var confirmDelete = false
+    @State private var compatibilityPreview = false
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text(preview ? "待办详情" : "编辑待办").font(.headline)
                 Spacer()
                 Button { preview.toggle() } label: { Label(preview ? "编辑" : "预览", systemImage: preview ? "pencil" : "eye") }
+                Menu {
+                    Toggle("兼容预览（复杂公式）", isOn: $compatibilityPreview)
+                } label: { Image(systemName: "ellipsis.circle") }
+                .fixedSize()
+                .accessibilityLabel("预览选项")
                 Button("完成") { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
                     .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             TextField("待办标题", text: $item.title).font(.title2.weight(.semibold)).textFieldStyle(.plain)
             Divider()
             ZStack(alignment: .topLeading) {
-                MarkdownPreview(source: item.notes.isEmpty ? "*还没有笔记，点击「编辑」写下想法。*" : item.notes, isActive: preview)
+                Group {
+                    if compatibilityPreview {
+                        WebMarkdownPreview(source: previewSource, isActive: preview)
+                    } else {
+                        MarkdownPreview(source: previewSource, isActive: preview)
+                    }
+                }
                     .opacity(preview ? 1 : 0)
                     .allowsHitTesting(preview)
                     .accessibilityHidden(!preview)
@@ -166,6 +178,7 @@ struct TodoEditor: View {
             Button("保留编辑") { store.error = nil }
         } message: { Text(store.error ?? "") }
     }
+    private var previewSource: String { item.notes.isEmpty ? "*还没有笔记，点击「编辑」写下想法。*" : item.notes }
     private func saveAndDismiss() { store.update(item); if store.error == nil { dismiss() } }
 }
 
