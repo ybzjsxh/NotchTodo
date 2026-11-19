@@ -1,10 +1,10 @@
-# NotchTodo · Demo 0.2.0
+# NotchTodo · Demo 0.3.0
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.2.0**，构建号 **6**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.3.0**，构建号 **7**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本，`./scripts/package.sh` 生成带版本号的 Mac 安装包。
 
@@ -34,7 +34,8 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 - 按住行末的 ≡ 手柄拖动，半透明卡片会跟随移动。拖到同组另一条待办上松开即可保存顺序。搜索时只调整匹配项的位置。
 - 详情右上角切换编辑/预览，点击「完成」保存标题、笔记和完成状态。
 - 行内公式 `$E=mc^2$`，独立公式使用 `$$` 包围；支持标题、列表、代码和表格。
-- 行末菜单可置顶或删除。当前 demo 没有垃圾箱恢复界面，数据层保留删除标记。
+- 行末三点菜单可置顶或删除。Mac 触控板双指左滑露出红色「删除」，右滑露出蓝色「置顶」或「取消置顶」。反向滑动收起当前按钮。
+- 点击列表里的「删除」后，需要确认待办标题再删除。当前 demo 没有垃圾箱恢复界面，数据层保留删除标记。
 - 面板右上角展开按钮或菜单栏的「打开待办窗口」提供搜索与宽屏编辑。
 - `Esc` 或收起按钮折叠面板；退出使用菜单栏 NotchTodo 图标 → 退出 NotchTodo。
 - 有刘海时优先放置在有刘海的屏幕；无刘海显示器使用顶部胶囊。

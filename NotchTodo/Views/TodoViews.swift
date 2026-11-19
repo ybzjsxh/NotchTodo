@@ -1,4 +1,16 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+
+private enum TodoSwipeAction {
+    case pin, delete
+
+    var edge: Alignment { self == .pin ? .leading : .trailing }
+    var color: Color {
+        self == .pin ? Color(red: 0.13, green: 0.35, blue: 0.76) : Color(red: 0.76, green: 0.16, blue: 0.23)
+    }
+}
+#endif
 
 private struct TodoRowDrag {
     let id: UUID
@@ -23,9 +35,15 @@ struct TodoListView: View {
     @State private var newTitle = ""
     @State private var showCompleted = false
     @State private var selected: TodoItem?
+    @State private var pendingDeletion: TodoItem?
     @State private var rowFrames: [UUID: CGRect] = [:]
+#if os(macOS)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealedAction: (id: UUID, action: TodoSwipeAction)?
+#endif
     @GestureState private var drag: TodoRowDrag?
     @FocusState private var adding: Bool
+    private let listSpace = "todo-list"
 
     private var visible: [TodoItem] {
         store.active.filter { $0.isCompleted == showCompleted &&
@@ -102,15 +120,26 @@ struct TodoListView: View {
                             Menu {
                                 Button("编辑", systemImage: "pencil") { selected = item }
                                 Button(item.isPinned ? "取消置顶" : "置顶", systemImage: "pin") { store.pin(item) }
-                                Button("删除", systemImage: "trash", role: .destructive) { store.delete(item) }
+                                Button("删除", systemImage: "trash", role: .destructive) { pendingDeletion = item }
                             } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 20, height: 20) }
-                            .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("待办操作")
-                        }.padding(compact ? 12 : 16).background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                            .accessibilityLabel("待办操作")
+                        }
+                        .padding(compact ? 12 : 16)
+                        .background(Theme.surface(for: colorScheme))
+                        #if os(macOS)
+                        .background(Theme.background(for: colorScheme))
+                        .modifier(swipeActions(for: item))
+                        #else
                         .background {
                             if isDragging {
                                 RoundedRectangle(cornerRadius: 14).fill(Theme.background(for: colorScheme))
                             }
                         }
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        #endif
                         .compositingGroup()
                         .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
                         .opacity(isDragging ? 0.72 : 1)
@@ -118,13 +147,38 @@ struct TodoListView: View {
                         .zIndex(isDragging ? 1 : 0)
                         .background {
                             GeometryReader { geometry in
-                                Color.clear.preference(key: TodoRowFrames.self, value: [item.id: geometry.frame(in: .global)])
+                                Color.clear.preference(key: TodoRowFrames.self, value: [item.id: geometry.frame(in: .named(listSpace))])
                             }
                         }
                     }
                 }
             }
+            .coordinateSpace(name: listSpace)
             .onPreferenceChange(TodoRowFrames.self) { rowFrames = $0 }
+            #if os(macOS)
+            .background {
+                TodoSwipeMonitor(
+                    rowAt: { point in
+                        guard drag == nil else { return nil }
+                        return rowFrames.first(where: { $0.value.contains(point) })?.key
+                    },
+                    onSwipe: { id, action in
+                        if let revealedAction, revealedAction.id == id, revealedAction.action != action {
+                            setRevealedAction(nil)
+                        } else {
+                            setRevealedAction((id, action))
+                        }
+                    },
+                    onClick: { id in
+                        if let revealedAction, id != revealedAction.id { setRevealedAction(nil) }
+                    },
+                    onVerticalScroll: { setRevealedAction(nil) }
+                )
+            }
+            .onChange(of: visible.map(\.id)) { setRevealedAction(nil) }
+            .onChange(of: selected?.id) { setRevealedAction(nil) }
+            .onChange(of: drag?.id) { setRevealedAction(nil) }
+            #endif
             HStack {
                 Circle().fill(Theme.accent).frame(width: 5, height: 5)
                 Text("本地保存").font(.system(size: 10))
@@ -136,6 +190,17 @@ struct TodoListView: View {
         .background(Theme.background(for: colorScheme))
         .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store).modifier(AppStyle()) }
         .sheet(isPresented: $showingSettings) { SettingsView(showsDone: true) }
+        .alert("删除这条待办？", isPresented: Binding(
+            get: { pendingDeletion != nil },
+            set: { if !$0 { pendingDeletion = nil } }
+        ), presenting: pendingDeletion) { item in
+            Button("取消", role: .cancel) {}
+            Button("删除", role: .destructive) {
+                if let current = store.active.first(where: { $0.id == item.id }) { store.delete(current) }
+            }
+        } message: { item in
+            Text(item.title)
+        }
         .alert("数据保存", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("知道了") { store.error = nil }
         } message: { Text(store.error ?? "") }
@@ -147,7 +212,7 @@ struct TodoListView: View {
                     rowFrames[$0.id]?.insetBy(dx: 0, dy: -4).contains(point) == true
             }?.id
         }
-        return DragGesture(minimumDistance: 3, coordinateSpace: .global)
+        return DragGesture(minimumDistance: 3, coordinateSpace: .named(listSpace))
             .updating($drag) { value, drag, _ in
                 drag = TodoRowDrag(id: source.id, translation: value.translation)
             }
@@ -157,6 +222,25 @@ struct TodoListView: View {
                 }
             }
     }
+
+    #if os(macOS)
+    private func setRevealedAction(_ action: (id: UUID, action: TodoSwipeAction)?) {
+        guard revealedAction?.id != action?.id || revealedAction?.action != action?.action else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+            revealedAction = action
+        }
+    }
+
+    private func swipeActions(for item: TodoItem) -> some ViewModifier {
+        TodoSwipeActions(action: revealedAction?.id == item.id ? revealedAction?.action : nil, isPinned: item.isPinned) { action in
+            setRevealedAction(nil)
+            switch action {
+            case .pin: store.pin(item)
+            case .delete: pendingDeletion = item
+            }
+        }
+    }
+    #endif
 
     private func filterButton(_ title: String, count: Int, completed: Bool) -> some View {
         Button { showCompleted = completed } label: {
@@ -180,6 +264,115 @@ struct TodoListView: View {
         if store.add(title: newTitle) != nil { newTitle = ""; showCompleted = false; adding = true }
     }
 }
+
+#if os(macOS)
+private struct TodoSwipeActions: ViewModifier {
+    let action: TodoSwipeAction?
+    let isPinned: Bool
+    let perform: (TodoSwipeAction) -> Void
+    private let buttonWidth: CGFloat = 88
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: action.map { $0 == .pin ? buttonWidth : -buttonWidth } ?? 0)
+            .background {
+                if let action {
+                    Button { perform(action) } label: {
+                        Label(
+                            action == .delete ? "删除" : (isPinned ? "取消置顶" : "置顶"),
+                            systemImage: action == .delete ? "trash" : (isPinned ? "pin.slash" : "pin.fill")
+                        )
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: buttonWidth)
+                        .frame(maxHeight: .infinity)
+                        .background(action.color)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, alignment: action.edge)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
+    }
+}
+
+private struct TodoSwipeMonitor: NSViewRepresentable {
+    let rowAt: (CGPoint) -> UUID?
+    let onSwipe: (UUID, TodoSwipeAction) -> Void
+    let onClick: (UUID?) -> Void
+    let onVerticalScroll: () -> Void
+
+    func makeNSView(context: Context) -> MonitorView { MonitorView() }
+
+    func updateNSView(_ view: MonitorView, context: Context) {
+        view.input = self
+    }
+
+    final class MonitorView: NSView {
+        var input: TodoSwipeMonitor?
+        private var monitor: Any?
+        private var swipeRow: UUID?
+        private var travel = CGSize.zero
+        private var handledSwipe = false
+        override var isFlipped: Bool { true }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            swipeRow = nil
+            handledSwipe = false
+            if newWindow != nil {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown, .rightMouseDown]) { [weak self] event in
+                    guard let self else { return event }
+                    return self.handle(event)
+                }
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        private func handle(_ event: NSEvent) -> NSEvent? {
+            guard let window, event.window === window, window.attachedSheet == nil, let input else { return event }
+            let point = convert(event.locationInWindow, from: nil)
+            if event.type != .scrollWheel {
+                input.onClick(visibleRect.contains(point) ? input.rowAt(point) : nil)
+                return event
+            }
+            guard event.hasPreciseScrollingDeltas else { return event }
+            if !event.momentumPhase.isEmpty { return handledSwipe ? nil : event }
+            if event.phase == .began {
+                swipeRow = visibleRect.contains(point) ? input.rowAt(point) : nil
+                travel = .zero
+                handledSwipe = false
+            }
+            if event.phase == .ended || event.phase == .cancelled {
+                swipeRow = nil
+                return event
+            }
+            if handledSwipe && event.phase == .changed { return nil }
+            guard let swipeRow, event.phase == .began || event.phase == .changed else { return event }
+
+            // Match finger movement regardless of the user's scroll direction preference.
+            travel.width += event.scrollingDeltaX * (event.isDirectionInvertedFromDevice ? 1 : -1)
+            travel.height += event.scrollingDeltaY
+            let horizontal = abs(travel.width)
+            let vertical = abs(travel.height)
+            guard max(horizontal, vertical) >= 20 else { return event }
+            self.swipeRow = nil
+            guard horizontal > vertical * 1.5 else {
+                input.onVerticalScroll()
+                return event
+            }
+            handledSwipe = true
+            input.onSwipe(swipeRow, travel.width > 0 ? .pin : .delete)
+            return nil
+        }
+    }
+}
+#endif
 
 struct TodoEditor: View {
     @EnvironmentObject var store: TodoStore
