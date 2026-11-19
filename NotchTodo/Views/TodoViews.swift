@@ -1,5 +1,17 @@
 import SwiftUI
 
+private struct TodoRowDrag {
+    let id: UUID
+    let translation: CGSize
+}
+
+private struct TodoRowFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
 struct TodoListView: View {
     @EnvironmentObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
@@ -11,6 +23,8 @@ struct TodoListView: View {
     @State private var newTitle = ""
     @State private var showCompleted = false
     @State private var selected: TodoItem?
+    @State private var rowFrames: [UUID: CGRect] = [:]
+    @GestureState private var drag: TodoRowDrag?
     @FocusState private var adding: Bool
 
     private var visible: [TodoItem] {
@@ -63,6 +77,7 @@ struct TodoListView: View {
                         }.frame(maxWidth: .infinity).padding(.vertical, compact ? 22 : 65)
                     }
                     ForEach(visible) { item in
+                        let isDragging = drag?.id == item.id
                         HStack(alignment: .top, spacing: 12) {
                             Button { store.toggle(item) } label: {
                                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
@@ -77,6 +92,13 @@ struct TodoListView: View {
                                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                             if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Theme.accent) }
+                            Image(systemName: "line.3.horizontal")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
+                                .highPriorityGesture(reorderGesture(for: item))
+                                .accessibilityLabel("拖动排序")
+                                .help("拖到同组待办上调整顺序")
                             Menu {
                                 Button("编辑", systemImage: "pencil") { selected = item }
                                 Button(item.isPinned ? "取消置顶" : "置顶", systemImage: "pin") { store.pin(item) }
@@ -84,9 +106,25 @@ struct TodoListView: View {
                             } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 20, height: 20) }
                             .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("待办操作")
                         }.padding(compact ? 12 : 16).background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
+                        .background {
+                            if isDragging {
+                                RoundedRectangle(cornerRadius: 14).fill(Theme.background(for: colorScheme))
+                            }
+                        }
+                        .compositingGroup()
+                        .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
+                        .opacity(isDragging ? 0.72 : 1)
+                        .offset(isDragging ? drag?.translation ?? .zero : .zero)
+                        .zIndex(isDragging ? 1 : 0)
+                        .background {
+                            GeometryReader { geometry in
+                                Color.clear.preference(key: TodoRowFrames.self, value: [item.id: geometry.frame(in: .global)])
+                            }
+                        }
                     }
                 }
             }
+            .onPreferenceChange(TodoRowFrames.self) { rowFrames = $0 }
             HStack {
                 Circle().fill(Theme.accent).frame(width: 5, height: 5)
                 Text("本地保存").font(.system(size: 10))
@@ -102,6 +140,24 @@ struct TodoListView: View {
             Button("知道了") { store.error = nil }
         } message: { Text(store.error ?? "") }
     }
+    private func reorderGesture(for source: TodoItem) -> some Gesture {
+        func target(at point: CGPoint) -> UUID? {
+            visible.first {
+                $0.isPinned == source.isPinned && $0.id != source.id &&
+                    rowFrames[$0.id]?.insetBy(dx: 0, dy: -4).contains(point) == true
+            }?.id
+        }
+        return DragGesture(minimumDistance: 3, coordinateSpace: .global)
+            .updating($drag) { value, drag, _ in
+                drag = TodoRowDrag(id: source.id, translation: value.translation)
+            }
+            .onEnded { value in
+                if let destination = target(at: value.location) {
+                    _ = store.move(source.id, to: destination, visibleIDs: Set(visible.map(\.id)))
+                }
+            }
+    }
+
     private func filterButton(_ title: String, count: Int, completed: Bool) -> some View {
         Button { showCompleted = completed } label: {
             HStack(spacing: 8) {

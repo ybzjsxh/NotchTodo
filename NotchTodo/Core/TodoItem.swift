@@ -12,7 +12,7 @@ struct TodoItem: Identifiable, Codable, Equatable {
 }
 
 struct TodoArchive: Codable {
-    var version = 1
+    var version = 2
     var items: [TodoItem]
 }
 
@@ -21,8 +21,11 @@ struct TodoRepository {
     func load() throws -> [TodoItem] {
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
         let archive = try JSONDecoder().decode(TodoArchive.self, from: Data(contentsOf: url))
-        guard archive.version == 1 else { throw CocoaError(.fileReadUnknown) }
-        return archive.items
+        switch archive.version {
+        case 1: return archive.items.sorted { $0.createdAt > $1.createdAt }
+        case 2: return archive.items
+        default: throw CocoaError(.fileReadUnknown)
+        }
     }
     func save(_ items: [TodoItem]) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -5,6 +5,7 @@ import Foundation
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("tasks.json")
+        try checkOrdering(at: root.appendingPathComponent("order.json"))
         let store = TodoStore(url: url)
         precondition(store.add(title: " \n ") == nil)
         let id = store.add(title: "  中文待办  ", notes: #"$E=mc^2$ **重点**"#)!
@@ -51,5 +52,27 @@ import Foundation
         precondition(invalid.appearance == .dark && invalid.collapseDelay == 260)
         print("PASS: settings persistence, defaults, reset and invalid-value fallback")
         print("PASS: validation, CRUD, Unicode/Markdown round trip, restart persistence, soft deletion, corrupt-file protection, failed-write rollback")
+    }
+
+    @MainActor static func checkOrdering(at url: URL) throws {
+        let old = TodoItem(title: "Old", createdAt: Date(timeIntervalSince1970: 1))
+        let hidden = TodoItem(title: "Hidden", createdAt: Date(timeIntervalSince1970: 2))
+        let recent = TodoItem(title: "Recent", createdAt: Date(timeIntervalSince1970: 3))
+        let pin = TodoItem(title: "Pin", isPinned: true)
+        let done = TodoItem(title: "Done", isCompleted: true)
+        let legacy = TodoArchive(version: 1, items: [old, recent, hidden, pin, done])
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(legacy).write(to: url)
+        let store = TodoStore(url: url)
+        precondition(store.active.map(\.id) == [pin.id, done.id, recent.id, hidden.id, old.id])
+        let visible: Set<UUID> = [old.id, recent.id, pin.id, done.id]
+        precondition(!store.move(old.id, to: pin.id, visibleIDs: visible))
+        precondition(!store.move(old.id, to: done.id, visibleIDs: visible))
+        precondition(store.move(old.id, to: recent.id, visibleIDs: visible))
+        precondition(TodoStore(url: url).active.map(\.id) == [pin.id, done.id, old.id, hidden.id, recent.id])
+        precondition(store.move(old.id, to: recent.id, visibleIDs: visible))
+        let added = store.add(title: "New")!
+        precondition(store.active.map(\.id) == [pin.id, added, done.id, recent.id, hidden.id, old.id])
+        print("PASS: legacy ordering, filtered moves, pin and completion boundaries, persisted order")
     }
 }

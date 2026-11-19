@@ -6,10 +6,10 @@ final class TodoStore: ObservableObject {
     @Published var error: String?
     private let repository: TodoRepository
     private var loadFailed = false
-    var active: [TodoItem] { items.filter { $0.deletedAt == nil }.sorted {
-        if $0.isPinned != $1.isPinned { return $0.isPinned }
-        return $0.createdAt > $1.createdAt
-    } }
+    var active: [TodoItem] {
+        let live = items.filter { $0.deletedAt == nil }
+        return live.filter(\.isPinned) + live.filter { !$0.isPinned }
+    }
     var remaining: Int { active.filter { !$0.isCompleted }.count }
 
     init(url: URL? = nil) {
@@ -26,7 +26,24 @@ final class TodoStore: ObservableObject {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
         let item = TodoItem(title: title, notes: notes)
-        return commit(items + [item]) ? item.id : nil
+        return commit([item] + items) ? item.id : nil
+    }
+    func move(_ source: UUID, to target: UUID, visibleIDs: Set<UUID>) -> Bool {
+        guard let destination = items.first(where: { $0.id == target }) else { return false }
+        let slots = items.indices.filter {
+            let item = items[$0]
+            return visibleIDs.contains(item.id) && item.deletedAt == nil
+                && item.isPinned == destination.isPinned && item.isCompleted == destination.isCompleted
+        }
+        var group = slots.map { items[$0] }
+        guard let from = group.firstIndex(where: { $0.id == source }),
+              let to = group.firstIndex(where: { $0.id == target }) else { return false }
+        guard from != to else { return true }
+        let moved = group.remove(at: from)
+        group.insert(moved, at: to)
+        var next = items
+        for (slot, item) in zip(slots, group) { next[slot] = item }
+        return commit(next)
     }
     func update(_ item: TodoItem) {
         guard !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
