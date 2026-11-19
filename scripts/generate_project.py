@@ -11,6 +11,8 @@ def refs(xs): return '(' + ','.join(xs) + ',)'
 sources = sorted((root/'NotchTodo').rglob('*.swift'))
 files = [obj(str(p.relative_to(root)), f'isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "{p.relative_to(root)}"; sourceTree = "<group>";') for p in sources]
 renderer = obj('renderer', 'isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/Renderer; sourceTree = "<group>";')
+app_icon = obj('app-icon', 'isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = NotchTodo/Resources/AppIcon.icon; sourceTree = "<group>";')
+mac_assets = obj('mac-assets', 'isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NotchTodo/Resources/MacAssets.xcassets; sourceTree = "<group>";')
 version_config = obj('version-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>";')
 markdown_package = obj('markdown-package', 'isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/LiYanan2004/MarkdownView.git"; requirement = { kind = revision; revision = bc8f5fbcb068426b7029da51522ff0124b66ac89; };')
 products=[]; targets=[]
@@ -18,15 +20,19 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     product=obj(name+'product', f'isa = PBXFileReference; explicitFileType = wrapper.application; path = "{name}.app"; sourceTree = BUILT_PRODUCTS_DIR;')
     products.append(product)
     builds=[obj(name+f, f'isa = PBXBuildFile; fileRef = {f};') for f in files]
-    resources=obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};')
+    resources = [obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};'),
+                 obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};')]
+    if platform == 'macosx':
+        resources.append(obj(name+'mac-assets',f'isa = PBXBuildFile; fileRef = {mac_assets};'))
     sp=obj(name+'sources',f'isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {refs(builds)}; runOnlyForDeploymentPostprocessing = 0;')
-    rp=obj(name+'resources',f'isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ({resources},); runOnlyForDeploymentPostprocessing = 0;')
+    rp=obj(name+'resources',f'isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {refs(resources)}; runOnlyForDeploymentPostprocessing = 0;')
     markdown_product = obj(name+'markdown-product', f'isa = XCSwiftPackageProductDependency; package = {markdown_package}; productName = MarkdownView;')
     markdown_build = obj(name+'markdown-build', f'isa = PBXBuildFile; productRef = {markdown_product};')
     fp=obj(name+'frameworks',f'isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ({markdown_build},); runOnlyForDeploymentPostprocessing = 0;')
     configs=[]
     for mode in ['Debug','Release']:
         settings=f'PRODUCT_NAME = "{name}"; PRODUCT_BUNDLE_IDENTIFIER = "dev.notchtodo.demo"; SDKROOT = {platform}; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic; ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "'+('-Onone' if mode=='Debug' else '-O')+'";'
+        settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
         if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_KEY_LSUIElement = YES;'
         else: settings+=' IPHONEOS_DEPLOYMENT_TARGET = 17.0; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
@@ -34,7 +40,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     cl=obj(name+'config',f'isa = XCConfigurationList; buildConfigurations = {refs(configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
     targets.append(obj(name+'target',f'isa = PBXNativeTarget; name = "{name}"; productName = "{name}"; productReference = {product}; productType = "com.apple.product-type.application"; buildConfigurationList = {cl}; buildPhases = ({sp},{fp},{rp},); buildRules = (); dependencies = (); packageProductDependencies = ({markdown_product},);'))
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
-mg=obj('main',f'isa = PBXGroup; children = {refs(files+[renderer,version_config,pg])}; sourceTree = "<group>";')
+mg=obj('main',f'isa = PBXGroup; children = {refs(files+[renderer,app_icon,mac_assets,version_config,pg])}; sourceTree = "<group>";')
 pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 project=obj('project',f'isa = PBXProject; attributes = {{ LastUpgradeCheck = 2630; }}; buildConfigurationList = {pc}; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en,Base,); mainGroup = {mg}; productRefGroup = {pg}; projectDirPath = ""; projectRoot = ""; targets = {refs(targets)}; packageReferences = ({markdown_package},);')
