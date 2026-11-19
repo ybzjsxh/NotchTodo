@@ -2,6 +2,11 @@
 
 macOS 与 iOS/iPadOS 共用版本号。版本规则见 [版本管理](docs/versioning.md)。
 
+## [0.4.2] - 2026-11-19
+
+- macOS 新增 DMG 安装包，支持将 NotchTodo 拖入「应用程序」。安装包同时包含 Apple Silicon 和 Intel 版本，要求 macOS 14 或更高版本。
+- 新增 `scripts/build-dmg.sh` 一键构建入口。试用包使用临时签名，脚本也支持 Developer ID 签名和 Apple 公证。
+
 ## [0.4.1] - 2026-11-19
 
 - 应用启用由刘海轮廓和勾号组成的新图标，提供浅绿底和墨绿底两种外观。

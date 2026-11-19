@@ -41,7 +41,19 @@ python3 scripts/version.py bump build
 ## 打包
 
 ```sh
-./scripts/package.sh
+./scripts/build-dmg.sh
 ```
 
-脚本构建 Mac 版本，核对 App 内的版本号与构建号，再生成 `build/demo/NotchTodo-X.Y.Z-macOS.zip`；同时更新兼容入口 `NotchTodo-demo.zip`。iOS 用 `./scripts/build.sh ios` 构建模拟器版本，真机分发需配置开发团队。
+脚本构建 macOS Release 通用版，校验 App 的版本、构建号和架构，并生成 `build/dmg/NotchTodo-X.Y.Z-macOS.dmg`。DMG 内的「应用程序」快捷方式支持拖拽安装。默认产物使用临时签名，适合试用。
+
+正式分发需要钥匙串中的 Developer ID Application 签名证书及其私钥，以及通过 `xcrun notarytool store-credentials` 存入钥匙串的公证配置。将下面的值替换为实际的签名身份及配置名称。脚本会签署 App 和 DMG，等待 Apple 公证并附加公证票据。
+
+```sh
+NOTCHTODO_SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)' \
+NOTCHTODO_NOTARY_PROFILE='notchtodo-notary' \
+./scripts/build-dmg.sh
+```
+
+参见 [Apple 的 macOS 打包和分发指南](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)及 [公证凭据配置说明](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
+
+`./scripts/package.sh` 生成 `build/demo/NotchTodo-X.Y.Z-macOS.zip` 并同步更新 `NotchTodo-demo.zip`。iOS 用 `./scripts/build.sh ios` 构建模拟器版本，真机分发需配置开发团队。

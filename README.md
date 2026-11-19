@@ -1,12 +1,24 @@
-# NotchTodo · Demo 0.4.1
+# NotchTodo · Demo 0.4.2
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.4.1**，构建号 **9**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.4.2**，构建号 **10**。版本唯一来源为 `Config/Version.xcconfig`。
 
-查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本，`./scripts/package.sh` 生成带版本号的 Mac 安装包。
+查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
+
+## macOS 安装包
+
+```sh
+./scripts/build-dmg.sh
+```
+
+产物为 `build/dmg/NotchTodo-<版本号>-macOS.dmg`，包含 Apple Silicon 和 Intel 两种架构，适用于 macOS 14 及以上。打开 DMG 后，将 `NotchTodo.app` 拖到「应用程序」再启动。
+
+默认使用临时签名。如果 macOS 拦截首次启动，可在确认安装包来源后前往「系统设置 → 隐私与安全性」选择「仍要打开」。[Apple 的首次打开说明](https://support.apple.com/zh-cn/102445)
+
+正式分发可为同一脚本配置 Developer ID 签名和 Apple 公证。详见 [打包说明](docs/versioning.md#打包)。
 
 ## 运行 Mac demo
 
