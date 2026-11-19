@@ -9,7 +9,7 @@ struct NotchTodoApp: App {
     #endif
     var body: some Scene {
         #if os(macOS)
-        Settings { SettingsView() }
+        Settings { SettingsView(store: delegate.store) }
         #else
         WindowGroup {
             TodoListView().environmentObject(store).modifier(AppStyle())

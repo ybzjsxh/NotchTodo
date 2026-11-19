@@ -189,7 +189,7 @@ struct TodoListView: View {
         .padding(compact ? 18 : 28)
         .background(Theme.background(for: colorScheme))
         .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store).modifier(AppStyle()) }
-        .sheet(isPresented: $showingSettings) { SettingsView(showsDone: true) }
+        .sheet(isPresented: $showingSettings) { SettingsView(store: store, showsDone: true) }
         .alert("删除这条待办？", isPresented: Binding(
             get: { pendingDeletion != nil },
             set: { if !$0 { pendingDeletion = nil } }

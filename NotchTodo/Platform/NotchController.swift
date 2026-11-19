@@ -6,10 +6,11 @@ import QuartzCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let store = TodoStore()
     private var controller: NotchController?
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        controller = NotchController(store: TodoStore())
+        controller = NotchController(store: store)
         controller?.start()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -192,7 +193,7 @@ final class NotchController: NSObject {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 620), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "NotchTodo 设置"
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView())
+            window.contentView = NSHostingView(rootView: SettingsView(store: store))
             window.center()
             settingsWindow = window
         }

@@ -11,6 +11,41 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var deletedAt: Date?
 }
 
+struct TodoActivity {
+    struct Day: Identifiable {
+        let date: Date
+        let count: Int
+        var id: Date { date }
+    }
+
+    static let weekCount = 12
+    let weeks: [[Day]]
+    let today: Day
+
+    init(items: [TodoItem], now: Date, calendar: Calendar) {
+        let today = calendar.startOfDay(for: now)
+        let daysSinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
+        let daysBeforeToday = (Self.weekCount - 1) * 7 + daysSinceMonday
+        let dates = (0...daysBeforeToday).map { offset in
+            calendar.startOfDay(for: calendar.date(byAdding: .day, value: offset - daysBeforeToday, to: today)!)
+        }
+        let firstDay = dates[0]
+        var counts: [Date: Int] = [:]
+        for item in items where item.deletedAt == nil && item.createdAt >= firstDay {
+            let date = calendar.startOfDay(for: item.createdAt)
+            if date <= today { counts[date, default: 0] += 1 }
+        }
+
+        self.today = Day(date: today, count: counts[today, default: 0])
+        weeks = (0..<Self.weekCount).map { week in
+            let start = week * 7
+            return dates[start..<min(start + 7, dates.count)].map { date in
+                Day(date: date, count: counts[date, default: 0])
+            }
+        }
+    }
+}
+
 struct TodoArchive: Codable {
     var version = 2
     var items: [TodoItem]
