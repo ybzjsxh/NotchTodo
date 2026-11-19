@@ -180,7 +180,7 @@ final class NotchController: NSObject {
             window.titlebarAppearsTransparent = true
             window.backgroundColor = NSColor(Theme.background)
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: TodoListView().environmentObject(store).modifier(AppStyle()))
+            window.contentView = NSHostingView(rootView: TodoListView(onOpenSettings: { [weak self] in self?.openSettings() }).environmentObject(store).modifier(AppStyle()))
             window.center()
             mainWindow = window
         }

@@ -2,6 +2,12 @@
 
 macOS 与 iOS/iPadOS 共用版本号。版本规则见 [版本管理](docs/versioning.md)。
 
+## [0.1.2] - 2026-11-19
+
+- macOS 完整窗口的齿轮入口改为复用刘海面板的独立设置窗口，统一尺寸、标题栏和关闭方式；iOS 继续使用设置 sheet。
+- macOS 和 iOS/iPadOS 待办详情的「编辑」按钮改用方框铅笔图标。
+- macOS 构建、安装包校验、核心测试及 WebKit 预览测试通过。本机 Xcode 缺少 iOS 26.2 平台组件，iOS 模拟器构建未完成。
+
 ## [0.1.1] - 2026-11-18
 
 - 默认详情使用 MarkdownView + SwiftMath 原生渲染，保留「兼容预览（复杂公式）」入口。

@@ -5,6 +5,7 @@ struct TodoListView: View {
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.colorScheme) private var colorScheme
     var compact = false
+    var onOpenSettings: (() -> Void)?
     @State private var showingSettings = false
     @State private var query = ""
     @State private var newTitle = ""
@@ -25,7 +26,7 @@ struct TodoListView: View {
                         Text("今天，专注当下").font(.system(size: 30, weight: .semibold, design: .rounded))
                     }
                     Spacer()
-                    Button { showingSettings = true } label: { Image(systemName: "gearshape").font(.title2) }.buttonStyle(.plain).accessibilityLabel("设置")
+                    Button(action: openSettings) { Image(systemName: "gearshape").font(.title2) }.buttonStyle(.plain).accessibilityLabel("设置")
                 }
             }
             HStack(spacing: 6) {
@@ -112,6 +113,13 @@ struct TodoListView: View {
                 .contentShape(Capsule())
         }.buttonStyle(.plain)
     }
+    private func openSettings() {
+        if let onOpenSettings {
+            onOpenSettings()
+        } else {
+            showingSettings = true
+        }
+    }
     private func add() {
         if store.add(title: newTitle) != nil { newTitle = ""; showCompleted = false; adding = true }
     }
@@ -131,7 +139,7 @@ struct TodoEditor: View {
             HStack {
                 Text(preview ? "待办详情" : "编辑待办").font(.headline)
                 Spacer()
-                Button { preview.toggle() } label: { Label(preview ? "编辑" : "预览", systemImage: preview ? "pencil" : "eye") }
+                Button { preview.toggle() } label: { Label(preview ? "编辑" : "预览", systemImage: preview ? "square.and.pencil" : "eye") }
                 Menu {
                     Toggle("兼容预览（复杂公式）", isOn: $compatibilityPreview)
                 } label: { Image(systemName: "ellipsis.circle") }
