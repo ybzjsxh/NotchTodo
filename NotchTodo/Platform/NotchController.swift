@@ -268,7 +268,9 @@ struct NotchView: View {
                     Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help(language.text("panel.openWindow"))
                     Button(action: onClose) { Image(systemName: "chevron.up") }.help(language.text("panel.collapse"))
                 }.foregroundStyle(.white).font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
-                if let task = store.currentTask { currentTaskControls(task) }
+                if let task = store.currentTask, let focus = store.archive.focus {
+                    currentTaskControls(task, focus: focus)
+                }
                 TodoListView(compact: true)
                 //     .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
             }
@@ -297,13 +299,17 @@ struct NotchView: View {
                     .frame(width: (state.centeredWidth - state.cutoutWidth) / 2, alignment: .leading)
                     .accessibilityHidden(true)
                 Color.clear.frame(width: state.cutoutWidth)
-                if let task {
-                    Text(task.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 10)
+                if let task, let focus = store.archive.focus {
+                    HStack(spacing: 8) {
+                        Text(task.title)
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        FocusElapsedText(focus: focus, isVisible: true)
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.leading, 10)
                 } else {
                     Text("\(store.remaining)")
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -320,8 +326,8 @@ struct NotchView: View {
         .help(task?.title ?? language.text("menu.toggleNotch"))
     }
 
-    private func currentTaskControls(_ task: TodoItem) -> some View {
-        let paused = store.isCurrentTaskPaused
+    private func currentTaskControls(_ task: TodoItem, focus: TodoFocus) -> some View {
+        let paused = focus.isPaused
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Label(language.text(paused ? "focus.paused" : "focus.active"), systemImage: paused ? "pause.circle.fill" : "play.circle.fill")
@@ -331,6 +337,10 @@ struct NotchView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .help(task.title)
+                Spacer(minLength: 0)
+                FocusElapsedText(focus: focus, isVisible: state.expanded)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.accent)
             }
             HStack(spacing: 8) {
                 Button(language.text("action.done"), systemImage: "checkmark") { store.toggle(task) }
@@ -350,6 +360,34 @@ struct NotchView: View {
         .padding(.horizontal, 18)
         .padding(.top, 10)
         .environment(\.colorScheme, .dark)
+    }
+}
+
+private struct FocusElapsedText: View {
+    @Environment(\.appLanguage) private var language
+    let focus: TodoFocus
+    let isVisible: Bool
+
+    var body: some View {
+        Group {
+            if isVisible, let startedAt = focus.startedAt, !focus.isPaused {
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    elapsedText(at: context.date)
+                }
+            } else {
+                elapsedText(at: .now)
+            }
+        }
+        .monospacedDigit()
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func elapsedText(at date: Date) -> some View {
+        let seconds = focus.elapsed(at: date).rounded(.down)
+        let duration = Duration.seconds(seconds)
+        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond(padMinuteToLength: 2)
+        return Text(duration.formatted(.time(pattern: pattern).locale(language.locale)))
+            .accessibilityLabel(language.text("focus.elapsed", duration.formatted(.units(allowed: [.hours, .minutes, .seconds]).locale(language.locale))))
     }
 }
 #endif

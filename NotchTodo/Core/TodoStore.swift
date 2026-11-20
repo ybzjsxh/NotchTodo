@@ -19,6 +19,7 @@ final class TodoStore: ObservableObject {
     @Published private(set) var archive = TodoArchive(items: [])
     @Published var error: Failure?
     private let repository: TodoRepository
+    private let now: () -> Date
     private var loadFailed = false
     var items: [TodoItem] { archive.items }
     var active: [TodoItem] {
@@ -35,13 +36,20 @@ final class TodoStore: ObservableObject {
         return tasks[(index + 1) % tasks.count]
     }
 
-    init(url: URL? = nil) {
+    init(url: URL? = nil, now: @escaping () -> Date = Date.init) {
+        self.now = now
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         repository = TodoRepository(url: url ?? root.appendingPathComponent("NotchTodo/tasks.json"))
         do {
             var loaded = try repository.load()
             Self.validateFocus(in: &loaded)
             archive = loaded
+            // Older archives kept the current task but had no timer to restore.
+            if var focus = loaded.focus, !focus.isPaused, focus.startedAt == nil {
+                focus.resume(at: now())
+                loaded.focus = focus
+                _ = commitArchive(loaded)
+            }
         }
         catch {
             loadFailed = true
@@ -57,15 +65,18 @@ final class TodoStore: ObservableObject {
     }
     func startTask(_ id: UUID) {
         guard pending.contains(where: { $0.id == id }) else { return }
-        let focus = TodoFocus(taskID: id)
-        guard archive.focus != focus else { return }
+        if let focus = archive.focus, focus.taskID == id {
+            if focus.isPaused { toggleTaskPause() }
+            return
+        }
         var next = archive
-        next.focus = focus
+        next.focus = TodoFocus(taskID: id, startedAt: now())
         _ = commitArchive(next)
     }
     func toggleTaskPause() {
         guard var focus = archive.focus else { return }
-        focus.isPaused.toggle()
+        let date = now()
+        if focus.isPaused { focus.resume(at: date) } else { focus.pause(at: date) }
         var next = archive
         next.focus = focus
         _ = commitArchive(next)

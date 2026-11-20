@@ -7,6 +7,7 @@ import Foundation
         let url = root.appendingPathComponent("tasks.json")
         try checkOrdering(at: root.appendingPathComponent("order.json"))
         try checkCurrentTask(at: root.appendingPathComponent("focus.json"))
+        try checkLegacyFocus(at: root.appendingPathComponent("legacy-focus.json"))
         checkActivity()
         checkLocalization(at: root.appendingPathComponent("examples.json"))
         let store = TodoStore(url: url)
@@ -136,20 +137,29 @@ import Foundation
         let deleted = TodoItem(title: "Deleted", deletedAt: Date())
         try TodoRepository(url: url).save(TodoArchive(items: [current, done, deleted, pinned]))
 
-        let store = TodoStore(url: url)
+        var now = Date(timeIntervalSince1970: 1000)
+        let store = TodoStore(url: url, now: { now })
         precondition(store.currentTask == nil)
         store.startTask(done.id)
         store.startTask(deleted.id)
         precondition(store.currentTask == nil)
         store.startTask(current.id)
+        now += 12.5
+        store.startTask(current.id)
+        precondition(store.archive.focus?.elapsed(at: now) == 12.5)
         store.toggleTaskPause()
 
-        let reloaded = TodoStore(url: url)
+        now += 120
+        let reloaded = TodoStore(url: url, now: { now })
         precondition(reloaded.currentTask == current && reloaded.isCurrentTaskPaused)
-        reloaded.toggleTaskPause()
+        precondition(reloaded.archive.focus?.elapsed(at: now) == 12.5)
+        reloaded.startTask(current.id)
         precondition(!reloaded.isCurrentTaskPaused)
+        now += 4.5
+        precondition(TodoStore(url: url, now: { now }).archive.focus?.elapsed(at: now) == 17)
         reloaded.switchToNextTask()
         precondition(reloaded.currentTask == pinned && reloaded.nextTask == current)
+        precondition(reloaded.archive.focus?.elapsed(at: now) == 0)
         reloaded.toggle(pinned)
         precondition(reloaded.currentTask == nil)
         reloaded.startTask(current.id)
@@ -157,6 +167,26 @@ import Foundation
         precondition(reloaded.currentTask == current && reloaded.nextTask == nil)
         reloaded.delete(current)
         precondition(TodoStore(url: url).currentTask == nil)
-        print("PASS: current task persistence, pause and resume, pending order, completion and deletion")
+        print("PASS: focus timing, pause and resume, restart persistence, next task, completion and deletion")
+    }
+
+    @MainActor static func checkLegacyFocus(at url: URL) throws {
+        let task = TodoItem(title: "Legacy task")
+        let archiveData = try JSONEncoder().encode(TodoArchive(items: [task]))
+        var archive = try JSONSerialization.jsonObject(with: archiveData) as! [String: Any]
+        let now = Date(timeIntervalSince1970: 1000)
+        for isPaused in [false, true] {
+            archive["focus"] = ["taskID": task.id.uuidString, "isPaused": isPaused]
+            try JSONSerialization.data(withJSONObject: archive).write(to: url)
+
+            let store = TodoStore(url: url, now: { now })
+            precondition(store.currentTask == task && store.isCurrentTaskPaused == isPaused)
+            precondition(store.archive.focus?.elapsed(at: now) == 0)
+
+            let later = now + 60
+            let reloaded = TodoStore(url: url, now: { later })
+            precondition(reloaded.archive.focus?.elapsed(at: later) == (isPaused ? 0 : 60))
+        }
+        print("PASS: legacy active and paused tasks migrate without inventing elapsed time")
     }
 }

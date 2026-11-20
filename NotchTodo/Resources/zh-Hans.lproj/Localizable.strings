@@ -46,11 +46,12 @@
 "examples.mathTitle" = "复习一个漂亮的公式";
 
 "focus.active" = "正在做";
+"focus.elapsed" = "已用时 %@";
 "focus.next" = "下一件";
 "focus.pause" = "暂停";
 "focus.paused" = "已暂停";
 "focus.resume" = "继续";
-"focus.start" = "设为正在做";
+"focus.start" = "开始任务";
 
 "list.actions" = "待办操作";
 "list.add" = "添加待办";

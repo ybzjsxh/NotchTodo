@@ -48,7 +48,31 @@ struct TodoActivity {
 
 struct TodoFocus: Codable, Equatable {
     let taskID: UUID
-    var isPaused = false
+    private(set) var isPaused = false
+    private(set) var startedAt: Date?
+    private var accumulatedSeconds: TimeInterval?
+
+    init(taskID: UUID, startedAt: Date) {
+        self.taskID = taskID
+        self.startedAt = startedAt
+    }
+
+    func elapsed(at date: Date) -> TimeInterval {
+        let accumulated = accumulatedSeconds ?? 0
+        guard !isPaused, let startedAt else { return accumulated }
+        return accumulated + max(0, date.timeIntervalSince(startedAt))
+    }
+
+    mutating func pause(at date: Date) {
+        accumulatedSeconds = elapsed(at: date)
+        startedAt = nil
+        isPaused = true
+    }
+
+    mutating func resume(at date: Date) {
+        startedAt = date
+        isPaused = false
+    }
 }
 
 struct TodoArchive: Codable {

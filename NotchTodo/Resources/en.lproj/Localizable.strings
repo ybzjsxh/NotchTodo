@@ -46,6 +46,7 @@
 "examples.mathTitle" = "Review an equation";
 
 "focus.active" = "In Progress";
+"focus.elapsed" = "Elapsed time, %@";
 "focus.next" = "Next Task";
 "focus.pause" = "Pause";
 "focus.paused" = "Paused";
