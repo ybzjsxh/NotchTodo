@@ -123,6 +123,7 @@ final class NotchController: NSObject {
         collapseTask?.cancel()
         state.expanded = false
         state.pinned = false
+        panel.makeFirstResponder(nil)
         panel.resignKey()
         animateExpansion()
     }
@@ -199,8 +200,10 @@ final class NotchController: NSObject {
             window.center()
             mainWindow = window
         }
+        guard let mainWindow else { return }
+        if !mainWindow.isVisible { mainWindow.makeFirstResponder(nil) }
         NSApp.activate(ignoringOtherApps: true)
-        mainWindow?.makeKeyAndOrderFront(nil)
+        mainWindow.makeKeyAndOrderFront(nil)
     }
     @objc func openSettings() {
         if settingsWindow == nil {

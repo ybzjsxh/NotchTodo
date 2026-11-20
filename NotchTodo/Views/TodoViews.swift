@@ -15,6 +15,7 @@ private enum TodoSwipeAction {
 private struct TodoRowDrag {
     let id: UUID
     let translation: CGSize
+    let location: CGPoint
 }
 
 private struct TodoRowFrames: PreferenceKey {
@@ -29,6 +30,7 @@ struct TodoListView: View {
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.appLanguage) private var language
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var compact = false
     var onOpenSettings: (() -> Void)?
     @State private var showingSettings = false
@@ -37,20 +39,25 @@ struct TodoListView: View {
     @State private var showCompleted = false
     @State private var selected: TodoItem?
     @State private var pendingDeletion: TodoItem?
+    @State private var quickAddFrame: CGRect = .zero
     @State private var rowFrames: [UUID: CGRect] = [:]
+    @State private var listSize: CGSize = .zero
 #if os(macOS)
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealedAction: (id: UUID, action: TodoSwipeAction)?
 #endif
     @GestureState private var drag: TodoRowDrag?
     @FocusState private var adding: Bool
+    @Namespace private var contentSpace
     private let listSpace = "todo-list"
+    private let rowSpacing: CGFloat = 8
+    private var surroundingOpacity: Double { adding ? 0.68 : 1 }
 
     private var visible: [TodoItem] {
         store.active.filter { $0.isCompleted == showCompleted &&
             (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.notes.localizedCaseInsensitiveContains(query)) }
     }
     var body: some View {
+        let items = visible
         VStack(alignment: .leading, spacing: compact ? 14 : 24) {
             if !compact {
                 HStack(alignment: .top) {
@@ -61,6 +68,7 @@ struct TodoListView: View {
                     Spacer()
                     Button(action: openSettings) { Image(systemName: "gearshape").font(.title2) }.buttonStyle(.plain).accessibilityLabel(language.text("settings.title"))
                 }
+                .opacity(surroundingOpacity)
             }
             HStack(spacing: 6) {
                 filterButton(language.text("list.pending"), count: store.remaining, completed: false)
@@ -68,24 +76,18 @@ struct TodoListView: View {
                 Spacer()
                 if compact { Text(language.text("list.today")).font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(2).foregroundStyle(.secondary) }
             }
-            HStack(spacing: 10) {
-                Image(systemName: "plus").foregroundStyle(Theme.accent)
-                TextField(language.text("list.quickAdd"), text: $newTitle)
-                    .textFieldStyle(.plain).focused($adding).onSubmit(add)
-                Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3) }
-                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                    .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel(language.text("list.add"))
-            }.padding(14).background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
+            .opacity(surroundingOpacity)
+            quickAdd
             if !compact {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField(language.text("list.search"), text: $query).textFieldStyle(.plain)
                 }.font(.callout).padding(.horizontal, 4)
+                    .opacity(surroundingOpacity)
             }
             ScrollView {
-                LazyVStack(spacing: 8) {
-                    if visible.isEmpty {
+                LazyVStack(spacing: rowSpacing) {
+                    if items.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: showCompleted ? "checkmark.seal" : "leaf").font(.system(size: 30, weight: .light)).foregroundStyle(Theme.accent)
                             Text(emptyTitle).font(.headline)
@@ -95,9 +97,9 @@ struct TodoListView: View {
                             }
                         }.frame(maxWidth: .infinity).padding(.vertical, compact ? 22 : 65)
                     }
-                    ForEach(visible) { item in
+                    ForEach(items) { item in
                         let isDragging = drag?.id == item.id
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(spacing: 12) {
                             Button { store.toggle(item) } label: {
                                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 20, weight: .light)).foregroundStyle(item.isCompleted ? Theme.accent : Color.gray)
@@ -163,7 +165,20 @@ struct TodoListView: View {
                 }
             }
             .coordinateSpace(name: listSpace)
+            .onGeometryChange(for: CGSize.self, of: \.size) { listSize = $0 }
             .onPreferenceChange(TodoRowFrames.self) { rowFrames = $0 }
+            .overlay {
+                if let drag, let target = reorderTarget(at: drag.location, from: drag.id, in: items) {
+                    let height: CGFloat = 2
+                    let y = target.edge == .top ? target.frame.minY - rowSpacing / 2 : target.frame.maxY + rowSpacing / 2
+                    Capsule()
+                        .fill(Theme.accent)
+                        .frame(width: target.frame.width, height: height)
+                        .position(x: target.frame.midX, y: min(max(y, height / 2), listSize.height - height / 2))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             #if os(macOS)
             .background {
                 TodoSwipeMonitor(
@@ -184,19 +199,26 @@ struct TodoListView: View {
                     onVerticalScroll: { setRevealedAction(nil) }
                 )
             }
-            .onChange(of: visible.map(\.id)) { setRevealedAction(nil) }
+            .onChange(of: items.map(\.id)) { setRevealedAction(nil) }
             .onChange(of: selected?.id) { setRevealedAction(nil) }
             .onChange(of: drag?.id) { setRevealedAction(nil) }
             #endif
+            .opacity(surroundingOpacity)
             HStack {
                 Circle().fill(Theme.accent).frame(width: 5, height: 5)
                 Text(language.text("list.localStorage")).font(.system(size: 10))
                 Spacer()
                 Text(compact ? language.text("list.compactFooter") : language.text("list.offlineFooter")).font(.system(size: 10))
             }.foregroundStyle(.secondary)
+                .opacity(surroundingOpacity)
         }
         .padding(compact ? 18 : 28)
         .background(Theme.background(for: colorScheme))
+        .coordinateSpace(.named(contentSpace))
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named(contentSpace)).onEnded { tap in
+            if adding && !quickAddFrame.contains(tap.location) { adding = false }
+        })
+        .animation(settings.animationsEnabled && !reduceMotion ? .easeOut(duration: 0.18) : nil, value: adding)
         .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store).modifier(AppStyle()) }
         .sheet(isPresented: $showingSettings) { SettingsView(store: store, showsDone: true) }
         .alert(language.text("alert.deleteTitle"), isPresented: Binding(
@@ -215,25 +237,58 @@ struct TodoListView: View {
         } message: { Text(store.error?.message(in: language) ?? "") }
     }
 
+    private var quickAdd: some View {
+        let shape = RoundedRectangle(cornerRadius: 14)
+        return HStack(spacing: 10) {
+            Image(systemName: "plus").foregroundStyle(Theme.accent)
+            TextField(language.text("list.quickAdd"), text: $newTitle)
+                .textFieldStyle(.plain)
+                .focused($adding)
+                .onSubmit(add)
+            Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3) }
+                .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel(language.text("list.add"))
+        }
+        .padding(14)
+        .background(Theme.surface(for: colorScheme), in: shape)
+        .background(Theme.accent.opacity(adding ? (colorScheme == .dark ? 0.10 : 0.16) : 0), in: shape)
+        .overlay {
+            shape.strokeBorder(Theme.accent.opacity(adding ? 0.85 : 0), lineWidth: 1.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(contentSpace)) }) { quickAddFrame = $0 }
+    }
+
     private var emptyTitle: String {
         guard query.isEmpty else { return language.text("list.noMatches") }
         return language.text(showCompleted ? "list.emptyCompleted" : "list.emptyPending")
     }
 
-    private func reorderGesture(for source: TodoItem) -> some Gesture {
-        func target(at point: CGPoint) -> UUID? {
-            visible.first {
-                $0.isPinned == source.isPinned && $0.id != source.id &&
-                    rowFrames[$0.id]?.insetBy(dx: 0, dy: -4).contains(point) == true
-            }?.id
+    private func reorderTarget(at point: CGPoint, from sourceID: UUID, in items: [TodoItem])
+        -> (id: UUID, frame: CGRect, edge: VerticalEdge)? {
+        guard CGRect(origin: .zero, size: listSize).contains(point),
+              let sourceIndex = items.firstIndex(where: { $0.id == sourceID }) else { return nil }
+        let source = items[sourceIndex]
+        for (index, item) in items.enumerated() where index != sourceIndex && item.isPinned == source.isPinned {
+            if let frame = rowFrames[item.id], frame.insetBy(dx: 0, dy: -rowSpacing / 2).contains(point) {
+                // Moving down inserts after the target. Moving up inserts before it.
+                return (item.id, frame, index < sourceIndex ? .top : .bottom)
+            }
         }
-        return DragGesture(minimumDistance: 3, coordinateSpace: .named(listSpace))
+        return nil
+    }
+
+    private func reorderGesture(for source: TodoItem) -> some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .named(listSpace))
             .updating($drag) { value, drag, _ in
-                drag = TodoRowDrag(id: source.id, translation: value.translation)
+                drag = TodoRowDrag(id: source.id, translation: value.translation, location: value.location)
             }
             .onEnded { value in
-                if let destination = target(at: value.location) {
-                    _ = store.move(source.id, to: destination, visibleIDs: Set(visible.map(\.id)))
+                let items = visible
+                if let target = reorderTarget(at: value.location, from: source.id, in: items) {
+                    _ = store.move(source.id, to: target.id, visibleIDs: Set(items.map(\.id)))
                 }
             }
     }
@@ -276,7 +331,10 @@ struct TodoListView: View {
         }
     }
     private func add() {
-        if store.add(title: newTitle) != nil { newTitle = ""; showCompleted = false; adding = true }
+        guard store.add(title: newTitle) != nil else { return }
+        newTitle = ""
+        showCompleted = false
+        adding = false
     }
 }
 
