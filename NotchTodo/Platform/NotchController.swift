@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 import SwiftUI
 import Carbon
 import QuartzCore
@@ -40,6 +41,7 @@ final class NotchController: NSObject {
     let state = NotchState()
     private var panel: NotchPanel!
     private var statusItem: NSStatusItem!
+    private var languageSubscription: AnyCancellable?
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var collapseTask: Task<Void, Never>?
@@ -69,17 +71,28 @@ final class NotchController: NSObject {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(named: "NotchStatus")
         statusItem.button?.setAccessibilityLabel("NotchTodo")
-        let menu = NSMenu()
-        menu.addItem(withTitle: "展开 / 收起刘海", action: #selector(toggle), keyEquivalent: "")
-        menu.addItem(withTitle: "打开待办窗口", action: #selector(openWindow), keyEquivalent: "")
-        menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 NotchTodo", action: #selector(quit), keyEquivalent: "q")
-        for item in menu.items { item.target = self }
-        statusItem.menu = menu
+        languageSubscription = AppSettings.shared.$language.removeDuplicates().sink { [weak self] language in
+            self?.updateLanguage(language)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(position), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         registerHotkey()
-        if ProcessInfo.processInfo.arguments.contains("--demo") { if store.active.isEmpty { store.addExamples() }; openWindow(); expand(pinned: true) }
+        if ProcessInfo.processInfo.arguments.contains("--demo") {
+            if store.active.isEmpty { store.addExamples(in: AppSettings.shared.language) }
+            openWindow()
+            expand(pinned: true)
+        }
+    }
+
+    private func updateLanguage(_ language: AppLanguage) {
+        let menu = NSMenu()
+        menu.addItem(withTitle: language.text("menu.toggleNotch"), action: #selector(toggle), keyEquivalent: "")
+        menu.addItem(withTitle: language.text("menu.openWindow"), action: #selector(openWindow), keyEquivalent: "")
+        menu.addItem(withTitle: language.text("menu.settings"), action: #selector(openSettings), keyEquivalent: ",")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: language.text("menu.quit"), action: #selector(quit), keyEquivalent: "q")
+        for item in menu.items { item.target = self }
+        statusItem.menu = menu
+        settingsWindow?.title = language.text("settings.windowTitle")
     }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc func toggle() {
@@ -192,7 +205,7 @@ final class NotchController: NSObject {
     @objc func openSettings() {
         if settingsWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 620), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            window.title = "NotchTodo 设置"
+            window.title = AppSettings.shared.language.text("settings.windowTitle")
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: SettingsView(store: store))
             window.center()
@@ -218,6 +231,7 @@ final class NotchController: NSObject {
 struct NotchView: View {
     @ObservedObject var state: NotchState
     @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.appLanguage) private var language
     @EnvironmentObject var store: TodoStore
     let onHover: (Bool) -> Void
     let onToggle: () -> Void
@@ -236,10 +250,10 @@ struct NotchView: View {
                     // Text("notch").font(.system(size: 18, weight: .semibold, design: .rounded)) + Text("todo").font(.system(size: 18, weight: .light, design: .rounded)).foregroundColor(Theme.accent)
                     Text("notch").font(Font.custom("Poppins", size: 16, relativeTo: .body)) + Text("todo").font(Font.custom("Poppins", size: 16, relativeTo: .body)).foregroundColor(Theme.accent)
                     Spacer()
-                    Button(action: onSettings) { Image(systemName: "gearshape") }.help("设置").accessibilityLabel("设置")
-                    Button(action: onToggle) { Image(systemName: state.pinned ? "pin.fill" : "pin") }.help("固定面板以编辑")
-                    Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("打开完整窗口")
-                    Button(action: onClose) { Image(systemName: "chevron.up") }.help("收起")
+                    Button(action: onSettings) { Image(systemName: "gearshape") }.help(language.text("settings.title")).accessibilityLabel(language.text("settings.title"))
+                    Button(action: onToggle) { Image(systemName: state.pinned ? "pin.fill" : "pin") }.help(language.text("panel.pin"))
+                    Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help(language.text("panel.openWindow"))
+                    Button(action: onClose) { Image(systemName: "chevron.up") }.help(language.text("panel.collapse"))
                 }.foregroundStyle(.white).font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
                 TodoListView(compact: true)
                 //     .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })

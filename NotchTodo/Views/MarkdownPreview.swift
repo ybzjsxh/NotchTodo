@@ -1,17 +1,23 @@
 import SwiftUI
 import WebKit
 
+enum PreviewFailure: String {
+    case missingResources = "preview.missingResources"
+    case loadFailed = "preview.loadFailed"
+}
+
 // Keep the renderer mounted while the editor is visible.
 struct WebMarkdownPreview: View {
     var source: String
     var isActive = true
-    @State private var error: String?
+    @Environment(\.appLanguage) private var language
+    @State private var error: PreviewFailure?
 
     var body: some View {
         MarkdownWebView(source: source, isActive: isActive, onError: { error = $0 })
             .overlay {
                 if let error {
-                    Text(error).font(.callout).foregroundStyle(.secondary)
+                    Text(language.text(error.rawValue)).font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -22,7 +28,7 @@ struct WebMarkdownPreview: View {
 private struct MarkdownWebView: NSViewRepresentable {
     var source: String
     var isActive: Bool
-    var onError: (String?) -> Void
+    var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var settings = AppSettings.shared
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
@@ -33,7 +39,7 @@ private struct MarkdownWebView: NSViewRepresentable {
 private struct MarkdownWebView: UIViewRepresentable {
     var source: String
     var isActive: Bool
-    var onError: (String?) -> Void
+    var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var settings = AppSettings.shared
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
@@ -51,9 +57,9 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     private var accent = "#BAE87D"
     private var renderedSource: String?
     private var generation = 0
-    private let onError: (String?) -> Void
+    private let onError: (PreviewFailure?) -> Void
 
-    init(onError: @escaping (String?) -> Void) { self.onError = onError }
+    init(onError: @escaping (PreviewFailure?) -> Void) { self.onError = onError }
 
     private func setVisible(_ visible: Bool) {
         #if os(macOS)
@@ -85,7 +91,7 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Renderer") {
             view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
-            DispatchQueue.main.async { [weak self] in self?.onError("预览资源缺失，请重新安装应用。") }
+            DispatchQueue.main.async { [weak self] in self?.onError(.missingResources) }
         }
         return view
     }
@@ -126,7 +132,7 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
                     self.onError(nil)
                     self.setVisible(true)
                 case .failure:
-                    self.onError("预览加载失败，请切换到编辑查看笔记。")
+                    self.onError(.loadFailed)
                 }
             }
     }
@@ -140,7 +146,7 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         ready = false
         generation += 1
         setVisible(false)
-        onError("预览加载失败，请切换到编辑查看笔记。")
+        onError(.loadFailed)
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         // Preview is local-only. Links are selectable, but cannot navigate the embedded renderer.

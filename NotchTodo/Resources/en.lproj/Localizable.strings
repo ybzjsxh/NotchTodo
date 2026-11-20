@@ -1,0 +1,105 @@
+"accent.blue" = "Ocean Blue";
+"accent.leaf" = "Leaf Green";
+"accent.orange" = "Warm Orange";
+"accent.purple" = "Iris Purple";
+"accent.rose" = "Rose Pink";
+
+"action.cancel" = "Cancel";
+"action.delete" = "Delete";
+"action.done" = "Done";
+"action.edit" = "Edit";
+"action.ok" = "OK";
+"action.pin" = "Pin";
+"action.unpin" = "Unpin";
+
+"activity.less" = "Less";
+"activity.more" = "More";
+"activity.range" = "Past %lld weeks · By creation date";
+"activity.summary" = "%@ · To-dos created: %lld";
+
+"alert.deleteTitle" = "Delete this to-do?";
+"alert.storageTitle" = "To-Do Storage";
+
+"appearance.dark" = "Dark";
+"appearance.light" = "Light";
+"appearance.system" = "System";
+
+"editor.compatibility" = "Compatibility Preview (Complex Equations)";
+"editor.delete" = "Delete To-Do";
+"editor.details" = "To-Do Details";
+"editor.edit" = "Edit To-Do";
+"editor.emptyNotes" = "*No notes yet. Click Edit to add one.*";
+"editor.keepEditing" = "Keep Editing";
+"editor.markdownHint" = "Use Markdown with $…$ for inline math and $$…$$ for display math.";
+"editor.placeholder" = "To-do title";
+"editor.preview" = "Preview";
+"editor.previewOptions" = "Preview Options";
+"editor.saveFailed" = "Couldn’t Save";
+
+"error.load" = "Couldn’t read the to-do data. The original file was kept and overwriting is disabled.\n%@";
+"error.overwrite" = "Overwriting is disabled because the data file couldn’t be read. Back up and check tasks.json.";
+"error.save" = "Couldn’t save the changes to disk.\n%@";
+
+"examples.goalNotes" = "## A small goal for today\n\n- [ ] Write down an idea\n- [ ] Do the most important thing\n\nNotes support **Markdown**, `code`, lists, and equations.\n\n> Select Edit to get started.";
+"examples.goalTitle" = "Keep an idea in the notch";
+"examples.mathNotes" = "Inline equation: $E = mc^2$.\n\n$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$\n\n| Format | Status |\n| --- | --- |\n| Markdown | Available offline |\n| LaTeX | Available offline |";
+"examples.mathTitle" = "Review an equation";
+
+"list.actions" = "To-Do Actions";
+"list.add" = "Add To-Do";
+"list.compactFooter" = "Stay present.";
+"list.completed" = "Completed";
+"list.emptyCompleted" = "Completed to-dos appear here";
+"list.emptyHint" = "Write down one thing to do.";
+"list.emptyPending" = "Set a small goal for today";
+"list.heading" = "Focus on today";
+"list.loadExamples" = "Load Markdown and LaTeX examples";
+"list.localStorage" = "Stored locally";
+"list.markComplete" = "Mark Complete";
+"list.markIncomplete" = "Mark Incomplete";
+"list.noMatches" = "No matching to-dos";
+"list.noteBadge" = "Note · Markdown";
+"list.offlineFooter" = "Markdown + LaTeX · Available offline";
+"list.pending" = "To Do";
+"list.quickAdd" = "Add a to-do and press Return…";
+"list.reorder" = "Drag to Reorder";
+"list.reorderHint" = "Drag onto a to-do in the same group to reorder.";
+"list.search" = "Search titles and notes";
+"list.tagline" = "Make a little room for what matters.";
+"list.today" = "TODAY";
+
+"menu.openWindow" = "Open To-Do Window";
+"menu.quit" = "Quit NotchTodo";
+"menu.settings" = "Settings…";
+"menu.toggleNotch" = "Toggle Notch Panel";
+
+"panel.collapse" = "Collapse";
+"panel.openWindow" = "Open full window";
+"panel.pin" = "Pin panel to edit";
+
+"preview.image" = "Image";
+"preview.loadFailed" = "Couldn’t load the preview. Switch to Edit to view the notes.";
+"preview.missingResources" = "Preview resources are missing. Reinstall the app to restore them.";
+
+"settings.about" = "About";
+"settings.accentColor" = "Accent Color";
+"settings.accentPreview" = "Keep what matters in sight";
+"settings.activity" = "To-Do Activity";
+"settings.animations" = "Animate expansion and collapse";
+"settings.appearance" = "Appearance";
+"settings.collapseDelay" = "Collapse delay after pointer exits";
+"settings.confirmReset" = "Restore the default settings?";
+"settings.delayFast" = "Fast · 260 ms";
+"settings.delayMedium" = "Medium · 500 ms";
+"settings.delaySlow" = "Slow · 800 ms";
+"settings.displayMode" = "Display Mode";
+"settings.general" = "General";
+"settings.hover" = "Expand on hover";
+"settings.language" = "Language";
+"settings.notch" = "Notch Interaction";
+"settings.notchHelp" = "Click the notch or press ⌘⇧Space to expand it when hover is off. The system Reduce Motion setting takes precedence.";
+"settings.reset" = "Restore Defaults";
+"settings.resetMessage" = "Your to-dos will be kept.";
+"settings.storageInfo" = "Settings and to-dos are saved on this device. iCloud sync is unavailable.";
+"settings.title" = "Settings";
+"settings.windowTitle" = "NotchTodo Settings";

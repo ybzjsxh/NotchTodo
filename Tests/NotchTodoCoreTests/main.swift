@@ -7,6 +7,7 @@ import Foundation
         let url = root.appendingPathComponent("tasks.json")
         try checkOrdering(at: root.appendingPathComponent("order.json"))
         checkActivity()
+        checkLocalization(at: root.appendingPathComponent("examples.json"))
         let store = TodoStore(url: url)
         precondition(store.add(title: " \n ") == nil)
         let id = store.add(title: "  中文待办  ", notes: #"$E=mc^2$ **重点**"#)!
@@ -36,23 +37,44 @@ import Foundation
         let preferences = UserDefaults(suiteName: suite)!
         defer { preferences.removePersistentDomain(forName: suite) }
         let settings = AppSettings(defaults: preferences)
+        precondition(settings.language == .english)
         precondition(settings.appearance == .dark && settings.accent == .leaf)
+        settings.language = .simplifiedChinese
         settings.appearance = .light
         settings.accent = .purple
         settings.hoverEnabled = false
         settings.collapseDelay = 800
         settings.animationsEnabled = false
         let restored = AppSettings(defaults: preferences)
+        precondition(restored.language == .simplifiedChinese)
         precondition(restored.appearance == .light && restored.accent == .purple)
         precondition(!restored.hoverEnabled && restored.collapseDelay == 800 && !restored.animationsEnabled)
         restored.reset()
-        precondition(AppSettings(defaults: preferences).hoverEnabled)
+        let reset = AppSettings(defaults: preferences)
+        precondition(reset.hoverEnabled && reset.language == .english)
+        preferences.set("invalid", forKey: "language")
         preferences.set("invalid", forKey: "appearance")
         preferences.set(-1, forKey: "collapseDelay")
         let invalid = AppSettings(defaults: preferences)
-        precondition(invalid.appearance == .dark && invalid.collapseDelay == 260)
+        precondition(invalid.appearance == .dark && invalid.collapseDelay == 260 && invalid.language == .english)
         print("PASS: settings persistence, defaults, reset and invalid-value fallback")
         print("PASS: validation, CRUD, Unicode/Markdown round trip, restart persistence, soft deletion, corrupt-file protection, failed-write rollback")
+    }
+
+    @MainActor static func checkLocalization(at url: URL) {
+        precondition(AppLanguage.english.text("settings.title") == "Settings")
+        precondition(AppLanguage.simplifiedChinese.text("settings.title") == "设置")
+        precondition(AppLanguage.english.text("activity.summary", "Nov 20, 2026", 2) == "Nov 20, 2026 · To-dos created: 2")
+        precondition(AppLanguage.simplifiedChinese.text("activity.summary", "2026年11月20日", 2) == "2026年11月20日 · 新建 2 条待办")
+        let store = TodoStore(url: url)
+        store.addExamples(in: .english)
+        let englishExamples = store.active
+        store.addExamples(in: .simplifiedChinese)
+        precondition(store.active.contains { $0.title == "Review an equation" })
+        precondition(store.active.contains { $0.title == "复习一个漂亮的公式" })
+        precondition(store.active.filter { $0.notes.contains(#"\int_0^1 x^2\,dx = \frac{1}{3}"#) }.count == 2)
+        precondition(Array(store.active.suffix(2)) == englishExamples)
+        print("PASS: bundled translations, formatted text, and localized Markdown/LaTeX examples")
     }
 
     static func checkActivity() {

@@ -2,8 +2,22 @@ import SwiftUI
 
 @MainActor
 final class TodoStore: ObservableObject {
+    enum Failure {
+        case load(Error)
+        case overwriteBlocked
+        case save(Error)
+
+        func message(in language: AppLanguage) -> String {
+            switch self {
+            case .load(let error): language.text("error.load", error.localizedDescription)
+            case .overwriteBlocked: language.text("error.overwrite")
+            case .save(let error): language.text("error.save", error.localizedDescription)
+            }
+        }
+    }
+
     @Published private(set) var items: [TodoItem] = []
-    @Published var error: String?
+    @Published var error: Failure?
     private let repository: TodoRepository
     private var loadFailed = false
     var active: [TodoItem] {
@@ -18,7 +32,7 @@ final class TodoStore: ObservableObject {
         do { items = try repository.load() }
         catch {
             loadFailed = true
-            self.error = "无法读取待办数据。原文件已保留，暂时禁止覆盖。\n\(error.localizedDescription)"
+            self.error = .load(error)
         }
     }
     @discardableResult
@@ -58,13 +72,13 @@ final class TodoStore: ObservableObject {
     func toggle(_ item: TodoItem) { var copy = item; copy.isCompleted.toggle(); update(copy) }
     func pin(_ item: TodoItem) { var copy = item; copy.isPinned.toggle(); update(copy) }
     func delete(_ item: TodoItem) { var copy = item; copy.deletedAt = Date(); update(copy) }
-    func addExamples() {
-        _ = add(title: "把想法留在刘海里", notes: "## 今天的小目标\n\n- [ ] 写下一个想法\n- [ ] 完成最重要的一件事\n\n支持 **Markdown**、`代码`、列表与公式。\n\n> 点击右上角的铅笔开始编辑。")
-        _ = add(title: "复习一个漂亮的公式", notes: #"行内公式：$E = mc^2$。"# + "\n\n$$\n" + #"\int_0^1 x^2\,dx = \frac{1}{3}"# + "\n$$\n\n| 内容 | 状态 |\n| --- | --- |\n| Markdown | 可离线预览 |\n| LaTeX | 可离线预览 |")
+    func addExamples(in language: AppLanguage) {
+        _ = add(title: language.text("examples.goalTitle"), notes: language.text("examples.goalNotes"))
+        _ = add(title: language.text("examples.mathTitle"), notes: language.text("examples.mathNotes"))
     }
     private func commit(_ next: [TodoItem]) -> Bool {
-        guard !loadFailed else { error = "数据文件读取失败，已阻止覆盖。请先备份并检查 tasks.json。"; return false }
+        guard !loadFailed else { error = .overwriteBlocked; return false }
         do { try repository.save(next); items = next; return true }
-        catch { self.error = "保存失败，修改尚未写入磁盘：\(error.localizedDescription)"; return false }
+        catch { self.error = .save(error); return false }
     }
 }

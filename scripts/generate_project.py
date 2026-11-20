@@ -13,6 +13,11 @@ files = [obj(str(p.relative_to(root)), f'isa = PBXFileReference; lastKnownFileTy
 renderer = obj('renderer', 'isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/Renderer; sourceTree = "<group>";')
 app_icon = obj('app-icon', 'isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = NotchTodo/Resources/AppIcon.icon; sourceTree = "<group>";')
 mac_assets = obj('mac-assets', 'isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NotchTodo/Resources/MacAssets.xcassets; sourceTree = "<group>";')
+localizations = sorted((root/'NotchTodo/Resources').glob('*.lproj/Localizable.strings'))
+regions = [p.parent.stem for p in localizations]
+localized_files = [obj(f'localization-{region}', f'isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "{region}"; path = "{path.relative_to(root)}"; sourceTree = "<group>";')
+                   for region, path in zip(regions, localizations)]
+strings = obj('localizable-strings', f'isa = PBXVariantGroup; children = {refs(localized_files)}; name = Localizable.strings; sourceTree = "<group>";')
 version_config = obj('version-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>";')
 markdown_package = obj('markdown-package', 'isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/LiYanan2004/MarkdownView.git"; requirement = { kind = revision; revision = bc8f5fbcb068426b7029da51522ff0124b66ac89; };')
 products=[]; targets=[]
@@ -21,7 +26,8 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     products.append(product)
     builds=[obj(name+f, f'isa = PBXBuildFile; fileRef = {f};') for f in files]
     resources = [obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};'),
-                 obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};')]
+                 obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};'),
+                 obj(name+'localizations',f'isa = PBXBuildFile; fileRef = {strings};')]
     if platform == 'macosx':
         resources.append(obj(name+'mac-assets',f'isa = PBXBuildFile; fileRef = {mac_assets};'))
     sp=obj(name+'sources',f'isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {refs(builds)}; runOnlyForDeploymentPostprocessing = 0;')
@@ -40,10 +46,11 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     cl=obj(name+'config',f'isa = XCConfigurationList; buildConfigurations = {refs(configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
     targets.append(obj(name+'target',f'isa = PBXNativeTarget; name = "{name}"; productName = "{name}"; productReference = {product}; productType = "com.apple.product-type.application"; buildConfigurationList = {cl}; buildPhases = ({sp},{fp},{rp},); buildRules = (); dependencies = (); packageProductDependencies = ({markdown_product},);'))
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
-mg=obj('main',f'isa = PBXGroup; children = {refs(files+[renderer,app_icon,mac_assets,version_config,pg])}; sourceTree = "<group>";')
+mg=obj('main',f'isa = PBXGroup; children = {refs(files+[renderer,app_icon,mac_assets,strings,version_config,pg])}; sourceTree = "<group>";')
 pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
-project=obj('project',f'isa = PBXProject; attributes = {{ LastUpgradeCheck = 2630; }}; buildConfigurationList = {pc}; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en,Base,); mainGroup = {mg}; productRefGroup = {pg}; projectDirPath = ""; projectRoot = ""; targets = {refs(targets)}; packageReferences = ({markdown_package},);')
+known_regions = refs([f'"{region}"' for region in regions] + ['Base'])
+project=obj('project',f'isa = PBXProject; attributes = {{ LastUpgradeCheck = 2630; }}; buildConfigurationList = {pc}; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = {known_regions}; mainGroup = {mg}; productRefGroup = {pg}; projectDirPath = ""; projectRoot = ""; targets = {refs(targets)}; packageReferences = ({markdown_package},);')
 p=root/'NotchTodo.xcodeproj'; p.mkdir(exist_ok=True)
 (p/'project.pbxproj').write_text('// !$*UTF8*$!\n{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {\n'+'\n'.join(objects)+f'\n}}; rootObject = {project}; }}\n')
 s=p/'xcshareddata/xcschemes';s.mkdir(parents=True,exist_ok=True)

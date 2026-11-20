@@ -6,7 +6,7 @@ struct MarkdownPreviewTests {
     @MainActor
     static func main() async throws {
         _ = NSApplication.shared
-        var failure: String?
+        var failure: PreviewFailure?
         let coordinator = PreviewCoordinator(onError: { failure = $0 })
         let view = coordinator.makeView(source: "# First\n\n$E=mc^2$", dark: false, accent: "#73B7FF")
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -15,7 +15,7 @@ struct MarkdownPreviewTests {
 
         func waitForRender() async throws {
             for _ in 0..<500 {
-                if let failure { fatalError(failure) }
+                if let failure { fatalError(failure.rawValue) }
                 if view.alphaValue == 1 { return }
                 try await Task.sleep(for: .milliseconds(20))
             }
@@ -47,7 +47,7 @@ struct MarkdownPreviewTests {
             if failure != nil { break }
             try await Task.sleep(for: .milliseconds(20))
         }
-        precondition(failure != nil && view.alphaValue == 0, "Render failure must report an error without revealing stale content")
+        precondition(failure == .loadFailed && view.alphaValue == 0, "Render failure must report an error without revealing stale content")
         _ = try await view.evaluateJavaScript("window.renderNote = window.savedRender; true")
         failure = nil
         coordinator.update("# Recovered", isActive: true, dark: false, accent: "#73B7FF")

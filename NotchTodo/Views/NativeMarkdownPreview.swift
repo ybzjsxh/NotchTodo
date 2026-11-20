@@ -5,6 +5,7 @@ import MarkdownView
 struct MarkdownPreview: View {
     var source: String
     var isActive: Bool
+    @Environment(\.appLanguage) private var language
     @State private var displayedSource: String
 
     init(source: String, isActive: Bool = true) {
@@ -14,15 +15,16 @@ struct MarkdownPreview: View {
     }
 
     var body: some View {
+        let placeholder = language.text("preview.image")
         ScrollView {
             MarkdownReader(isActive ? source : displayedSource) { parsed in
                 MarkdownView(parsed)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .markdownMathRenderingEnabled()
-            .markdownElementRenderer(.image(OfflineImagePlaceholder(), urlScheme: "http"))
-            .markdownElementRenderer(.image(OfflineImagePlaceholder(), urlScheme: "https"))
-            .markdownElementRenderer(.image(EmbeddedImageRenderer(), urlScheme: "data"))
+            .markdownElementRenderer(.image(OfflineImagePlaceholder(placeholder: placeholder), urlScheme: "http"))
+            .markdownElementRenderer(.image(OfflineImagePlaceholder(placeholder: placeholder), urlScheme: "https"))
+            .markdownElementRenderer(.image(EmbeddedImageRenderer(placeholder: placeholder), urlScheme: "data"))
             .textSelection(.enabled)
             .padding(.vertical, 4)
         }
@@ -38,13 +40,17 @@ struct MarkdownPreview: View {
 }
 
 private struct OfflineImagePlaceholder: MarkdownImageRenderer {
+    let placeholder: String
+
     func makeBody(configuration: Configuration) -> some View {
-        Text(configuration.alternativeText ?? "图片")
+        Text(configuration.alternativeText ?? placeholder)
             .foregroundStyle(.secondary)
     }
 }
 
 private struct EmbeddedImageRenderer: MarkdownImageRenderer {
+    let placeholder: String
+
     func makeBody(configuration: Configuration) -> some View {
         let parts = configuration.url.absoluteString.split(separator: ",", maxSplits: 1)
         if parts.count == 2, parts[0].contains(";base64"),
@@ -52,12 +58,12 @@ private struct EmbeddedImageRenderer: MarkdownImageRenderer {
             #if os(macOS)
             if let image = NSImage(data: data) {
                 Image(nsImage: image).resizable().scaledToFit()
-            } else { Text(configuration.alternativeText ?? "图片") }
+            } else { Text(configuration.alternativeText ?? placeholder) }
             #else
             if let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFit()
-            } else { Text(configuration.alternativeText ?? "图片") }
+            } else { Text(configuration.alternativeText ?? placeholder) }
             #endif
-        } else { Text(configuration.alternativeText ?? "图片") }
+        } else { Text(configuration.alternativeText ?? placeholder) }
     }
 }

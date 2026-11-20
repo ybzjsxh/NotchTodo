@@ -1,0 +1,105 @@
+"accent.blue" = "海蓝";
+"accent.leaf" = "叶绿";
+"accent.orange" = "暖橙";
+"accent.purple" = "鸢紫";
+"accent.rose" = "玫红";
+
+"action.cancel" = "取消";
+"action.delete" = "删除";
+"action.done" = "完成";
+"action.edit" = "编辑";
+"action.ok" = "知道了";
+"action.pin" = "置顶";
+"action.unpin" = "取消置顶";
+
+"activity.less" = "少";
+"activity.more" = "多";
+"activity.range" = "最近 %lld 周 · 按创建日期统计";
+"activity.summary" = "%@ · 新建 %lld 条待办";
+
+"alert.deleteTitle" = "删除这条待办？";
+"alert.storageTitle" = "数据保存";
+
+"appearance.dark" = "深色";
+"appearance.light" = "浅色";
+"appearance.system" = "跟随系统";
+
+"editor.compatibility" = "兼容预览（复杂公式）";
+"editor.delete" = "删除待办";
+"editor.details" = "待办详情";
+"editor.edit" = "编辑待办";
+"editor.emptyNotes" = "*还没有笔记，点击「编辑」写下想法。*";
+"editor.keepEditing" = "保留编辑";
+"editor.markdownHint" = "使用 Markdown；$…$ 行内公式，$$…$$ 块级公式";
+"editor.placeholder" = "待办标题";
+"editor.preview" = "预览";
+"editor.previewOptions" = "预览选项";
+"editor.saveFailed" = "保存失败";
+
+"error.load" = "无法读取待办数据。原文件已保留，暂时禁止覆盖。\n%@";
+"error.overwrite" = "数据文件读取失败，已阻止覆盖。请先备份并检查 tasks.json。";
+"error.save" = "保存失败，修改尚未写入磁盘：%@";
+
+"examples.goalNotes" = "## 今天的小目标\n\n- [ ] 写下一个想法\n- [ ] 完成最重要的一件事\n\n支持 **Markdown**、`代码`、列表与公式。\n\n> 点击右上角的编辑按钮开始编辑。";
+"examples.goalTitle" = "把想法留在刘海里";
+"examples.mathNotes" = "行内公式：$E = mc^2$。\n\n$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$\n\n| 内容 | 状态 |\n| --- | --- |\n| Markdown | 可离线预览 |\n| LaTeX | 可离线预览 |";
+"examples.mathTitle" = "复习一个漂亮的公式";
+
+"list.actions" = "待办操作";
+"list.add" = "添加待办";
+"list.compactFooter" = "留在此刻。";
+"list.completed" = "已完成";
+"list.emptyCompleted" = "完成的事，会留在这里";
+"list.emptyHint" = "写下一件事，然后慢慢完成它。";
+"list.emptyPending" = "给今天一个小目标";
+"list.heading" = "今天，专注当下";
+"list.loadExamples" = "载入示例 · Markdown / LaTeX";
+"list.localStorage" = "本地保存";
+"list.markComplete" = "完成待办";
+"list.markIncomplete" = "标记未完成";
+"list.noMatches" = "没有找到匹配的待办";
+"list.noteBadge" = "笔记 · Markdown";
+"list.offlineFooter" = "Markdown + LaTeX · 离线可用";
+"list.pending" = "待办";
+"list.quickAdd" = "添加待办，回车保存…";
+"list.reorder" = "拖动排序";
+"list.reorderHint" = "拖到同组待办上调整顺序";
+"list.search" = "搜索标题与笔记";
+"list.tagline" = "留一点空间，给重要的事。";
+"list.today" = "今天";
+
+"menu.openWindow" = "打开待办窗口";
+"menu.quit" = "退出 NotchTodo";
+"menu.settings" = "设置…";
+"menu.toggleNotch" = "展开 / 收起刘海";
+
+"panel.collapse" = "收起";
+"panel.openWindow" = "打开完整窗口";
+"panel.pin" = "固定面板以编辑";
+
+"preview.image" = "图片";
+"preview.loadFailed" = "预览加载失败，请切换到编辑查看笔记。";
+"preview.missingResources" = "预览资源缺失，请重新安装应用。";
+
+"settings.about" = "关于";
+"settings.accentColor" = "主题色";
+"settings.accentPreview" = "把重要的事，留在眼前";
+"settings.activity" = "待办活跃度";
+"settings.animations" = "平滑展开与收起动画";
+"settings.appearance" = "外观";
+"settings.collapseDelay" = "移出后的收起延迟";
+"settings.confirmReset" = "恢复默认设置？";
+"settings.delayFast" = "灵敏 · 260 毫秒";
+"settings.delayMedium" = "适中 · 500 毫秒";
+"settings.delaySlow" = "从容 · 800 毫秒";
+"settings.displayMode" = "显示模式";
+"settings.general" = "通用";
+"settings.hover" = "鼠标悬停时展开";
+"settings.language" = "语言";
+"settings.notch" = "刘海交互";
+"settings.notchHelp" = "关闭悬停后，仍可点击刘海或使用 ⌘⇧Space 展开。系统「减少动态效果」优先于动画设置。";
+"settings.reset" = "恢复默认设置";
+"settings.resetMessage" = "待办内容会保留。";
+"settings.storageInfo" = "设置自动保存在当前设备。待办保存在本地，iCloud 同步尚未接入。";
+"settings.title" = "设置";
+"settings.windowTitle" = "NotchTodo 设置";

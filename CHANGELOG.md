@@ -2,6 +2,11 @@
 
 macOS 与 iOS/iPadOS 共用版本号。版本规则见 [版本管理](docs/versioning.md)。
 
+## [0.5.0] - 2026-11-20
+
+- macOS、iOS 和 iPadOS 支持英语和简体中文，默认使用英语。可在 **Settings → General → Language** 即时切换，退出应用后保留所选语言。
+- 语言设置应用到待办列表、编辑器、设置、提示及 macOS 刘海面板和菜单栏。新载入的示例使用所选语言，已有待办保留原文。
+
 ## [0.4.2] - 2026-11-19
 
 - macOS 新增 DMG 安装包，支持将 NotchTodo 拖入「应用程序」。安装包同时包含 Apple Silicon 和 Intel 版本，要求 macOS 14 或更高版本。

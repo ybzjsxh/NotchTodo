@@ -27,6 +27,7 @@ private struct TodoRowFrames: PreferenceKey {
 struct TodoListView: View {
     @EnvironmentObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.appLanguage) private var language
     @Environment(\.colorScheme) private var colorScheme
     var compact = false
     var onOpenSettings: (() -> Void)?
@@ -54,32 +55,32 @@ struct TodoListView: View {
             if !compact {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("留一点空间，给重要的事。").font(.caption).foregroundStyle(.secondary)
-                        Text("今天，专注当下").font(.system(size: 30, weight: .semibold, design: .rounded))
+                        Text(language.text("list.tagline")).font(.caption).foregroundStyle(.secondary)
+                        Text(language.text("list.heading")).font(.system(size: 30, weight: .semibold, design: .rounded))
                     }
                     Spacer()
-                    Button(action: openSettings) { Image(systemName: "gearshape").font(.title2) }.buttonStyle(.plain).accessibilityLabel("设置")
+                    Button(action: openSettings) { Image(systemName: "gearshape").font(.title2) }.buttonStyle(.plain).accessibilityLabel(language.text("settings.title"))
                 }
             }
             HStack(spacing: 6) {
-                filterButton("待办", count: store.remaining, completed: false)
-                filterButton("已完成", count: store.active.filter(\.isCompleted).count, completed: true)
+                filterButton(language.text("list.pending"), count: store.remaining, completed: false)
+                filterButton(language.text("list.completed"), count: store.active.filter(\.isCompleted).count, completed: true)
                 Spacer()
-                if compact { Text("TODAY").font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(2).foregroundStyle(.secondary) }
+                if compact { Text(language.text("list.today")).font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(2).foregroundStyle(.secondary) }
             }
             HStack(spacing: 10) {
                 Image(systemName: "plus").foregroundStyle(Theme.accent)
-                TextField("添加待办，回车保存…", text: $newTitle)
+                TextField(language.text("list.quickAdd"), text: $newTitle)
                     .textFieldStyle(.plain).focused($adding).onSubmit(add)
                 Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3) }
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
                     .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("添加待办")
+                    .accessibilityLabel(language.text("list.add"))
             }.padding(14).background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
             if !compact {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("搜索标题与笔记", text: $query).textFieldStyle(.plain)
+                    TextField(language.text("list.search"), text: $query).textFieldStyle(.plain)
                 }.font(.callout).padding(.horizontal, 4)
             }
             ScrollView {
@@ -87,10 +88,10 @@ struct TodoListView: View {
                     if visible.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: showCompleted ? "checkmark.seal" : "leaf").font(.system(size: 30, weight: .light)).foregroundStyle(Theme.accent)
-                            Text(query.isEmpty ? (showCompleted ? "完成的事，会留在这里" : "给今天一个小目标") : "没有找到匹配的待办").font(.headline)
-                            Text("写下一件事，然后慢慢完成它。").font(.caption).foregroundStyle(.secondary)
+                            Text(emptyTitle).font(.headline)
+                            Text(language.text("list.emptyHint")).font(.caption).foregroundStyle(.secondary)
                             if store.active.isEmpty {
-                                Button("载入示例 · Markdown / LaTeX") { store.addExamples() }.font(.caption).tint(Theme.accent)
+                                Button(language.text("list.loadExamples")) { store.addExamples(in: language) }.font(.caption).tint(Theme.accent)
                             }
                         }.frame(maxWidth: .infinity).padding(.vertical, compact ? 22 : 65)
                     }
@@ -100,32 +101,40 @@ struct TodoListView: View {
                             Button { store.toggle(item) } label: {
                                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 20, weight: .light)).foregroundStyle(item.isCompleted ? Theme.accent : Color.gray)
-                            }.buttonStyle(.plain).accessibilityLabel(item.isCompleted ? "标记未完成" : "完成待办")
+                            }.buttonStyle(.plain).accessibilityLabel(item.isCompleted ? language.text("list.markIncomplete") : language.text("list.markComplete"))
                             Button { selected = item } label: {
                                 VStack(alignment: .leading, spacing: 7) {
                                     Text(item.title).font(.system(size: compact ? 13 : 15, weight: .medium)).strikethrough(item.isCompleted).foregroundStyle(item.isCompleted ? .secondary : .primary).lineLimit(2)
                                     if !item.notes.isEmpty {
-                                        Label("笔记 · Markdown", systemImage: "text.alignleft").font(.system(size: 10)).foregroundStyle(.secondary)
+                                        Label(language.text("list.noteBadge"), systemImage: "text.alignleft").font(.system(size: 10)).foregroundStyle(.secondary)
                                     }
                                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                             if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Theme.accent) }
-                            Image(systemName: "line.3.horizontal")
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
-                                .contentShape(Rectangle())
-                                .highPriorityGesture(reorderGesture(for: item))
-                                .accessibilityLabel("拖动排序")
-                                .help("拖到同组待办上调整顺序")
+                            VStack(spacing: 3) {
+                                ForEach(0..<3) { _ in
+                                    HStack(spacing: 3) {
+                                        Circle().frame(width: 3, height: 3)
+                                        Circle().frame(width: 3, height: 3)
+                                    }
+                                }
+                            }
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(reorderGesture(for: item))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(language.text("list.reorder"))
+                            .help(language.text("list.reorderHint"))
                             Menu {
-                                Button("编辑", systemImage: "pencil") { selected = item }
-                                Button(item.isPinned ? "取消置顶" : "置顶", systemImage: "pin") { store.pin(item) }
-                                Button("删除", systemImage: "trash", role: .destructive) { pendingDeletion = item }
+                                Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
+                                Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
+                                Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
                             } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 20, height: 20) }
                             .menuStyle(.borderlessButton)
                             .menuIndicator(.hidden)
                             .fixedSize()
-                            .accessibilityLabel("待办操作")
+                            .accessibilityLabel(language.text("list.actions"))
                         }
                         .padding(compact ? 12 : 16)
                         .background(Theme.surface(for: colorScheme))
@@ -181,30 +190,36 @@ struct TodoListView: View {
             #endif
             HStack {
                 Circle().fill(Theme.accent).frame(width: 5, height: 5)
-                Text("本地保存").font(.system(size: 10))
+                Text(language.text("list.localStorage")).font(.system(size: 10))
                 Spacer()
-                Text(compact ? "留在此刻。" : "Markdown + LaTeX · 离线可用").font(.system(size: 10))
+                Text(compact ? language.text("list.compactFooter") : language.text("list.offlineFooter")).font(.system(size: 10))
             }.foregroundStyle(.secondary)
         }
         .padding(compact ? 18 : 28)
         .background(Theme.background(for: colorScheme))
         .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store).modifier(AppStyle()) }
         .sheet(isPresented: $showingSettings) { SettingsView(store: store, showsDone: true) }
-        .alert("删除这条待办？", isPresented: Binding(
+        .alert(language.text("alert.deleteTitle"), isPresented: Binding(
             get: { pendingDeletion != nil },
             set: { if !$0 { pendingDeletion = nil } }
         ), presenting: pendingDeletion) { item in
-            Button("取消", role: .cancel) {}
-            Button("删除", role: .destructive) {
+            Button(language.text("action.cancel"), role: .cancel) {}
+            Button(language.text("action.delete"), role: .destructive) {
                 if let current = store.active.first(where: { $0.id == item.id }) { store.delete(current) }
             }
         } message: { item in
             Text(item.title)
         }
-        .alert("数据保存", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
-            Button("知道了") { store.error = nil }
-        } message: { Text(store.error ?? "") }
+        .alert(language.text("alert.storageTitle"), isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
+            Button(language.text("action.ok")) { store.error = nil }
+        } message: { Text(store.error?.message(in: language) ?? "") }
     }
+
+    private var emptyTitle: String {
+        guard query.isEmpty else { return language.text("list.noMatches") }
+        return language.text(showCompleted ? "list.emptyCompleted" : "list.emptyPending")
+    }
+
     private func reorderGesture(for source: TodoItem) -> some Gesture {
         func target(at point: CGPoint) -> UUID? {
             visible.first {
@@ -270,6 +285,7 @@ private struct TodoSwipeActions: ViewModifier {
     let action: TodoSwipeAction?
     let isPinned: Bool
     let perform: (TodoSwipeAction) -> Void
+    @Environment(\.appLanguage) private var language
     private let buttonWidth: CGFloat = 88
 
     func body(content: Content) -> some View {
@@ -279,7 +295,7 @@ private struct TodoSwipeActions: ViewModifier {
                 if let action {
                     Button { perform(action) } label: {
                         Label(
-                            action == .delete ? "删除" : (isPinned ? "取消置顶" : "置顶"),
+                            action == .delete ? language.text("action.delete") : (isPinned ? language.text("action.unpin") : language.text("action.pin")),
                             systemImage: action == .delete ? "trash" : (isPinned ? "pin.slash" : "pin.fill")
                         )
                         .font(.system(size: 12, weight: .semibold))
@@ -377,6 +393,7 @@ private struct TodoSwipeMonitor: NSViewRepresentable {
 struct TodoEditor: View {
     @EnvironmentObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.appLanguage) private var language
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @State var item: TodoItem
@@ -386,18 +403,18 @@ struct TodoEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Text(preview ? "待办详情" : "编辑待办").font(.headline)
+                Text(preview ? language.text("editor.details") : language.text("editor.edit")).font(.headline)
                 Spacer()
-                Button { preview.toggle() } label: { Label(preview ? "编辑" : "预览", systemImage: preview ? "square.and.pencil" : "eye") }
+                Button { preview.toggle() } label: { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
                 Menu {
-                    Toggle("兼容预览（复杂公式）", isOn: $compatibilityPreview)
+                    Toggle(language.text("editor.compatibility"), isOn: $compatibilityPreview)
                 } label: { Image(systemName: "ellipsis.circle") }
                 .fixedSize()
-                .accessibilityLabel("预览选项")
-                Button("完成") { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
+                .accessibilityLabel(language.text("editor.previewOptions"))
+                Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
                     .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            TextField("待办标题", text: $item.title).font(.title2.weight(.semibold)).textFieldStyle(.plain)
+            TextField(language.text("editor.placeholder"), text: $item.title).font(.title2.weight(.semibold)).textFieldStyle(.plain)
             Divider()
             ZStack(alignment: .topLeading) {
                 Group {
@@ -412,15 +429,15 @@ struct TodoEditor: View {
                     .accessibilityHidden(!preview)
                 if !preview {
                     VStack(alignment: .leading, spacing: 18) {
-                        Text("使用 Markdown；$…$ 行内公式，$$…$$ 块级公式").font(.caption).foregroundStyle(.secondary)
+                        Text(language.text("editor.markdownHint")).font(.caption).foregroundStyle(.secondary)
                         TextEditor(text: $item.notes).font(.system(size: 14, design: .monospaced)).scrollContentBackground(.hidden)
                     }
                 }
             }
             HStack {
-                Toggle("已完成", isOn: $item.isCompleted).toggleStyle(.checkboxCompat)
+                Toggle(language.text("list.completed"), isOn: $item.isCompleted).toggleStyle(.checkboxCompat)
                 Spacer()
-                Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }.accessibilityLabel("删除待办")
+                Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }.accessibilityLabel(language.text("editor.delete"))
             }.font(.caption)
         }
         .padding(24).background(Theme.background(for: colorScheme))
@@ -428,14 +445,15 @@ struct TodoEditor: View {
         .frame(minWidth: 480, idealWidth: 600, minHeight: 420, idealHeight: 560)
         #endif
         .interactiveDismissDisabled()
-        .confirmationDialog("删除这条待办？", isPresented: $confirmDelete) {
-            Button("删除待办", role: .destructive) { store.delete(item); if store.error == nil { dismiss() } }
+        .confirmationDialog(language.text("alert.deleteTitle"), isPresented: $confirmDelete) {
+            Button(language.text("editor.delete"), role: .destructive) { store.delete(item); if store.error == nil { dismiss() } }
+            Button(language.text("action.cancel"), role: .cancel) {}
         }
-        .alert("保存失败", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
-            Button("保留编辑") { store.error = nil }
-        } message: { Text(store.error ?? "") }
+        .alert(language.text("editor.saveFailed"), isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
+            Button(language.text("editor.keepEditing")) { store.error = nil }
+        } message: { Text(store.error?.message(in: language) ?? "") }
     }
-    private var previewSource: String { item.notes.isEmpty ? "*还没有笔记，点击「编辑」写下想法。*" : item.notes }
+    private var previewSource: String { item.notes.isEmpty ? language.text("editor.emptyNotes") : item.notes }
     private func saveAndDismiss() { store.update(item); if store.error == nil { dismiss() } }
 }
 

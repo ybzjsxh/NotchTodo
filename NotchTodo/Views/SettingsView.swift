@@ -7,56 +7,62 @@ struct SettingsView: View {
     @State private var confirmReset = false
     var showsDone = false
     var body: some View {
+        let language = settings.language
         VStack(spacing: 0) {
             HStack {
-                Label("设置", systemImage: "slider.horizontal.3").font(.title2.weight(.semibold))
+                Label(language.text("settings.title"), systemImage: "slider.horizontal.3").font(.title2.weight(.semibold))
                 Spacer()
-                if showsDone { Button("完成") { dismiss() }.keyboardShortcut(.defaultAction) }
+                if showsDone { Button(language.text("action.done")) { dismiss() }.keyboardShortcut(.defaultAction) }
             }.padding(24)
             Form {
+                Section(language.text("settings.general")) {
+                    Picker(language.text("settings.language"), selection: $settings.language) {
+                        ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
+                    }
+                }
                 Section {
                     TodoActivityHeatmap(items: store.items, accent: settings.accent.color)
                 } header: {
-                    Label("待办活跃度", systemImage: "chart.bar.fill")
+                    Label(language.text("settings.activity"), systemImage: "chart.bar.fill")
                 }
-                Section("外观") {
-                    Picker("显示模式", selection: $settings.appearance) {
-                        ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                Section(language.text("settings.appearance")) {
+                    Picker(language.text("settings.displayMode"), selection: $settings.appearance) {
+                        ForEach(AppAppearance.allCases) { Text($0.title(in: language)).tag($0) }
                     }
-                    Picker("主题色", selection: $settings.accent) {
-                        ForEach(AccentTheme.allCases) { Text($0.title).tag($0) }
+                    Picker(language.text("settings.accentColor"), selection: $settings.accent) {
+                        ForEach(AccentTheme.allCases) { Text($0.title(in: language)).tag($0) }
                     }
                     HStack(spacing: 14) {
                         ForEach(AccentTheme.allCases) { theme in
                             Button { settings.accent = theme } label: {
                                 Circle().fill(theme.color).frame(width: 30, height: 30)
                                     .overlay { if settings.accent == theme { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.black) } }
-                            }.buttonStyle(.plain).accessibilityLabel(theme.title)
+                            }.buttonStyle(.plain).accessibilityLabel(theme.title(in: language))
                                 .accessibilityAddTraits(settings.accent == theme ? .isSelected : [])
                         }
                     }.padding(.vertical, 6)
-                    Label("把重要的事，留在眼前", systemImage: "checkmark.circle.fill")
+                    Label(language.text("settings.accentPreview"), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.primary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(settings.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
                 }
                 #if os(macOS)
-                Section("刘海交互") {
-                    Toggle("鼠标悬停时展开", isOn: $settings.hoverEnabled)
-                    Picker("移出后的收起延迟", selection: $settings.collapseDelay) {
-                        Text("灵敏 · 260 毫秒").tag(260)
-                        Text("适中 · 500 毫秒").tag(500)
-                        Text("从容 · 800 毫秒").tag(800)
+                Section(language.text("settings.notch")) {
+                    Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
+                    Picker(language.text("settings.collapseDelay"), selection: $settings.collapseDelay) {
+                        Text(language.text("settings.delayFast")).tag(260)
+                        Text(language.text("settings.delayMedium")).tag(500)
+                        Text(language.text("settings.delaySlow")).tag(800)
                     }
-                    Toggle("平滑展开与收起动画", isOn: $settings.animationsEnabled)
-                    Text("关闭悬停后，仍可点击刘海或使用 ⌘⇧Space 展开。系统「减少动态效果」优先于动画设置。")
+                    Toggle(language.text("settings.animations"), isOn: $settings.animationsEnabled)
+                    Text(language.text("settings.notchHelp"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 #endif
-                Section("关于") {
+                Section(language.text("settings.about")) {
                     LabeledContent("NotchTodo", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
-                    Text("设置自动保存在当前设备。待办保存在本地，iCloud 同步尚未接入。")
+                    Text(language.text("settings.storageInfo"))
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("恢复默认设置", role: .destructive) { confirmReset = true }
+                    Button(language.text("settings.reset"), role: .destructive) { confirmReset = true }
                 }
             }.formStyle(.grouped)
         }
@@ -64,8 +70,11 @@ struct SettingsView: View {
         .frame(minWidth: 450, idealWidth: 480, minHeight: 570)
         #endif
         .modifier(AppStyle())
-        .confirmationDialog("恢复默认外观和交互设置？待办内容不会改变。", isPresented: $confirmReset) {
-            Button("恢复默认设置", role: .destructive) { settings.reset() }
+        .confirmationDialog(language.text("settings.confirmReset"), isPresented: $confirmReset) {
+            Button(language.text("settings.reset"), role: .destructive) { settings.reset() }
+            Button(language.text("action.cancel"), role: .cancel) {}
+        } message: {
+            Text(language.text("settings.resetMessage"))
         }
     }
 }
@@ -73,29 +82,30 @@ struct SettingsView: View {
 private struct TodoActivityHeatmap: View {
     let items: [TodoItem]
     let accent: Color
+    @Environment(\.appLanguage) private var language
     @State private var now = Date.now
     @State private var selectedDate: Date?
     @State private var hoveredDate: Date?
     @ScaledMetric(relativeTo: .caption2) private var cellSize = 16.0
     private let spacing: CGFloat = 4
-    private let weekdays = ["一", "二", "三", "四", "五", "六", "日"]
 
     var body: some View {
         let activity = TodoActivity(items: items, now: now, calendar: Calendar(identifier: .gregorian))
+        let weekdays = weekdayLabels
         let days = activity.weeks.lazy.joined()
         let selected = days.first { $0.date == selectedDate } ?? activity.today
         let focused = days.first { $0.date == hoveredDate } ?? selected
 
         VStack(alignment: .leading, spacing: 10) {
-            Text("最近 \(TodoActivity.weekCount) 周 · 按创建日期统计")
+            Text(language.text("activity.range", TodoActivity.weekCount))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: spacing) {
                     VStack(spacing: spacing) {
-                        ForEach(weekdays, id: \.self) { weekday in
-                            Text(weekday)
+                        ForEach(weekdays.indices, id: \.self) { index in
+                            Text(weekdays[index])
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .frame(width: cellSize, height: cellSize)
@@ -157,13 +167,20 @@ private struct TodoActivityHeatmap: View {
         }
     }
 
+    private var weekdayLabels: [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = language.locale
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        return Array(symbols.dropFirst()) + symbols.prefix(1)
+    }
+
     private var legend: some View {
         HStack(spacing: spacing) {
-            Text("少")
+            Text(language.text("activity.less"))
             ForEach(0..<5) { level in
                 tile(level: level, size: 9)
             }
-            Text("多")
+            Text(language.text("activity.more"))
         }
         .accessibilityHidden(true)
     }
@@ -175,7 +192,7 @@ private struct TodoActivityHeatmap: View {
     }
 
     private func summary(for day: TodoActivity.Day) -> String {
-        let date = day.date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN")))
-        return "\(date) · \(day.count) 条待办"
+        let date = day.date.formatted(.dateTime.year().month().day().locale(language.locale))
+        return language.text("activity.summary", date, day.count)
     }
 }

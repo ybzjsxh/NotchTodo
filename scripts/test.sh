@@ -4,5 +4,8 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
 test_dir=$(mktemp -d /tmp/notchtodo-tests.XXXXXX)
 trap 'rm -rf "$test_dir"' EXIT
-swiftc -module-cache-path "$test_dir/cache" -parse-as-library NotchTodo/Core/AppSettings.swift NotchTodo/Core/TodoItem.swift NotchTodo/Core/TodoStore.swift Tests/NotchTodoCoreTests/main.swift -o "$test_dir/core-tests"
-"$test_dir/core-tests"
+app="$test_dir/CoreTests.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp -R NotchTodo/Resources/*.lproj "$app/Contents/Resources/"
+swiftc -module-cache-path "$test_dir/cache" -parse-as-library NotchTodo/Core/*.swift Tests/NotchTodoCoreTests/main.swift -o "$app/Contents/MacOS/CoreTests"
+"$app/Contents/MacOS/CoreTests"
