@@ -50,6 +50,7 @@ struct TodoListView: View {
     @Namespace private var contentSpace
     private let listSpace = "todo-list"
     private let rowSpacing: CGFloat = 8
+    private let reorderHandleWidth: CGFloat = 32
     private var surroundingOpacity: Double { adding ? 0.68 : 1 }
 
     private var visible: [TodoItem] {
@@ -122,21 +123,6 @@ struct TodoListView: View {
                             }
                             #endif
                             if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Theme.accent) }
-                            VStack(spacing: 3) {
-                                ForEach(0..<3) { _ in
-                                    HStack(spacing: 3) {
-                                        Circle().frame(width: 3, height: 3)
-                                        Circle().frame(width: 3, height: 3)
-                                    }
-                                }
-                            }
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
-                            .highPriorityGesture(reorderGesture(for: item))
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(language.text("list.reorder"))
-                            .help(language.text("list.reorderHint"))
                             Menu {
                                 Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
                                 #if os(macOS)
@@ -148,14 +134,20 @@ struct TodoListView: View {
                                 #endif
                                 Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
                                 Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
-                            } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 20, height: 20) }
+                            } label: { Image(systemName: "ellipsis").frame(width: 20, height: 20) }
                             .menuStyle(.borderlessButton)
                             .menuIndicator(.hidden)
+                            .tint(.primary)
                             .fixedSize()
                             .accessibilityLabel(language.text("list.actions"))
                         }
-                        .padding(compact ? 12 : 16)
+                        .frame(minHeight: 24)
+                        .padding([.vertical, .trailing], compact ? 12 : 16)
+                        .padding(.leading, reorderHandleWidth + 8)
                         .background(Theme.surface(for: colorScheme))
+                        .overlay(alignment: .leading) {
+                            reorderHandle(for: item)
+                        }
                         #if os(macOS)
                         .background(Theme.background(for: colorScheme))
                         .modifier(swipeActions(for: item))
@@ -296,6 +288,25 @@ struct TodoListView: View {
         .font(.system(size: 10))
         .foregroundStyle(.secondary)
         .lineLimit(1)
+    }
+
+    private func reorderHandle(for item: TodoItem) -> some View {
+        VStack(spacing: 3) {
+            ForEach(0..<3) { _ in
+                HStack(spacing: 3) {
+                    Circle().frame(width: 3, height: 3)
+                    Circle().frame(width: 3, height: 3)
+                }
+            }
+        }
+        .foregroundStyle(.secondary)
+        .frame(width: reorderHandleWidth)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .highPriorityGesture(reorderGesture(for: item))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(language.text("list.reorder"))
+        .help(language.text("list.reorderHint"))
     }
 
     private func reorderTarget(at point: CGPoint, from sourceID: UUID, in items: [TodoItem])
