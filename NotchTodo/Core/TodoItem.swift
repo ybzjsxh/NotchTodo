@@ -46,26 +46,33 @@ struct TodoActivity {
     }
 }
 
+struct TodoFocus: Codable, Equatable {
+    let taskID: UUID
+    var isPaused = false
+}
+
 struct TodoArchive: Codable {
     var version = 2
     var items: [TodoItem]
+    var focus: TodoFocus?
 }
 
 struct TodoRepository {
     let url: URL
-    func load() throws -> [TodoItem] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+    func load() throws -> TodoArchive {
+        guard FileManager.default.fileExists(atPath: url.path) else { return TodoArchive(items: []) }
         let archive = try JSONDecoder().decode(TodoArchive.self, from: Data(contentsOf: url))
         switch archive.version {
-        case 1: return archive.items.sorted { $0.createdAt > $1.createdAt }
-        case 2: return archive.items
+        case 1:
+            return TodoArchive(items: archive.items.sorted { $0.createdAt > $1.createdAt }, focus: archive.focus)
+        case 2: return archive
         default: throw CocoaError(.fileReadUnknown)
         }
     }
-    func save(_ items: [TodoItem]) throws {
+    func save(_ archive: TodoArchive) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(TodoArchive(items: items)).write(to: url, options: .atomic)
+        try encoder.encode(archive).write(to: url, options: .atomic)
     }
 }

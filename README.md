@@ -1,10 +1,10 @@
-# NotchTodo · Demo 0.5.1
+# NotchTodo · Demo 0.6.0
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.5.1**，构建号 **12**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.6.0**，构建号 **13**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
@@ -36,7 +36,7 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 ./scripts/run.sh
 ```
 
-要求 Xcode（本轮验证版本 26.3），macOS 14+。原生预览依赖 Swift 6.2 工具链，首次构建需下载 Swift 包，运行时离线可用。默认使用 MarkdownView + SwiftMath 原生显示正文和公式；详情「预览选项」提供兼容预览，使用随应用打包的 WebKit / KaTeX。
+要求 Xcode（本轮验证版本 26.3），macOS 14+。原生预览依赖 Swift 6.2 工具链，首次构建需下载 Swift 包，运行时离线可用。默认使用 MarkdownView + SwiftMath 显示正文和公式。含检查清单的笔记自动使用随应用打包的 WebKit / KaTeX 预览，其他笔记可在详情的「预览选项」中切换。
 
 ## 使用
 
@@ -45,6 +45,8 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 - 点击顶部新增栏开始输入，回车添加。输入栏聚焦时会高亮，筛选和列表仍可点击。点击待办行的圆圈可标记完成，点击标题可打开详情。
 - 按住行末的 ≡ 手柄拖动，半透明卡片会跟随移动。同组的有效落点会显示插入线，松开即可保存顺序。搜索时只调整匹配项的位置。
 - 详情右上角切换编辑/预览，点击「完成」保存标题、笔记和完成状态。
+- 在笔记中用 `- [ ] 重画图 2` 添加子任务，可与表格和公式混排。预览中可直接勾选或取消勾选，保存后主列表显示已勾选数和总数，例如 `2/5`。
+- 在 macOS 待办行菜单中选择「开始任务」。收起刘海面板后可看到当前任务，展开面板即可暂停、继续、完成或切换到下一项。
 - 行内公式 `$E=mc^2$`，独立公式使用 `$$` 包围；支持标题、列表、代码和表格。
 - 行末三点菜单可置顶或删除。Mac 触控板双指左滑露出红色「删除」，右滑露出蓝色「置顶」或「取消置顶」。反向滑动收起当前按钮。
 - 点击列表里的「删除」后，需要确认待办标题再删除。当前 demo 没有垃圾箱恢复界面，数据层保留删除标记。
@@ -114,4 +116,4 @@ Mac 本地数据：`~/Library/Application Support/NotchTodo/tasks.json`。iOS �
 
 原生预览：MarkdownView（MIT，固定提交 `bc8f5fb`）、SwiftMath 1.7.3（MIT）、RichText 1.0.0（MIT）、Highlightr 2.3.0（MIT）、swift-markdown / swift-cmark 0.8.0。依赖锁定文件为 `NotchTodo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`，许可证随 Renderer 资源打包。
 
-兼容预览：KaTeX 0.16.22（MIT）、marked 15.0.12（MIT）、DOMPurify 3.2.6（Apache-2.0 或 MPL-2.0）。原许可证随资源保留并打包进应用。应用未复制同类 App 的源码。渲染器限制外部资源、清理生成的 HTML，并关闭 KaTeX trust；发布前需再次审查依赖版本与安全更新。
+兼容预览：KaTeX 0.16.22（MIT）、marked 15.0.12（MIT）、DOMPurify 3.4.18（Apache-2.0 或 MPL-2.0）。原许可证随资源保留并打包进应用。应用未复制同类 App 的源码。渲染器限制外部资源、清理生成的 HTML，并关闭 KaTeX trust；发布前需再次审查依赖版本与安全更新。

@@ -30,7 +30,7 @@
 "editor.edit" = "Edit To-Do";
 "editor.emptyNotes" = "*No notes yet. Click Edit to add one.*";
 "editor.keepEditing" = "Keep Editing";
-"editor.markdownHint" = "Use Markdown with $…$ for inline math and $$…$$ for display math.";
+"editor.markdownHint" = "Use - [ ] for subtasks, $…$ for inline math, and $$…$$ for display math.";
 "editor.placeholder" = "To-do title";
 "editor.preview" = "Preview";
 "editor.previewOptions" = "Preview Options";
@@ -44,6 +44,13 @@
 "examples.goalTitle" = "Keep an idea in the notch";
 "examples.mathNotes" = "Inline equation: $E = mc^2$.\n\n$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$\n\n| Format | Status |\n| --- | --- |\n| Markdown | Available offline |\n| LaTeX | Available offline |";
 "examples.mathTitle" = "Review an equation";
+
+"focus.active" = "In Progress";
+"focus.next" = "Next Task";
+"focus.pause" = "Pause";
+"focus.paused" = "Paused";
+"focus.resume" = "Resume";
+"focus.start" = "Start Task";
 
 "list.actions" = "To-Do Actions";
 "list.add" = "Add To-Do";
@@ -59,6 +66,8 @@
 "list.markIncomplete" = "Mark Incomplete";
 "list.noMatches" = "No matching to-dos";
 "list.noteBadge" = "Note · Markdown";
+"list.checklistProgress" = "%ld of %ld subtasks complete";
+"preview.checklistItem" = "Subtask";
 "list.offlineFooter" = "Markdown + LaTeX · Available offline";
 "list.pending" = "To Do";
 "list.quickAdd" = "Add a to-do and press Return…";

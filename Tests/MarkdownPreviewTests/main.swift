@@ -53,6 +53,51 @@ struct MarkdownPreviewTests {
         coordinator.update("# Recovered", isActive: true, dark: false, accent: "#73B7FF")
         try await waitForRender()
         try await check("document.querySelector('h1').textContent === 'Recovered'", "Renderer recovers on subsequent content update")
-        print("PASS: cold reveal, theme, formula fonts, deferred editing, document reuse, rapid updates, sanitization, error reporting and recovery")
+
+        var changes: [(Int, Bool)] = []
+        coordinator.onChecklistChange = { changes.append(($0, $1)) }
+        let checklistNote = """
+        - [☐](#test-task-0) 重画图 2 $E=mc^2$
+          - [☐](#test-task-1) 核对引用
+        - [☐](#test-task-2) 核对引用
+
+        > 2. [☐](#test-task-3) 校对公式
+
+        $$
+        E=mc^2
+        $$
+
+        | 内容 | 状态 |
+        | --- | --- |
+        | 图 2 | 待修改 |
+
+        ```markdown
+        - [ ] 示例
+        ```
+
+        <input type="checkbox" class="authored-checkbox">
+        """
+        let checklist = PreviewChecklist(anchorPrefix: "test-task-", states: [false, true, false, true], fallbackLabel: "Subtask")
+        coordinator.update(checklistNote, isActive: true, dark: false, accent: "#73B7FF", checklist: checklist)
+        try await waitForRender()
+        try await check("""
+        window.controls = [...document.querySelectorAll('.checklist-control')];
+        controls.length === 4 && !controls[0].checked && controls[1].checked && !controls[2].checked
+          && controls[3].checked && controls[3].closest('blockquote') !== null
+          && controls[1].getAttribute('aria-label') === '核对引用'
+          && document.querySelectorAll('.katex').length === 2 && document.querySelector('.katex-display')
+          && document.querySelector('table')
+          && document.querySelector('pre').textContent.includes('- [ ] 示例')
+        """, "Interactive subtasks coexist with formulas, tables, and code")
+        _ = try await view.evaluateJavaScript("document.querySelector('.authored-checkbox').click(); controls[1].click(); controls[2].click(); true")
+        for _ in 0..<500 {
+            if changes.count >= 2 { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        precondition(changes.count == 2 && changes[0] == (1, false) && changes[1] == (2, true), "Each click sends the state of its exact source entry")
+        let synced = PreviewChecklist(anchorPrefix: "test-task-", states: [true, false, true, true], fallbackLabel: "Subtask")
+        coordinator.update(checklistNote, isActive: true, dark: false, accent: "#73B7FF", checklist: synced)
+        try await check("controls[0] === document.querySelector('.checklist-control') && controls[0].checked && !controls[1].checked && controls[2].checked", "State-only changes retain existing controls")
+        print("PASS: cold reveal, theme, formula fonts, deferred editing, document reuse, rapid updates, sanitization, error recovery, and interactive checklists")
     }
 }

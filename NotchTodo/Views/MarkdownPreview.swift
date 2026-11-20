@@ -6,15 +6,23 @@ enum PreviewFailure: String {
     case loadFailed = "preview.loadFailed"
 }
 
+struct PreviewChecklist {
+    let anchorPrefix: String
+    let states: [Bool]
+    let fallbackLabel: String
+}
+
 // Keep the renderer mounted while the editor is visible.
 struct WebMarkdownPreview: View {
     var source: String
     var isActive = true
+    var checklist: PreviewChecklist? = nil
+    var onChecklistChange: (Int, Bool) -> Void = { _, _ in }
     @Environment(\.appLanguage) private var language
     @State private var error: PreviewFailure?
 
     var body: some View {
-        MarkdownWebView(source: source, isActive: isActive, onError: { error = $0 })
+        MarkdownWebView(source: source, isActive: isActive, checklist: checklist, onChecklistChange: onChecklistChange, onError: { error = $0 })
             .overlay {
                 if let error {
                     Text(language.text(error.rawValue)).font(.callout).foregroundStyle(.secondary)
@@ -28,36 +36,49 @@ struct WebMarkdownPreview: View {
 private struct MarkdownWebView: NSViewRepresentable {
     var source: String
     var isActive: Bool
+    var checklist: PreviewChecklist?
+    var onChecklistChange: (Int, Bool) -> Void
     var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var settings = AppSettings.shared
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
     func makeNSView(context: Context) -> WKWebView { context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex) }
-    func updateNSView(_ view: WKWebView, context: Context) { context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex) }
+    func updateNSView(_ view: WKWebView, context: Context) {
+        context.coordinator.onChecklistChange = onChecklistChange
+        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex, checklist: checklist)
+    }
 }
 #else
 private struct MarkdownWebView: UIViewRepresentable {
     var source: String
     var isActive: Bool
+    var checklist: PreviewChecklist?
+    var onChecklistChange: (Int, Bool) -> Void
     var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var settings = AppSettings.shared
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
     func makeUIView(context: Context) -> WKWebView { context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex) }
-    func updateUIView(_ view: WKWebView, context: Context) { context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex) }
+    func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.onChecklistChange = onChecklistChange
+        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex, checklist: checklist)
+    }
 }
 #endif
 
 @MainActor
-final class PreviewCoordinator: NSObject, WKNavigationDelegate {
-    private var webView: WKWebView?
+final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    private weak var webView: WKWebView?
     private var source = ""
     private var ready = false
+    private var isActive = true
     private var dark = true
     private var accent = "#BAE87D"
     private var renderedSource: String?
     private var generation = 0
+    private var checklist: PreviewChecklist?
     private let onError: (PreviewFailure?) -> Void
+    var onChecklistChange: (Int, Bool) -> Void = { _, _ in }
 
     init(onError: @escaping (PreviewFailure?) -> Void) { self.onError = onError }
 
@@ -71,6 +92,7 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     func makeView(source: String, dark: Bool, accent: String) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.add(self, name: "checklistChange")
         // Apply the appearance before the document's first paint, not in didFinish.
         let theme = "document.documentElement.dataset.appearance = '\(dark ? "dark" : "light")'; document.documentElement.style.setProperty('--accent', '\(accent)');"
         configuration.userContentController.addUserScript(WKUserScript(source: theme, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -95,11 +117,17 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         }
         return view
     }
-    func update(_ text: String, isActive: Bool, dark: Bool, accent: String) {
+    func update(_ text: String, isActive: Bool, dark: Bool, accent: String, checklist: PreviewChecklist? = nil) {
         let changed = text != source || self.dark != dark || self.accent != accent
+            || self.checklist?.anchorPrefix != checklist?.anchorPrefix
+            || self.checklist?.fallbackLabel != checklist?.fallbackLabel
+        let statesChanged = self.checklist?.states != checklist?.states
+        let becameActive = isActive && !self.isActive
         source = text
         self.dark = dark
         self.accent = accent
+        self.isActive = isActive
+        self.checklist = checklist
         // Invalidate pending completions so an old render cannot reveal stale content.
         if changed {
             generation += 1
@@ -107,25 +135,38 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
             setVisible(false)
         }
         // Editing does not run Markdown/KaTeX on every keystroke.
-        if isActive && (changed || renderedSource != source) { render() }
+        guard isActive else { return }
+        if changed || renderedSource != source {
+            render()
+        } else if statesChanged || becameActive, let checklist {
+            webView?.callAsyncJavaScript(
+                "window.syncChecklist(states, generation);",
+                arguments: ["states": checklist.states, "generation": generation],
+                in: nil, in: .page, completionHandler: nil
+            )
+        }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         ready = true
         render()
     }
     private func render() {
-        guard ready, let webView else { return }
+        guard ready, isActive, let webView else { return }
         generation += 1
         let currentGeneration = generation
         renderedSource = source
         webView.callAsyncJavaScript("""
             document.documentElement.dataset.appearance = dark ? 'dark' : 'light';
             document.documentElement.style.setProperty('--accent', accent);
-            window.renderNote(source);
+            window.renderNote(source, anchorPrefix, states, fallbackLabel, generation);
             // Formula fonts are loaded lazily, after KaTeX inserts its markup.
             document.body.getBoundingClientRect();
             await document.fonts.ready;
-            """, arguments: ["source": source, "dark": dark, "accent": accent], in: nil, in: .page) { [weak self] result in
+            """, arguments: [
+                "source": source, "dark": dark, "accent": accent,
+                "anchorPrefix": checklist?.anchorPrefix ?? "", "states": checklist?.states ?? [],
+                "fallbackLabel": checklist?.fallbackLabel ?? "", "generation": currentGeneration
+            ], in: nil, in: .page) { [weak self] result in
                 guard let self, self.generation == currentGeneration else { return }
                 switch result {
                 case .success:
@@ -135,6 +176,13 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
                     self.onError(.loadFailed)
                 }
             }
+    }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard isActive, ready, message.frameInfo.isMainFrame, message.webView === webView,
+              let payload = message.body as? [String: Any], payload["generation"] as? Int == generation,
+              let index = payload["index"] as? Int, checklist?.states.indices.contains(index) == true,
+              let checked = payload["checked"] as? Bool else { return }
+        onChecklistChange(index, checked)
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         failNavigation()

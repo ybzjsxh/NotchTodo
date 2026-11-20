@@ -28,10 +28,14 @@ final class NotchState: ObservableObject {
     @Published var expanded = false
     @Published var pinned = false
     @Published var cutoutHeight: CGFloat = 32
+    @Published var cutoutWidth: CGFloat = 130
     @Published var closedWidth: CGFloat = 210
     @Published var expandedHeight: CGFloat = 490
     @Published var progress: CGFloat = 0
-    var panelWidth: CGFloat { closedWidth + (420 - closedWidth) * progress }
+    @Published var showsCurrentTask = false
+    var titleExtension: CGFloat { showsCurrentTask ? 120 * (1 - progress) : 0 }
+    var centeredWidth: CGFloat { closedWidth + (420 - closedWidth) * progress }
+    var panelWidth: CGFloat { centeredWidth + titleExtension }
     var panelHeight: CGFloat { cutoutHeight + 10 + (expandedHeight - cutoutHeight - 10) * progress }
 }
 
@@ -42,6 +46,7 @@ final class NotchController: NSObject {
     private var panel: NotchPanel!
     private var statusItem: NSStatusItem!
     private var languageSubscription: AnyCancellable?
+    private var focusSubscription: AnyCancellable?
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var collapseTask: Task<Void, Never>?
@@ -67,6 +72,11 @@ final class NotchController: NSObject {
         hosting.sizingOptions = []
         panel.contentView = hosting
         position()
+        focusSubscription = store.$archive.map { $0.focus != nil }.removeDuplicates().sink { [weak self] showsTask in
+            guard let self else { return }
+            self.state.showsCurrentTask = showsTask
+            self.applyFrame()
+        }
         panel.orderFrontRegardless()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(named: "NotchStatus")
@@ -132,15 +142,19 @@ final class NotchController: NSObject {
         let inset = screen.safeAreaInsets.top
         state.cutoutHeight = max(28, inset)
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            state.closedWidth = max(200, right.minX - left.maxX + 80)
-        } else { state.closedWidth = 210 }
+            state.cutoutWidth = right.minX - left.maxX
+            state.closedWidth = max(200, state.cutoutWidth + 80)
+        } else {
+            state.cutoutWidth = 130
+            state.closedWidth = 210
+        }
         state.expandedHeight = min(490, screen.visibleFrame.height - 20)
         screenFrame = screen.frame
         applyFrame()
     }
     private func applyFrame() {
-        // Keep the top edge and horizontal center attached to the hardware notch.
-        panel.setFrame(NSRect(x: screenFrame.midX - state.panelWidth / 2,
+        // The title extends to the right without shifting the chrome around the camera.
+        panel.setFrame(NSRect(x: screenFrame.midX - state.centeredWidth / 2,
                               y: screenFrame.maxY - state.panelHeight,
                               width: state.panelWidth, height: state.panelHeight), display: true)
     }
@@ -243,11 +257,7 @@ struct NotchView: View {
     let onClose: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
-                Spacer(minLength: 100)
-                Text("\(store.remaining)").font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.accent)
-            }.padding(.horizontal, 18).frame(width: state.panelWidth, height: state.cutoutHeight + 10 * (1 - state.progress)).contentShape(Rectangle()).onTapGesture(perform: onToggle)
+            notchHeader
             VStack(spacing: 0) {
                 HStack {
                     // Text("notch").font(.system(size: 18, weight: .semibold, design: .rounded)) + Text("todo").font(.system(size: 18, weight: .light, design: .rounded)).foregroundColor(Theme.accent)
@@ -258,6 +268,7 @@ struct NotchView: View {
                     Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help(language.text("panel.openWindow"))
                     Button(action: onClose) { Image(systemName: "chevron.up") }.help(language.text("panel.collapse"))
                 }.foregroundStyle(.white).font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
+                if let task = store.currentTask { currentTaskControls(task) }
                 TodoListView(compact: true)
                 //     .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
             }
@@ -274,6 +285,71 @@ struct NotchView: View {
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22))
         .onHover(perform: onHover)
         .onExitCommand(perform: onClose)
+    }
+
+    private var notchHeader: some View {
+        let task = state.expanded ? nil : store.currentTask
+        return Button(action: onToggle) {
+            HStack(spacing: 0) {
+                Image(systemName: task == nil ? "checkmark.circle.fill" : (store.isCurrentTaskPaused ? "pause.circle.fill" : "play.circle.fill"))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.leading, 18)
+                    .frame(width: (state.centeredWidth - state.cutoutWidth) / 2, alignment: .leading)
+                    .accessibilityHidden(true)
+                Color.clear.frame(width: state.cutoutWidth)
+                if let task {
+                    Text(task.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 10)
+                } else {
+                    Text("\(store.remaining)")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            .padding(.trailing, 18)
+            .frame(width: state.panelWidth, height: state.cutoutHeight + 10 * (1 - state.progress))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(task?.title ?? language.text("menu.toggleNotch"))
+    }
+
+    private func currentTaskControls(_ task: TodoItem) -> some View {
+        let paused = store.isCurrentTaskPaused
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Label(language.text(paused ? "focus.paused" : "focus.active"), systemImage: paused ? "pause.circle.fill" : "play.circle.fill")
+                    .foregroundStyle(Theme.accent)
+                Text(task.title)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .help(task.title)
+            }
+            HStack(spacing: 8) {
+                Button(language.text("action.done"), systemImage: "checkmark") { store.toggle(task) }
+                Button(language.text(paused ? "focus.resume" : "focus.pause"), systemImage: paused ? "play.fill" : "pause.fill") {
+                    store.toggleTaskPause()
+                }
+                Button(language.text("focus.next"), systemImage: "forward.end.fill") { store.switchToNextTask() }
+                    .disabled(store.nextTask == nil)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .font(.caption)
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
+        .environment(\.colorScheme, .dark)
     }
 }
 #endif

@@ -6,6 +6,7 @@ import Foundation
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("tasks.json")
         try checkOrdering(at: root.appendingPathComponent("order.json"))
+        try checkCurrentTask(at: root.appendingPathComponent("focus.json"))
         checkActivity()
         checkLocalization(at: root.appendingPathComponent("examples.json"))
         let store = TodoStore(url: url)
@@ -23,7 +24,7 @@ import Foundation
         reloaded.delete(reloaded.active[0])
         precondition(TodoStore(url: url).active.isEmpty)
         let archived = try TodoRepository(url: url).load()
-        precondition(archived[0].deletedAt != nil)
+        precondition(archived.items[0].deletedAt != nil)
         try Data("broken file".utf8).write(to: url)
         let corrupted = TodoStore(url: url)
         precondition(corrupted.error != nil)
@@ -126,5 +127,36 @@ import Foundation
         let added = store.add(title: "New")!
         precondition(store.active.map(\.id) == [pin.id, added, done.id, recent.id, hidden.id, old.id])
         print("PASS: legacy ordering, filtered moves, pin and completion boundaries, persisted order")
+    }
+
+    @MainActor static func checkCurrentTask(at url: URL) throws {
+        let current = TodoItem(title: "补实验对比表")
+        let pinned = TodoItem(title: "Pinned", isPinned: true)
+        let done = TodoItem(title: "Done", isCompleted: true)
+        let deleted = TodoItem(title: "Deleted", deletedAt: Date())
+        try TodoRepository(url: url).save(TodoArchive(items: [current, done, deleted, pinned]))
+
+        let store = TodoStore(url: url)
+        precondition(store.currentTask == nil)
+        store.startTask(done.id)
+        store.startTask(deleted.id)
+        precondition(store.currentTask == nil)
+        store.startTask(current.id)
+        store.toggleTaskPause()
+
+        let reloaded = TodoStore(url: url)
+        precondition(reloaded.currentTask == current && reloaded.isCurrentTaskPaused)
+        reloaded.toggleTaskPause()
+        precondition(!reloaded.isCurrentTaskPaused)
+        reloaded.switchToNextTask()
+        precondition(reloaded.currentTask == pinned && reloaded.nextTask == current)
+        reloaded.toggle(pinned)
+        precondition(reloaded.currentTask == nil)
+        reloaded.startTask(current.id)
+        reloaded.switchToNextTask()
+        precondition(reloaded.currentTask == current && reloaded.nextTask == nil)
+        reloaded.delete(current)
+        precondition(TodoStore(url: url).currentTask == nil)
+        print("PASS: current task persistence, pause and resume, pending order, completion and deletion")
     }
 }

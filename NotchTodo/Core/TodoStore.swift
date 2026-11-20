@@ -16,20 +16,33 @@ final class TodoStore: ObservableObject {
         }
     }
 
-    @Published private(set) var items: [TodoItem] = []
+    @Published private(set) var archive = TodoArchive(items: [])
     @Published var error: Failure?
     private let repository: TodoRepository
     private var loadFailed = false
+    var items: [TodoItem] { archive.items }
     var active: [TodoItem] {
         let live = items.filter { $0.deletedAt == nil }
         return live.filter(\.isPinned) + live.filter { !$0.isPinned }
     }
-    var remaining: Int { active.filter { !$0.isCompleted }.count }
+    private var pending: [TodoItem] { active.filter { !$0.isCompleted } }
+    var remaining: Int { pending.count }
+    var currentTask: TodoItem? { items.first { $0.id == archive.focus?.taskID } }
+    var isCurrentTaskPaused: Bool { archive.focus?.isPaused == true }
+    var nextTask: TodoItem? {
+        let tasks = pending
+        guard tasks.count > 1, let index = tasks.firstIndex(where: { $0.id == archive.focus?.taskID }) else { return nil }
+        return tasks[(index + 1) % tasks.count]
+    }
 
     init(url: URL? = nil) {
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         repository = TodoRepository(url: url ?? root.appendingPathComponent("NotchTodo/tasks.json"))
-        do { items = try repository.load() }
+        do {
+            var loaded = try repository.load()
+            Self.validateFocus(in: &loaded)
+            archive = loaded
+        }
         catch {
             loadFailed = true
             self.error = .load(error)
@@ -41,6 +54,24 @@ final class TodoStore: ObservableObject {
         guard !title.isEmpty else { return nil }
         let item = TodoItem(title: title, notes: notes)
         return commit([item] + items) ? item.id : nil
+    }
+    func startTask(_ id: UUID) {
+        guard pending.contains(where: { $0.id == id }) else { return }
+        let focus = TodoFocus(taskID: id)
+        guard archive.focus != focus else { return }
+        var next = archive
+        next.focus = focus
+        _ = commitArchive(next)
+    }
+    func toggleTaskPause() {
+        guard var focus = archive.focus else { return }
+        focus.isPaused.toggle()
+        var next = archive
+        next.focus = focus
+        _ = commitArchive(next)
+    }
+    func switchToNextTask() {
+        if let nextTask { startTask(nextTask.id) }
     }
     func move(_ source: UUID, to target: UUID, visibleIDs: Set<UUID>) -> Bool {
         guard let destination = items.first(where: { $0.id == target }) else { return false }
@@ -77,8 +108,21 @@ final class TodoStore: ObservableObject {
         _ = add(title: language.text("examples.mathTitle"), notes: language.text("examples.mathNotes"))
     }
     private func commit(_ next: [TodoItem]) -> Bool {
+        var updated = archive
+        updated.items = next
+        return commitArchive(updated)
+    }
+    private func commitArchive(_ updated: TodoArchive) -> Bool {
         guard !loadFailed else { error = .overwriteBlocked; return false }
-        do { try repository.save(next); items = next; return true }
+        var next = updated
+        Self.validateFocus(in: &next)
+        do { try repository.save(next); archive = next; return true }
         catch { self.error = .save(error); return false }
+    }
+    private static func validateFocus(in archive: inout TodoArchive) {
+        if let focus = archive.focus,
+           !archive.items.contains(where: { $0.id == focus.taskID && !$0.isCompleted && $0.deletedAt == nil }) {
+            archive.focus = nil
+        }
     }
 }

@@ -30,7 +30,7 @@
 "editor.edit" = "编辑待办";
 "editor.emptyNotes" = "*还没有笔记，点击「编辑」写下想法。*";
 "editor.keepEditing" = "保留编辑";
-"editor.markdownHint" = "使用 Markdown；$…$ 行内公式，$$…$$ 块级公式";
+"editor.markdownHint" = "用 - [ ] 添加子任务，用 $…$ 写行内公式，用 $$…$$ 写块级公式。";
 "editor.placeholder" = "待办标题";
 "editor.preview" = "预览";
 "editor.previewOptions" = "预览选项";
@@ -44,6 +44,13 @@
 "examples.goalTitle" = "把想法留在刘海里";
 "examples.mathNotes" = "行内公式：$E = mc^2$。\n\n$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$\n\n| 内容 | 状态 |\n| --- | --- |\n| Markdown | 可离线预览 |\n| LaTeX | 可离线预览 |";
 "examples.mathTitle" = "复习一个漂亮的公式";
+
+"focus.active" = "正在做";
+"focus.next" = "下一件";
+"focus.pause" = "暂停";
+"focus.paused" = "已暂停";
+"focus.resume" = "继续";
+"focus.start" = "设为正在做";
 
 "list.actions" = "待办操作";
 "list.add" = "添加待办";
@@ -59,6 +66,8 @@
 "list.markIncomplete" = "标记未完成";
 "list.noMatches" = "没有找到匹配的待办";
 "list.noteBadge" = "笔记 · Markdown";
+"list.checklistProgress" = "已完成 %ld 项子任务，共 %ld 项";
+"preview.checklistItem" = "子任务";
 "list.offlineFooter" = "Markdown + LaTeX · 离线可用";
 "list.pending" = "待办";
 "list.quickAdd" = "添加待办，回车保存…";

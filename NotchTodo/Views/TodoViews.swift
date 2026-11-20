@@ -107,11 +107,20 @@ struct TodoListView: View {
                             Button { selected = item } label: {
                                 VStack(alignment: .leading, spacing: 7) {
                                     Text(item.title).font(.system(size: compact ? 13 : 15, weight: .medium)).strikethrough(item.isCompleted).foregroundStyle(item.isCompleted ? .secondary : .primary).lineLimit(2)
-                                    if !item.notes.isEmpty {
-                                        Label(language.text("list.noteBadge"), systemImage: "text.alignleft").font(.system(size: 10)).foregroundStyle(.secondary)
-                                    }
+                                    if !item.notes.isEmpty { noteMetadata(item.notes) }
                                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
+                            #if os(macOS)
+                            if store.currentTask?.id == item.id {
+                                let paused = store.isCurrentTaskPaused
+                                let status = language.text(paused ? "focus.paused" : "focus.active")
+                                Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.accent)
+                                    .help(status)
+                                    .accessibilityLabel(status)
+                            }
+                            #endif
                             if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Theme.accent) }
                             VStack(spacing: 3) {
                                 ForEach(0..<3) { _ in
@@ -130,6 +139,13 @@ struct TodoListView: View {
                             .help(language.text("list.reorderHint"))
                             Menu {
                                 Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
+                                #if os(macOS)
+                                if !item.isCompleted && (store.currentTask?.id != item.id || store.isCurrentTaskPaused) {
+                                    Button(language.text(store.currentTask?.id == item.id ? "focus.resume" : "focus.start"), systemImage: "play.fill") {
+                                        store.startTask(item.id)
+                                    }
+                                }
+                                #endif
                                 Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
                                 Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
                             } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 20, height: 20) }
@@ -264,6 +280,22 @@ struct TodoListView: View {
     private var emptyTitle: String {
         guard query.isEmpty else { return language.text("list.noMatches") }
         return language.text(showCompleted ? "list.emptyCompleted" : "list.emptyPending")
+    }
+
+    private func noteMetadata(_ notes: String) -> some View {
+        let checklist = MarkdownChecklist(notes)
+        return HStack(spacing: 8) {
+            Label(language.text("list.noteBadge"), systemImage: "text.alignleft")
+            if checklist.count > 0 {
+                Text(verbatim: "\(checklist.completed)/\(checklist.count)")
+                    .monospacedDigit()
+                    .fixedSize()
+                    .accessibilityLabel(language.text("list.checklistProgress", checklist.completed, checklist.count))
+            }
+        }
+        .font(.system(size: 10))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 
     private func reorderTarget(at point: CGPoint, from sourceID: UUID, in items: [TodoItem])
@@ -458,17 +490,29 @@ struct TodoEditor: View {
     @State private var preview = true
     @State private var confirmDelete = false
     @State private var compatibilityPreview = false
+    @State private var checklist: MarkdownChecklist
+    @State private var checklistAnchorPrefix = "notchtodo-task-\(UUID().uuidString)-"
+
+    init(item: TodoItem) {
+        _item = State(initialValue: item)
+        _checklist = State(initialValue: MarkdownChecklist(item.notes))
+    }
+
     var body: some View {
+        let anchorPrefix = checklistAnchorPrefix
+        let hasChecklist = checklist.count > 0
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text(preview ? language.text("editor.details") : language.text("editor.edit")).font(.headline)
                 Spacer()
-                Button { preview.toggle() } label: { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
-                Menu {
-                    Toggle(language.text("editor.compatibility"), isOn: $compatibilityPreview)
-                } label: { Image(systemName: "ellipsis.circle") }
-                .fixedSize()
-                .accessibilityLabel(language.text("editor.previewOptions"))
+                Button(action: switchMode) { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
+                if !hasChecklist {
+                    Menu {
+                        Toggle(language.text("editor.compatibility"), isOn: $compatibilityPreview)
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .fixedSize()
+                    .accessibilityLabel(language.text("editor.previewOptions"))
+                }
                 Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
                     .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -476,8 +520,18 @@ struct TodoEditor: View {
             Divider()
             ZStack(alignment: .topLeading) {
                 Group {
-                    if compatibilityPreview {
-                        WebMarkdownPreview(source: previewSource, isActive: preview)
+                    if hasChecklist || compatibilityPreview {
+                        WebMarkdownPreview(
+                            source: hasChecklist ? checklist.previewSource(anchorPrefix: anchorPrefix) : previewSource,
+                            isActive: preview,
+                            checklist: hasChecklist
+                                ? PreviewChecklist(anchorPrefix: anchorPrefix, states: checklist.states, fallbackLabel: language.text("preview.checklistItem"))
+                                : nil
+                        ) { index, checked in
+                            guard preview, checklistAnchorPrefix == anchorPrefix else { return }
+                            checklist = checklist.setting(index, checked: checked)
+                            item.notes = checklist.source
+                        }
                     } else {
                         MarkdownPreview(source: previewSource, isActive: preview)
                     }
@@ -511,7 +565,16 @@ struct TodoEditor: View {
             Button(language.text("editor.keepEditing")) { store.error = nil }
         } message: { Text(store.error?.message(in: language) ?? "") }
     }
-    private var previewSource: String { item.notes.isEmpty ? language.text("editor.emptyNotes") : item.notes }
+    private var previewSource: String { checklist.source.isEmpty ? language.text("editor.emptyNotes") : checklist.source }
+
+    private func switchMode() {
+        if !preview, !item.notes.utf8.elementsEqual(checklist.source.utf8) {
+            checklist = MarkdownChecklist(item.notes)
+            checklistAnchorPrefix = "notchtodo-task-\(UUID().uuidString)-"
+        }
+        preview.toggle()
+    }
+
     private func saveAndDismiss() { store.update(item); if store.error == nil { dismiss() } }
 }
 

@@ -11,11 +11,46 @@ marked.use({extensions: [
     if (match) return {type: 'inlineMath', raw: match[0], text: match[1]};
   }, renderer(token) {return mathHTML(token.text, false);}}
 ]});
-window.renderNote = source => {
+let checklistControls = [];
+let checklistGeneration;
+
+window.renderNote = (source, anchorPrefix, states, fallbackLabel, generation) => {
   const html = marked.parse(source, {gfm: true, breaks: true});
-  document.getElementById('content').innerHTML = DOMPurify.sanitize(html, {
+  const content = document.getElementById('content');
+  content.innerHTML = DOMPurify.sanitize(html, {
     USE_PROFILES: {html: true, mathMl: true, svg: true},
     FORBID_TAGS: ['script','iframe','object','embed','form','style'],
     FORBID_ATTR: ['srcset']
   });
+  checklistControls = [];
+  checklistGeneration = generation;
+  if (!anchorPrefix) return;
+  for (const anchor of content.querySelectorAll('a[href]')) {
+    const href = anchor.getAttribute('href');
+    if (!href.startsWith('#' + anchorPrefix)) continue;
+    const indexText = href.slice(anchorPrefix.length + 1);
+    const index = Number(indexText);
+    const item = anchor.closest('li');
+    if (!item || String(index) !== indexText || typeof states[index] !== 'boolean') continue;
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = 'checklist-control';
+    input.checked = states[index];
+    anchor.replaceWith(input);
+    item.classList.add('checklist-item');
+    const label = item.cloneNode(true);
+    label.querySelectorAll('ul, ol, [aria-hidden="true"]').forEach(element => element.remove());
+    input.setAttribute('aria-label', label.textContent.trim() || fallbackLabel);
+    input.addEventListener('change', () => {
+      window.webkit.messageHandlers.checklistChange.postMessage({generation, index, checked: input.checked});
+    });
+    checklistControls[index] = input;
+  }
+};
+
+window.syncChecklist = (states, generation) => {
+  if (generation === checklistGeneration) {
+    checklistControls.forEach((input, index) => { input.checked = states[index]; });
+  }
 };
