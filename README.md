@@ -1,10 +1,10 @@
-# NotchTodo · Demo 0.7.0
+# NotchTodo · Demo 0.8.0
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.7.0**，构建号 **15**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.8.0**，构建号 **16**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
@@ -63,6 +63,7 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 - 主题色：叶绿、海蓝、鸢紫、玫红、暖橙。
 - 外观：跟随系统、浅色、深色。默认保持深色；刘海顶部始终黑色，内容区域与笔记预览跟随模式。
 - Mac 刘海：悬停展开开关、移出后的收起延迟（260/500/800ms）、平滑动画开关。
+- Mac「设置 → 外观」可调整刘海齿轮、窗口阴影、圆角缩放、收起动画以及收起和展开宽度。
 - 设置即时生效，自动保存到当前设备的 UserDefaults；恢复默认不影响待办。
 - 当前设置不进行跨设备同步。
 

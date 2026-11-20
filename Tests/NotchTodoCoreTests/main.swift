@@ -60,7 +60,44 @@ import Foundation
         let invalid = AppSettings(defaults: preferences)
         precondition(invalid.appearance == .dark && invalid.collapseDelay == 260 && invalid.language == .english)
         print("PASS: settings persistence, defaults, reset and invalid-value fallback")
+        checkNotchAppearance(defaults: preferences)
         print("PASS: validation, CRUD, Unicode/Markdown round trip, restart persistence, soft deletion, corrupt-file protection, failed-write rollback")
+    }
+
+    static func checkNotchAppearance(defaults: UserDefaults) {
+        let settings = AppSettings(defaults: defaults)
+        settings.showsNotchSettings = false
+        settings.notchShadowEnabled = true
+        settings.scalesNotchCorners = true
+        settings.usesSimpleNotchClose = true
+        settings.notchWidths.collapsed = 350
+        settings.notchWidths.expanded = 800
+
+        let restored = AppSettings(defaults: defaults)
+        precondition(!restored.showsNotchSettings)
+        precondition(restored.notchShadowEnabled && restored.scalesNotchCorners && restored.usesSimpleNotchClose)
+
+        let physical = NotchWidthLimits(physicalCutout: 174.5, displayWidth: 1440)
+        let capsule = NotchWidthLimits(physicalCutout: nil, displayWidth: 640)
+        precondition(physical.collapsedWidth(for: restored.notchWidths) == 255)
+        precondition(physical.expandedWidth(for: restored.notchWidths) == 800)
+        precondition(capsule.collapsedWidth(for: restored.notchWidths) == 350)
+        precondition(capsule.expandedWidth(for: restored.notchWidths) == 592)
+
+        restored.notchWidths.customPhysicalWidth = true
+        precondition(physical.collapsedWidth(for: restored.notchWidths) == 350)
+        let widerCutout = NotchWidthLimits(physicalCutout: 280, displayWidth: 1440)
+        precondition(widerCutout.collapsedWidth(for: restored.notchWidths) == 360)
+
+        restored.notchWidths = NotchWidthPreferences()
+        let resetWidths = AppSettings(defaults: defaults)
+        precondition(resetWidths.notchShadowEnabled && !resetWidths.notchWidths.customPhysicalWidth)
+        precondition(resetWidths.notchWidths.collapsed == nil && resetWidths.notchWidths.expanded == nil)
+        resetWidths.reset()
+        let resetAll = AppSettings(defaults: defaults)
+        precondition(resetAll.showsNotchSettings)
+        precondition(!resetAll.notchShadowEnabled && !resetAll.scalesNotchCorners && !resetAll.usesSimpleNotchClose)
+        print("PASS: notch appearance persistence, width limits across screens, and resets")
     }
 
     @MainActor static func checkLocalization(at url: URL) {

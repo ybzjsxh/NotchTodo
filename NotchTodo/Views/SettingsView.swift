@@ -1,10 +1,17 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 struct SettingsView: View {
     @ObservedObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
+    #if os(macOS)
+    private enum Pane { case general, appearance }
+    @State private var pane = Pane.general
+    #endif
     var showsDone = false
     var body: some View {
         let language = settings.language
@@ -14,60 +21,32 @@ struct SettingsView: View {
                 Spacer()
                 if showsDone { Button(language.text("action.done")) { dismiss() }.keyboardShortcut(.defaultAction) }
             }.padding(24)
-            Form {
-                Section(language.text("settings.general")) {
-                    Picker(language.text("settings.language"), selection: $settings.language) {
-                        ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
-                    }
+            #if os(macOS)
+            Picker(language.text("settings.title"), selection: $pane) {
+                Text(language.text("settings.general")).tag(Pane.general)
+                Text(language.text("settings.appearance")).tag(Pane.appearance)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 240)
+            .padding(.bottom, 12)
+            // Keep the forms mounted so switching panes preserves their scroll and heatmap state.
+            ZStack {
+                generalForm
+                    .modifier(SettingsPaneVisibility(isSelected: pane == .general))
+                Form {
+                    appearanceOptions
+                    NotchAppearanceSettings(settings: settings)
                 }
-                Section {
-                    TodoActivityHeatmap(items: store.items, accent: settings.accent.color)
-                } header: {
-                    Label(language.text("settings.activity"), systemImage: "chart.bar.fill")
-                }
-                Section(language.text("settings.appearance")) {
-                    Picker(language.text("settings.displayMode"), selection: $settings.appearance) {
-                        ForEach(AppAppearance.allCases) { Text($0.title(in: language)).tag($0) }
-                    }
-                    Picker(language.text("settings.accentColor"), selection: $settings.accent) {
-                        ForEach(AccentTheme.allCases) { Text($0.title(in: language)).tag($0) }
-                    }
-                    HStack(spacing: 14) {
-                        ForEach(AccentTheme.allCases) { theme in
-                            Button { settings.accent = theme } label: {
-                                Circle().fill(theme.color).frame(width: 30, height: 30)
-                                    .overlay { if settings.accent == theme { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.black) } }
-                            }.buttonStyle(.plain).accessibilityLabel(theme.title(in: language))
-                                .accessibilityAddTraits(settings.accent == theme ? .isSelected : [])
-                        }
-                    }.padding(.vertical, 6)
-                    Label(language.text("settings.accentPreview"), systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.primary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(settings.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
-                }
-                #if os(macOS)
-                Section(language.text("settings.notch")) {
-                    Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
-                    Picker(language.text("settings.collapseDelay"), selection: $settings.collapseDelay) {
-                        Text(language.text("settings.delayFast")).tag(260)
-                        Text(language.text("settings.delayMedium")).tag(500)
-                        Text(language.text("settings.delaySlow")).tag(800)
-                    }
-                    Toggle(language.text("settings.animations"), isOn: $settings.animationsEnabled)
-                    Text(language.text("settings.notchHelp"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                #endif
-                Section(language.text("settings.about")) {
-                    LabeledContent("NotchTodo", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
-                    Text(language.text("settings.storageInfo"))
-                        .font(.caption).foregroundStyle(.secondary)
-                    Button(language.text("settings.reset"), role: .destructive) { confirmReset = true }
-                }
-            }.formStyle(.grouped)
+                .formStyle(.grouped)
+                .modifier(SettingsPaneVisibility(isSelected: pane == .appearance))
+            }
+            #else
+            generalForm
+            #endif
         }
         #if os(macOS)
-        .frame(minWidth: 450, idealWidth: 480, minHeight: 570)
+        .frame(minWidth: 450, idealWidth: 540, minHeight: 420)
         #endif
         .modifier(AppStyle())
         .confirmationDialog(language.text("settings.confirmReset"), isPresented: $confirmReset) {
@@ -77,7 +56,160 @@ struct SettingsView: View {
             Text(language.text("settings.resetMessage"))
         }
     }
+
+    private var generalForm: some View {
+        let language = settings.language
+        return Form {
+            Section(language.text("settings.general")) {
+                Picker(language.text("settings.language"), selection: $settings.language) {
+                    ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            Section {
+                TodoActivityHeatmap(items: store.items, accent: settings.accent.color)
+            } header: {
+                Label(language.text("settings.activity"), systemImage: "chart.bar.fill")
+            }
+            #if !os(macOS)
+            appearanceOptions
+            #endif
+            #if os(macOS)
+            Section(language.text("settings.notch")) {
+                Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
+                Picker(language.text("settings.collapseDelay"), selection: $settings.collapseDelay) {
+                    Text(language.text("settings.delayFast")).tag(260)
+                    Text(language.text("settings.delayMedium")).tag(500)
+                    Text(language.text("settings.delaySlow")).tag(800)
+                }
+                Toggle(language.text("settings.animations"), isOn: $settings.animationsEnabled)
+                Text(language.text("settings.notchHelp"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            #endif
+            Section(language.text("settings.about")) {
+                LabeledContent("NotchTodo", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+                Text(language.text("settings.storageInfo"))
+                    .font(.caption).foregroundStyle(.secondary)
+                Button(language.text("settings.reset"), role: .destructive) { confirmReset = true }
+            }
+        }.formStyle(.grouped)
+    }
+
+    private var appearanceOptions: some View {
+        let language = settings.language
+        #if os(macOS)
+        let title = language.text("settings.appAppearance")
+        #else
+        let title = language.text("settings.appearance")
+        #endif
+        return Section(title) {
+            Picker(language.text("settings.displayMode"), selection: $settings.appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.title(in: language)).tag($0) }
+            }
+            Picker(language.text("settings.accentColor"), selection: $settings.accent) {
+                ForEach(AccentTheme.allCases) { Text($0.title(in: language)).tag($0) }
+            }
+            HStack(spacing: 14) {
+                ForEach(AccentTheme.allCases) { theme in
+                    Button { settings.accent = theme } label: {
+                        Circle().fill(theme.color).frame(width: 30, height: 30)
+                            .overlay { if settings.accent == theme { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.black) } }
+                    }.buttonStyle(.plain).accessibilityLabel(theme.title(in: language))
+                        .accessibilityAddTraits(settings.accent == theme ? .isSelected : [])
+                }
+            }.padding(.vertical, 6)
+            Label(language.text("settings.accentPreview"), systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.primary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                .background(settings.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
 }
+
+#if os(macOS)
+private struct SettingsPaneVisibility: ViewModifier {
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isSelected ? 1 : 0)
+            .disabled(!isSelected)
+            .allowsHitTesting(isSelected)
+            .accessibilityHidden(!isSelected)
+    }
+}
+
+private struct NotchAppearanceSettings: View {
+    @ObservedObject var settings: AppSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var widths = NotchWidthLimits(screen: NotchWidthLimits.preferredScreen)
+
+    var body: some View {
+        let language = settings.language
+        let canAdjustCollapsed = !widths.hasPhysicalNotch || settings.notchWidths.customPhysicalWidth
+        Section(language.text("settings.notchAppearance")) {
+            Toggle(language.text("settings.showsNotchSettings"), isOn: $settings.showsNotchSettings)
+            Toggle(language.text("settings.notchShadow"), isOn: $settings.notchShadowEnabled)
+            Toggle(language.text("settings.scaleNotchCorners"), isOn: $settings.scalesNotchCorners)
+            Toggle(language.text("settings.simpleNotchClose"), isOn: $settings.usesSimpleNotchClose)
+                .disabled(!settings.animationsEnabled || reduceMotion)
+        }
+        Section(language.text("settings.notchWidth")) {
+            Toggle(language.text("settings.customPhysicalWidth"), isOn: $settings.notchWidths.customPhysicalWidth)
+                .disabled(!widths.hasPhysicalNotch)
+            widthSlider(language.text("settings.collapsedWidth"), value: Binding(
+                get: { widths.collapsedWidth(for: settings.notchWidths) },
+                set: { settings.notchWidths.collapsed = $0 }
+            ), range: widths.collapsedRange)
+            .disabled(!canAdjustCollapsed || widths.collapsedRange.lowerBound == widths.collapsedRange.upperBound)
+            widthSlider(language.text("settings.expandedWidth"), value: Binding(
+                get: { widths.expandedWidth(for: settings.notchWidths) },
+                set: { settings.notchWidths.expanded = $0 }
+            ), range: widths.expandedRange)
+            .disabled(widths.expandedRange.lowerBound == widths.expandedRange.upperBound)
+            HStack {
+                Text(language.text("settings.minimumExpandedWidth", Int(widths.expandedRange.lowerBound)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(language.text("settings.resetNotchWidths")) {
+                    settings.notchWidths = NotchWidthPreferences()
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            widths = NotchWidthLimits(screen: NotchWidthLimits.preferredScreen)
+        }
+    }
+
+    private func widthSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        let formattedWidth = settings.language.text("settings.widthPoints", Int(value.wrappedValue))
+        // Round the saved width without making SwiftUI lay out a tick for every point.
+        let roundedValue = Binding(
+            get: { value.wrappedValue },
+            set: {
+                let width = min(max($0.rounded(), range.lowerBound), range.upperBound)
+                if width != value.wrappedValue { value.wrappedValue = width }
+            }
+        )
+        return VStack(alignment: .leading, spacing: 6) {
+            LabeledContent(title, value: formattedWidth)
+                .monospacedDigit()
+            if range.lowerBound < range.upperBound {
+                Slider(value: roundedValue, in: range) { Text(title) }
+                    .labelsHidden()
+                    .accessibilityValue(formattedWidth)
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: roundedValue.wrappedValue += 1
+                        case .decrement: roundedValue.wrappedValue -= 1
+                        @unknown default: break
+                        }
+                    }
+            }
+        }
+    }
+}
+#endif
 
 private struct TodoActivityHeatmap: View {
     let items: [TodoItem]

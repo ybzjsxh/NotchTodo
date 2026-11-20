@@ -24,17 +24,40 @@ final class NotchPanel: NSPanel {
 }
 
 @MainActor
+extension NotchWidthLimits {
+    static var preferredScreen: NSScreen? {
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
+    }
+
+    init(screen: NSScreen?) {
+        let physicalCutout: Double?
+        if let screen, screen.safeAreaInsets.top > 0 {
+            if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+                physicalCutout = right.minX - left.maxX
+            } else {
+                physicalCutout = 130
+            }
+        } else {
+            physicalCutout = nil
+        }
+        let displayWidth = screen.map { Double($0.frame.width) } ?? 1440
+        self.init(physicalCutout: physicalCutout, displayWidth: displayWidth)
+    }
+}
+
+@MainActor
 final class NotchState: ObservableObject {
     @Published var expanded = false
     @Published var pinned = false
     @Published var cutoutHeight: CGFloat = 32
     @Published var cutoutWidth: CGFloat = 130
     @Published var closedWidth: CGFloat = 210
+    @Published var expandedWidth: CGFloat = 420
     @Published var expandedHeight: CGFloat = 490
     @Published var progress: CGFloat = 0
     @Published var showsCurrentTask = false
     var titleExtension: CGFloat { showsCurrentTask ? 120 * (1 - progress) : 0 }
-    var centeredWidth: CGFloat { closedWidth + (420 - closedWidth) * progress }
+    var centeredWidth: CGFloat { closedWidth + (expandedWidth - closedWidth) * progress }
     var panelWidth: CGFloat { centeredWidth + titleExtension }
     var panelHeight: CGFloat { cutoutHeight + 10 + (expandedHeight - cutoutHeight - 10) * progress }
 }
@@ -47,6 +70,8 @@ final class NotchController: NSObject {
     private var statusItem: NSStatusItem!
     private var languageSubscription: AnyCancellable?
     private var focusSubscription: AnyCancellable?
+    private var widthSubscription: AnyCancellable?
+    private var shadowSubscription: AnyCancellable?
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var collapseTask: Task<Void, Never>?
@@ -54,6 +79,7 @@ final class NotchController: NSObject {
     private var animationVelocity: CGFloat = 0
     private var lastAnimationTime: CFTimeInterval = 0
     private var screenFrame = NSRect.zero
+    private var widthLimits = NotchWidthLimits(physicalCutout: nil, displayWidth: 1440)
     private var hotkey: EventHotKeyRef?
     private var handler: EventHandlerRef?
     init(store: TodoStore) { self.store = store }
@@ -62,7 +88,6 @@ final class NotchController: NSObject {
         panel = NotchPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = true
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
@@ -72,6 +97,12 @@ final class NotchController: NSObject {
         hosting.sizingOptions = []
         panel.contentView = hosting
         position()
+        widthSubscription = AppSettings.shared.$notchWidths.dropFirst().sink { [weak self] widths in
+            self?.updateWidths(widths)
+        }
+        shadowSubscription = AppSettings.shared.$notchShadowEnabled.removeDuplicates().sink { [weak self] enabled in
+            self?.panel.hasShadow = enabled
+        }
         focusSubscription = store.$archive.map { $0.focus != nil }.removeDuplicates().sink { [weak self] showsTask in
             guard let self else { return }
             self.state.showsCurrentTask = showsTask
@@ -138,18 +169,17 @@ final class NotchController: NSObject {
         animateExpansion()
     }
     @objc func position() {
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
-        let inset = screen.safeAreaInsets.top
-        state.cutoutHeight = max(28, inset)
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            state.cutoutWidth = right.minX - left.maxX
-            state.closedWidth = max(200, state.cutoutWidth + 80)
-        } else {
-            state.cutoutWidth = 130
-            state.closedWidth = 210
-        }
+        guard let screen = NotchWidthLimits.preferredScreen else { return }
+        widthLimits = NotchWidthLimits(screen: screen)
+        state.cutoutHeight = max(28, screen.safeAreaInsets.top)
+        state.cutoutWidth = widthLimits.cutout
         state.expandedHeight = min(490, screen.visibleFrame.height - 20)
         screenFrame = screen.frame
+        updateWidths(AppSettings.shared.notchWidths)
+    }
+    private func updateWidths(_ widths: NotchWidthPreferences) {
+        state.closedWidth = widthLimits.collapsedWidth(for: widths)
+        state.expandedWidth = widthLimits.expandedWidth(for: widths)
         applyFrame()
     }
     private func applyFrame() {
@@ -185,10 +215,16 @@ final class NotchController: NSObject {
         // and continuous velocity when the pointer reverses direction.
         let frequency: CGFloat = state.expanded ? 16 : 19
         let displacement = state.progress - target
-        let coefficient = animationVelocity + frequency * displacement
-        let decay = exp(-frequency * dt)
-        let next = target + (displacement + coefficient * dt) * decay
-        animationVelocity = (animationVelocity - frequency * coefficient * dt) * decay
+        let next: CGFloat
+        if !state.expanded && AppSettings.shared.usesSimpleNotchClose {
+            next = state.progress * exp(-24 * dt)
+            animationVelocity = -24 * next
+        } else {
+            let coefficient = animationVelocity + frequency * displacement
+            let decay = exp(-frequency * dt)
+            next = target + (displacement + coefficient * dt) * decay
+            animationVelocity = (animationVelocity - frequency * coefficient * dt) * decay
+        }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -221,10 +257,14 @@ final class NotchController: NSObject {
     }
     @objc func openSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 620), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 650), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+            window.contentMinSize = NSSize(width: 450, height: 420)
             window.title = AppSettings.shared.language.text("settings.windowTitle")
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(store: store))
+            let hosting = NSHostingView(rootView: SettingsView(store: store))
+            // The window owns its resize limits, so pane changes do not need intrinsic sizing passes.
+            hosting.sizingOptions = []
+            window.contentView = hosting
             window.center()
             settingsWindow = window
         }
@@ -256,6 +296,7 @@ struct NotchView: View {
     let onSettings: () -> Void
     let onClose: () -> Void
     var body: some View {
+        let cornerRadius = settings.scalesNotchCorners ? 12 + 10 * state.progress : 22
         VStack(spacing: 0) {
             notchHeader
             VStack(spacing: 0) {
@@ -263,7 +304,9 @@ struct NotchView: View {
                     // Text("notch").font(.system(size: 18, weight: .semibold, design: .rounded)) + Text("todo").font(.system(size: 18, weight: .light, design: .rounded)).foregroundColor(Theme.accent)
                     Text("notch").font(Font.custom("Poppins", size: 16, relativeTo: .body)) + Text("todo").font(Font.custom("Poppins", size: 16, relativeTo: .body)).foregroundColor(Theme.accent)
                     Spacer()
-                    Button(action: onSettings) { Image(systemName: "gearshape") }.help(language.text("settings.title")).accessibilityLabel(language.text("settings.title"))
+                    if settings.showsNotchSettings {
+                        Button(action: onSettings) { Image(systemName: "gearshape") }.help(language.text("settings.title")).accessibilityLabel(language.text("settings.title"))
+                    }
                     Button(action: onToggle) { Image(systemName: state.pinned ? "pin.fill" : "pin") }.help(language.text("panel.pin"))
                     Button(action: onWindow) { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help(language.text("panel.openWindow"))
                     Button(action: onClose) { Image(systemName: "chevron.up") }.help(language.text("panel.collapse"))
@@ -276,7 +319,7 @@ struct NotchView: View {
             }
             // Keep text layout stable while revealing it through the growing panel.
             // Retaining this view also preserves scroll position and draft input.
-            .frame(width: 420, height: state.expandedHeight - state.cutoutHeight)
+            .frame(width: state.expandedWidth, height: state.expandedHeight - state.cutoutHeight)
             .opacity(Double(max(0, min(1, (state.progress - 0.18) / 0.82))))
             .offset(y: -8 * (1 - state.progress))
             .allowsHitTesting(state.expanded && state.progress > 0.85)
@@ -284,7 +327,7 @@ struct NotchView: View {
         }
         .frame(width: state.panelWidth, height: state.panelHeight, alignment: .top)
         .background(Color.black)
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22))
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: cornerRadius, bottomTrailingRadius: cornerRadius))
         .onHover(perform: onHover)
         .onExitCommand(perform: onClose)
     }
