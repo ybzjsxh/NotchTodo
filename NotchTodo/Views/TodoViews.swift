@@ -490,29 +490,37 @@ struct TodoEditor: View {
     @State private var preview = true
     @State private var confirmDelete = false
     @State private var compatibilityPreview = false
-    @State private var checklist: MarkdownChecklist
-    @State private var checklistAnchorPrefix = "notchtodo-task-\(UUID().uuidString)-"
+    @State private var renderedNote: EditorNotePreview
 
     init(item: TodoItem) {
         _item = State(initialValue: item)
-        _checklist = State(initialValue: MarkdownChecklist(item.notes))
+        _renderedNote = State(initialValue: EditorNotePreview(item.notes))
     }
 
     var body: some View {
-        let anchorPrefix = checklistAnchorPrefix
-        let hasChecklist = checklist.count > 0
+        let anchorPrefix = renderedNote.anchorPrefix
+        let checklist = renderedNote.checklist.count == 0 ? nil :
+            PreviewChecklist(
+                anchorPrefix: anchorPrefix,
+                states: renderedNote.checklist.states,
+                fallbackLabel: language.text("preview.checklistItem"),
+                titles: renderedNote.titles
+            )
+        let updateChecklist: (Int, Bool) -> Void = { index, checked in
+            guard preview, renderedNote.anchorPrefix == anchorPrefix else { return }
+            renderedNote.checklist = renderedNote.checklist.setting(index, checked: checked)
+            item.notes = renderedNote.checklist.source
+        }
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text(preview ? language.text("editor.details") : language.text("editor.edit")).font(.headline)
                 Spacer()
                 Button(action: switchMode) { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
-                if !hasChecklist {
-                    Menu {
-                        Toggle(language.text("editor.compatibility"), isOn: $compatibilityPreview)
-                    } label: { Image(systemName: "ellipsis.circle") }
-                    .fixedSize()
-                    .accessibilityLabel(language.text("editor.previewOptions"))
-                }
+                Menu {
+                    Toggle(language.text("editor.compatibility"), isOn: $compatibilityPreview)
+                } label: { Image(systemName: "ellipsis.circle") }
+                .fixedSize()
+                .accessibilityLabel(language.text("editor.previewOptions"))
                 Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
                     .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -520,20 +528,22 @@ struct TodoEditor: View {
             Divider()
             ZStack(alignment: .topLeading) {
                 Group {
-                    if hasChecklist || compatibilityPreview {
+                    if compatibilityPreview {
                         WebMarkdownPreview(
-                            source: hasChecklist ? checklist.previewSource(anchorPrefix: anchorPrefix) : previewSource,
+                            source: previewSource,
                             isActive: preview,
-                            checklist: hasChecklist
-                                ? PreviewChecklist(anchorPrefix: anchorPrefix, states: checklist.states, fallbackLabel: language.text("preview.checklistItem"))
-                                : nil
-                        ) { index, checked in
-                            guard preview, checklistAnchorPrefix == anchorPrefix else { return }
-                            checklist = checklist.setting(index, checked: checked)
-                            item.notes = checklist.source
-                        }
+                            checklist: checklist,
+                            onChecklistChange: updateChecklist
+                        )
                     } else {
-                        MarkdownPreview(source: previewSource, isActive: preview)
+                        MarkdownPreview(
+                            source: previewSource,
+                            isActive: preview,
+                            checklist: checklist
+                        ) { index in
+                            let states = renderedNote.checklist.states
+                            if states.indices.contains(index) { updateChecklist(index, !states[index]) }
+                        }
                     }
                 }
                     .opacity(preview ? 1 : 0)
@@ -565,17 +575,31 @@ struct TodoEditor: View {
             Button(language.text("editor.keepEditing")) { store.error = nil }
         } message: { Text(store.error?.message(in: language) ?? "") }
     }
-    private var previewSource: String { checklist.source.isEmpty ? language.text("editor.emptyNotes") : checklist.source }
+    private var previewSource: String {
+        renderedNote.source.isEmpty ? language.text("editor.emptyNotes") : renderedNote.source
+    }
 
     private func switchMode() {
-        if !preview, !item.notes.utf8.elementsEqual(checklist.source.utf8) {
-            checklist = MarkdownChecklist(item.notes)
-            checklistAnchorPrefix = "notchtodo-task-\(UUID().uuidString)-"
+        if !preview, !item.notes.utf8.elementsEqual(renderedNote.checklist.source.utf8) {
+            renderedNote = EditorNotePreview(item.notes)
         }
         preview.toggle()
     }
 
     private func saveAndDismiss() { store.update(item); if store.error == nil { dismiss() } }
+}
+
+private struct EditorNotePreview {
+    let anchorPrefix = "notchtodo-task-\(UUID().uuidString)-"
+    let source: String
+    let titles: [String]
+    var checklist: MarkdownChecklist
+
+    init(_ notes: String) {
+        checklist = MarkdownChecklist(notes)
+        source = checklist.previewSource(anchorPrefix: anchorPrefix)
+        titles = checklist.titles
+    }
 }
 
 extension ToggleStyle where Self == SwitchToggleStyle {

@@ -10,6 +10,7 @@ struct PreviewChecklist {
     let anchorPrefix: String
     let states: [Bool]
     let fallbackLabel: String
+    var titles: [String] = []
 }
 
 // Keep the renderer mounted while the editor is visible.

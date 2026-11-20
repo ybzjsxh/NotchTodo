@@ -1,10 +1,10 @@
-# NotchTodo · Demo 0.6.0
+# NotchTodo · Demo 0.6.1
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.6.0**，构建号 **13**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.6.1**，构建号 **14**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
@@ -36,7 +36,7 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 ./scripts/run.sh
 ```
 
-要求 Xcode（本轮验证版本 26.3），macOS 14+。原生预览依赖 Swift 6.2 工具链，首次构建需下载 Swift 包，运行时离线可用。默认使用 MarkdownView + SwiftMath 显示正文和公式。含检查清单的笔记自动使用随应用打包的 WebKit / KaTeX 预览，其他笔记可在详情的「预览选项」中切换。
+要求 Xcode（本轮验证版本 26.3），macOS 14+。原生预览依赖 Swift 6.2 工具链，首次构建需下载 Swift 包，运行时离线可用。默认使用 SwiftUI、MarkdownView 和 SwiftMath 原生显示正文、表格、公式和可勾选的子任务。复杂公式可在详情的「预览选项」中手动切换到随应用打包的 WebKit / KaTeX 兼容预览。
 
 ## 使用
 

@@ -37,6 +37,15 @@ struct MarkdownChecklist {
     var count: Int { entries.count }
     var completed: Int { entries.count(where: \.isChecked) }
 
+    var titles: [String] {
+        guard !entries.isEmpty else { return [] }
+        let bytes = Array(source.utf8)
+        return entries.map { entry in
+            let text = bytes[(entry.offset + 2)...].prefix { $0 != UInt8(ascii: "\n") && $0 != UInt8(ascii: "\r") }
+            return String(decoding: text, as: UTF8.self).trimmingCharacters(in: .whitespaces)
+        }
+    }
+
     func setting(_ index: Int, checked: Bool) -> MarkdownChecklist {
         guard entries.indices.contains(index), entries[index].isChecked != checked else { return self }
         var bytes = Array(source.utf8)
