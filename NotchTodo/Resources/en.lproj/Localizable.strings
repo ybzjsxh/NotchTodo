@@ -52,6 +52,8 @@
 "focus.paused" = "Paused";
 "focus.resume" = "Resume";
 "focus.start" = "Start Task";
+"liveActivity.taskAction" = "Manage Live To-Do";
+"liveActivity.remaining" = "%lld to do";
 
 "list.actions" = "To-Do Actions";
 "list.add" = "Add To-Do";
@@ -119,6 +121,8 @@
 "settings.general" = "General";
 "settings.hover" = "Expand on hover";
 "settings.language" = "Language";
+"settings.liveActivities" = "Live Activities";
+"settings.liveActivitiesHelp" = "Show pending to-dos on the Lock Screen and in the Dynamic Island. Press and hold to see the list and task controls.";
 "settings.notch" = "Notch Interaction";
 "settings.notchHelp" = "Click the notch or press ⌘⇧Space to expand it when hover is off. The system Reduce Motion setting takes precedence.";
 "settings.reset" = "Restore Defaults";

@@ -71,6 +71,11 @@ struct TodoListView: View {
                 }
                 .opacity(surroundingOpacity)
             }
+            #if os(iOS)
+            if let task = store.currentTask, let focus = store.archive.focus {
+                currentTaskControls(task, focus: focus)
+            }
+            #endif
             HStack(spacing: 6) {
                 filterButton(language.text("list.pending"), count: store.remaining, completed: false)
                 filterButton(language.text("list.completed"), count: store.active.filter(\.isCompleted).count, completed: true)
@@ -103,7 +108,7 @@ struct TodoListView: View {
                         HStack(spacing: 12) {
                             Button { store.toggle(item) } label: {
                                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 20, weight: .light)).foregroundStyle(item.isCompleted ? Theme.accent : Color.gray)
+                                    .font(.system(size: 20, weight: .light)).symbolRenderingMode(.palette).foregroundStyle(item.isCompleted ? .white : .gray, Theme.accent)
                             }.buttonStyle(.plain).accessibilityLabel(item.isCompleted ? language.text("list.markIncomplete") : language.text("list.markComplete"))
                             Button { selected = item } label: {
                                 VStack(alignment: .leading, spacing: 7) {
@@ -111,7 +116,6 @@ struct TodoListView: View {
                                     if !item.notes.isEmpty { noteMetadata(item.notes) }
                                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
-                            #if os(macOS)
                             if store.currentTask?.id == item.id {
                                 let paused = store.isCurrentTaskPaused
                                 let status = language.text(paused ? "focus.paused" : "focus.active")
@@ -121,17 +125,14 @@ struct TodoListView: View {
                                     .help(status)
                                     .accessibilityLabel(status)
                             }
-                            #endif
                             if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Theme.accent) }
                             Menu {
                                 Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
-                                #if os(macOS)
                                 if !item.isCompleted && (store.currentTask?.id != item.id || store.isCurrentTaskPaused) {
                                     Button(language.text(store.currentTask?.id == item.id ? "focus.resume" : "focus.start"), systemImage: "play.fill") {
                                         store.startTask(item.id)
                                     }
                                 }
-                                #endif
                                 Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
                                 Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
                             } label: { Image(systemName: "ellipsis").frame(width: 20, height: 20) }
@@ -243,7 +244,51 @@ struct TodoListView: View {
         .alert(language.text("alert.storageTitle"), isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button(language.text("action.ok")) { store.error = nil }
         } message: { Text(store.error?.message(in: language) ?? "") }
+        #if os(iOS)
+        .onOpenURL { url in
+            switch url {
+            case TodoLiveActivity.quickAddURL:
+                showCompleted = false
+                query = ""
+                adding = true
+            case TodoLiveActivity.completedURL:
+                showCompleted = true
+                query = ""
+                adding = false
+            default:
+                break
+            }
+        }
+        #endif
     }
+
+    #if os(iOS)
+    private func currentTaskControls(_ task: TodoItem, focus: TodoFocus) -> some View {
+        let paused = focus.isPaused
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityLabel(language.text(paused ? "focus.paused" : "focus.active"))
+                Text(task.title).fontWeight(.semibold).lineLimit(1)
+                Spacer(minLength: 0)
+                FocusElapsedText(focus: focus, isVisible: true).foregroundStyle(Theme.accent)
+            }
+            HStack(spacing: 8) {
+                Button(language.text("action.done"), systemImage: "checkmark") { store.toggle(task) }
+                Button(language.text(paused ? "focus.resume" : "focus.pause"),
+                       systemImage: paused ? "play.fill" : "pause.fill") { store.toggleTaskPause() }
+                Button(language.text("focus.next"), systemImage: "forward.end.fill") { store.switchToNextTask() }
+                    .disabled(store.nextTask == nil)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .font(.caption)
+        .padding(12)
+        .background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
+    }
+    #endif
 
     private var quickAdd: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
@@ -615,4 +660,32 @@ private struct EditorNotePreview {
 
 extension ToggleStyle where Self == SwitchToggleStyle {
     static var checkboxCompat: SwitchToggleStyle { SwitchToggleStyle() }
+}
+
+struct FocusElapsedText: View {
+    @Environment(\.appLanguage) private var language
+    let focus: TodoFocus
+    let isVisible: Bool
+
+    var body: some View {
+        Group {
+            if isVisible, let startedAt = focus.startedAt, !focus.isPaused {
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    elapsedText(at: context.date)
+                }
+            } else {
+                elapsedText(at: .now)
+            }
+        }
+        .monospacedDigit()
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func elapsedText(at date: Date) -> some View {
+        let seconds = focus.elapsed(at: date).rounded(.down)
+        let duration = Duration.seconds(seconds)
+        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond(padMinuteToLength: 2)
+        return Text(duration.formatted(.time(pattern: pattern).locale(language.locale)))
+            .accessibilityLabel(language.text("focus.elapsed", duration.formatted(.units(allowed: [.hours, .minutes, .seconds]).locale(language.locale))))
+    }
 }

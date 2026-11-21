@@ -7,17 +7,6 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     var scheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
 }
 
-enum AccentTheme: String, CaseIterable, Identifiable {
-    case leaf, blue, purple, rose, orange
-    var id: String { rawValue }
-    func title(in language: AppLanguage) -> String { language.text("accent.\(rawValue)") }
-    var hex: String { switch self { case .leaf: "#BAE87D"; case .blue: "#73B7FF"; case .purple: "#BB9AFF"; case .rose: "#F797BA"; case .orange: "#FFBE75" } }
-    var color: Color {
-        let value = UInt32(hex.dropFirst(), radix: 16)!
-        return Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
-    }
-}
-
 #if os(macOS)
 struct NotchWidthPreferences {
     var customPhysicalWidth = false
@@ -78,6 +67,9 @@ final class AppSettings: ObservableObject {
     @Published var hoverEnabled: Bool { didSet { defaults.set(hoverEnabled, forKey: "hoverEnabled") } }
     @Published var collapseDelay: Int { didSet { defaults.set(collapseDelay, forKey: "collapseDelay") } }
     @Published var animationsEnabled: Bool { didSet { defaults.set(animationsEnabled, forKey: "animationsEnabled") } }
+    #if os(iOS)
+    @Published var liveActivitiesEnabled: Bool { didSet { defaults.set(liveActivitiesEnabled, forKey: "liveActivitiesEnabled") } }
+    #endif
     #if os(macOS)
     @Published var showsNotchSettings: Bool { didSet { defaults.set(showsNotchSettings, forKey: "showsNotchSettings") } }
     @Published var notchShadowEnabled: Bool { didSet { defaults.set(notchShadowEnabled, forKey: "notchShadowEnabled") } }
@@ -94,6 +86,9 @@ final class AppSettings: ObservableObject {
         let delay = defaults.integer(forKey: "collapseDelay")
         collapseDelay = [260, 500, 800].contains(delay) ? delay : 260
         animationsEnabled = defaults.object(forKey: "animationsEnabled") as? Bool ?? true
+        #if os(iOS)
+        liveActivitiesEnabled = defaults.object(forKey: "liveActivitiesEnabled") as? Bool ?? true
+        #endif
         #if os(macOS)
         showsNotchSettings = defaults.object(forKey: "showsNotchSettings") as? Bool ?? true
         notchShadowEnabled = defaults.bool(forKey: "notchShadowEnabled")
@@ -106,6 +101,9 @@ final class AppSettings: ObservableObject {
         language = .defaultLanguage
         appearance = .dark; accent = .leaf
         hoverEnabled = true; collapseDelay = 260; animationsEnabled = true
+        #if os(iOS)
+        liveActivitiesEnabled = true
+        #endif
         #if os(macOS)
         showsNotchSettings = true
         notchShadowEnabled = false

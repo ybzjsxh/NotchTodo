@@ -73,6 +73,13 @@ struct SettingsView: View {
             #if !os(macOS)
             appearanceOptions
             #endif
+            #if os(iOS)
+            Section {
+                Toggle(language.text("settings.liveActivities"), isOn: $settings.liveActivitiesEnabled)
+            } footer: {
+                Text(language.text("settings.liveActivitiesHelp"))
+            }
+            #endif
             #if os(macOS)
             Section(language.text("settings.notch")) {
                 Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)

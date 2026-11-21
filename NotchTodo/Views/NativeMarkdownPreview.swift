@@ -196,7 +196,7 @@ private struct ChecklistButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+            Image(systemName: isChecked ? "checkmark.square.fill" : "square")
                 .foregroundStyle(isChecked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .frame(minWidth: 20, minHeight: 22)
                 .contentShape(Rectangle())

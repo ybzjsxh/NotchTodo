@@ -1,0 +1,21 @@
+# NotchTodo 仓库规则
+
+## 平台与界面
+
+- macOS 最低支持 14，iOS 和 iPadOS 最低支持 17。共享界面放在 `NotchTodo/Views/`，数据模型、持久化和状态管理放在 `NotchTodo/Core/`，Mac 刘海面板与菜单栏等系统集成放在 `NotchTodo/Platform/`。
+- 新增或修改用户可见的文案时，同时更新 `NotchTodo/Resources/en.lproj/Localizable.strings` 与 `NotchTodo/Resources/zh-Hans.lproj/Localizable.strings`。界面默认使用英语，复用现有语言设置。
+- 主待办列表用圆形完成按钮，完成态为主题色圆底与白色勾号。Markdown 笔记内的子任务用方形复选框。待办列表的拖拽手柄占据最左侧整列，行末更多按钮使用系统默认颜色。
+- 笔记默认使用原生 Markdown / LaTeX 预览，WebKit / KaTeX 保留为兼容预览。修改共用的 Markdown 行为时，检查两种预览中公式、表格与可勾选子任务的表现。
+- 修改 Xcode 工程结构时，同步维护 `scripts/generate_project.py`，确保重新生成后仍保留两端 target 和共享 scheme。
+
+## 构建与验证
+
+- macOS 用 `./scripts/build.sh mac` 构建，需打开当前工作区的 Mac 演示时用 `./scripts/run.sh`。
+- iOS 只构建时用 `./scripts/build.sh ios`。需要查看效果时用 `./scripts/run-ios.sh [模拟器名称或 UDID]` 从当前工作区构建、安装并启动 App。未指定设备时优先复用已启动的模拟器。排查失败时查看 `build/ios-run.log` 和本机可用的模拟器运行时，并在交付时区分构建成功与实际启动成功。
+- 修改模型、状态或持久化后运行 `./scripts/test.sh`。修改预览时按影响范围运行 `zsh scripts/test-preview.sh`，并在受影响的平台检查界面。共享代码改动按影响范围验证两个 target。
+
+## 版本与发布
+
+- macOS、iOS 和 iPadOS 共用 `Config/Version.xcconfig` 中的产品版本与构建号。通过 `scripts/version.py` 改号，小修和体验优化升 PATCH，常规功能升 MINOR，破坏性变更升 MAJOR。更换产品版本时构建号加一，普通本地构建沿用当前版本。
+- 发版时更新 `CHANGELOG.md` 并标明受影响平台，完成构建验证后提交，再创建 `vX.Y.Z` 注释标签。已发布标签保持原位；推送和 GitHub Release 按实际发布请求执行。打包流程见 [版本管理](docs/versioning.md)。
+- 构建产物、个人 Xcode 配置和本地运行数据留在 Git 之外。随应用分发的第三方资源及其许可证随源码管理。

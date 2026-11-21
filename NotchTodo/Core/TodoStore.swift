@@ -26,7 +26,7 @@ final class TodoStore: ObservableObject {
         let live = items.filter { $0.deletedAt == nil }
         return live.filter(\.isPinned) + live.filter { !$0.isPinned }
     }
-    private var pending: [TodoItem] { active.filter { !$0.isCompleted } }
+    var pending: [TodoItem] { active.filter { !$0.isCompleted } }
     var remaining: Int { pending.count }
     var currentTask: TodoItem? { items.first { $0.id == archive.focus?.taskID } }
     var isCurrentTaskPaused: Bool { archive.focus?.isPaused == true }

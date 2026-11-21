@@ -405,32 +405,4 @@ struct NotchView: View {
         .environment(\.colorScheme, .dark)
     }
 }
-
-private struct FocusElapsedText: View {
-    @Environment(\.appLanguage) private var language
-    let focus: TodoFocus
-    let isVisible: Bool
-
-    var body: some View {
-        Group {
-            if isVisible, let startedAt = focus.startedAt, !focus.isPaused {
-                TimelineView(.periodic(from: startedAt, by: 1)) { context in
-                    elapsedText(at: context.date)
-                }
-            } else {
-                elapsedText(at: .now)
-            }
-        }
-        .monospacedDigit()
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private func elapsedText(at date: Date) -> some View {
-        let seconds = focus.elapsed(at: date).rounded(.down)
-        let duration = Duration.seconds(seconds)
-        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond(padMinuteToLength: 2)
-        return Text(duration.formatted(.time(pattern: pattern).locale(language.locale)))
-            .accessibilityLabel(language.text("focus.elapsed", duration.formatted(.units(allowed: [.hours, .minutes, .seconds]).locale(language.locale))))
-    }
-}
 #endif

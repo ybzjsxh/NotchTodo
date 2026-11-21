@@ -56,4 +56,4 @@ NOTCHTODO_NOTARY_PROFILE='notchtodo-notary' \
 
 参见 [Apple 的 macOS 打包和分发指南](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)及 [公证凭据配置说明](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
 
-`./scripts/package.sh` 生成 `build/demo/NotchTodo-X.Y.Z-macOS.zip` 并同步更新 `NotchTodo-demo.zip`。iOS 用 `./scripts/build.sh ios` 构建模拟器版本，真机分发需配置开发团队。
+`./scripts/package.sh` 生成 `build/demo/NotchTodo-X.Y.Z-macOS.zip` 并同步更新 `NotchTodo-demo.zip`。iOS 用 `./scripts/build.sh ios` 构建模拟器版本，`./scripts/run-ios.sh` 一键构建并在模拟器运行；真机分发需配置开发团队。

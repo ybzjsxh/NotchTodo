@@ -8,8 +8,11 @@ def obj(key, content):
     objects.append(f'{uid(key)} = {{ {content} }};')
     return uid(key)
 def refs(xs): return '(' + ','.join(xs) + ',)'
-sources = sorted((root/'NotchTodo').rglob('*.swift'))
-files = [obj(str(p.relative_to(root)), f'isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "{p.relative_to(root)}"; sourceTree = "<group>";') for p in sources]
+sources = sorted(p.relative_to(root) for p in (root/'NotchTodo').rglob('*.swift'))
+files = {p.name: obj(str(p), f'isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "{p}"; sourceTree = "<group>";') for p in sources}
+widget_sources = ['AccentTheme.swift', 'AppLanguage.swift', 'TodoLiveActivity.swift',
+                  'TodoLiveActivityIntent.swift', 'TodoLiveActivityWidget.swift']
+ios_sources = ['TodoLiveActivity.swift', 'TodoLiveActivityController.swift', 'TodoLiveActivityIntent.swift']
 renderer = obj('renderer', 'isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/Renderer; sourceTree = "<group>";')
 app_icon = obj('app-icon', 'isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = NotchTodo/Resources/AppIcon.icon; sourceTree = "<group>";')
 mac_assets = obj('mac-assets', 'isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NotchTodo/Resources/MacAssets.xcassets; sourceTree = "<group>";')
@@ -19,12 +22,40 @@ localized_files = [obj(f'localization-{region}', f'isa = PBXFileReference; lastK
                    for region, path in zip(regions, localizations)]
 strings = obj('localizable-strings', f'isa = PBXVariantGroup; children = {refs(localized_files)}; name = Localizable.strings; sourceTree = "<group>";')
 version_config = obj('version-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>";')
+plists = [obj(name, f'isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/{name}; sourceTree = "<group>";')
+          for name in ['iOS-Info.plist', 'LiveActivity-Info.plist']]
 markdown_package = obj('markdown-package', 'isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/LiYanan2004/MarkdownView.git"; requirement = { kind = revision; revision = bc8f5fbcb068426b7029da51522ff0124b66ac89; };')
+ios_platform_settings = ' IPHONEOS_DEPLOYMENT_TARGET = 17.0; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2";'
+
+widget = 'NotchTodoLiveActivity'
+widget_product = obj(widget+'product', f'isa = PBXFileReference; explicitFileType = wrapper.app-extension; path = "{widget}.appex"; sourceTree = BUILT_PRODUCTS_DIR;')
+widget_builds = [obj(widget+files[name], f'isa = PBXBuildFile; fileRef = {files[name]};') for name in widget_sources]
+widget_strings = obj(widget+'localizations', f'isa = PBXBuildFile; fileRef = {strings};')
+widget_sp = obj(widget+'sources', f'isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {refs(widget_builds)}; runOnlyForDeploymentPostprocessing = 0;')
+widget_rp = obj(widget+'resources', f'isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ({widget_strings},); runOnlyForDeploymentPostprocessing = 0;')
+widget_configs = []
+for mode in ['Debug', 'Release']:
+    optimization = '-Onone' if mode == 'Debug' else '-O'
+    settings = (f'PRODUCT_NAME = "{widget}"; PRODUCT_BUNDLE_IDENTIFIER = "dev.notchtodo.demo.liveactivity"; '
+                f'SDKROOT = iphoneos; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Config/LiveActivity-Info.plist"; '
+                f'SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "{optimization}"; CODE_SIGN_STYLE = Automatic; '
+                'APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; '
+                'LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); '
+                'SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) NOTCHTODO_LIVE_ACTIVITY_EXTENSION";'
+                + ios_platform_settings)
+    widget_configs.append(obj(widget+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {version_config}; buildSettings = {{ {settings} }};'))
+widget_cl = obj(widget+'config', f'isa = XCConfigurationList; buildConfigurations = {refs(widget_configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
+widget_target = obj(widget+'target', f'isa = PBXNativeTarget; name = "{widget}"; productName = "{widget}"; productReference = {widget_product}; productType = "com.apple.product-type.app-extension"; buildConfigurationList = {widget_cl}; buildPhases = ({widget_sp},{widget_rp},); buildRules = (); dependencies = ();')
+widget_dependency = obj('ios-live-activity-dependency', f'isa = PBXTargetDependency; target = {widget_target};')
+widget_embed = obj('ios-live-activity-embed', f'isa = PBXBuildFile; fileRef = {widget_product}; settings = {{ ATTRIBUTES = (RemoveHeadersOnCopy,); }};')
+widget_embed_phase = obj('ios-embed-extensions', f'isa = PBXCopyFilesBuildPhase; name = "Embed App Extensions"; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = ({widget_embed},); runOnlyForDeploymentPostprocessing = 0;')
+
 products=[]; targets=[]
 for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     product=obj(name+'product', f'isa = PBXFileReference; explicitFileType = wrapper.application; path = "{name}.app"; sourceTree = BUILT_PRODUCTS_DIR;')
     products.append(product)
-    builds=[obj(name+f, f'isa = PBXBuildFile; fileRef = {f};') for f in files]
+    builds=[obj(name+f, f'isa = PBXBuildFile; fileRef = {f};') for filename, f in files.items()
+            if filename != 'TodoLiveActivityWidget.swift' and (platform == 'iphoneos' or filename not in ios_sources)]
     resources = [obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};'),
                  obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};'),
                  obj(name+'localizations',f'isa = PBXBuildFile; fileRef = {strings};')]
@@ -41,12 +72,19 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
         settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
         if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_KEY_LSUIElement = YES;'
-        else: settings+=' IPHONEOS_DEPLOYMENT_TARGET = 17.0; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
+        else: settings+=ios_platform_settings+' INFOPLIST_FILE = "Config/iOS-Info.plist"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
         configs.append(obj(name+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {version_config}; buildSettings = {{ {settings} }};'))
     cl=obj(name+'config',f'isa = XCConfigurationList; buildConfigurations = {refs(configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
-    targets.append(obj(name+'target',f'isa = PBXNativeTarget; name = "{name}"; productName = "{name}"; productReference = {product}; productType = "com.apple.product-type.application"; buildConfigurationList = {cl}; buildPhases = ({sp},{fp},{rp},); buildRules = (); dependencies = (); packageProductDependencies = ({markdown_product},);'))
+    phases = [sp, fp, rp]
+    dependencies = '()'
+    if platform == 'iphoneos':
+        phases.append(widget_embed_phase)
+        dependencies = refs([widget_dependency])
+    targets.append(obj(name+'target',f'isa = PBXNativeTarget; name = "{name}"; productName = "{name}"; productReference = {product}; productType = "com.apple.product-type.application"; buildConfigurationList = {cl}; buildPhases = {refs(phases)}; buildRules = (); dependencies = {dependencies}; packageProductDependencies = ({markdown_product},);'))
+products.append(widget_product)
+targets.append(widget_target)
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
-mg=obj('main',f'isa = PBXGroup; children = {refs(files+[renderer,app_icon,mac_assets,strings,version_config,pg])}; sourceTree = "<group>";')
+mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,strings,version_config,*plists,pg])}; sourceTree = "<group>";')
 pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 known_regions = refs([f'"{region}"' for region in regions] + ['Base'])

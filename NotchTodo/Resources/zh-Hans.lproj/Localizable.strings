@@ -52,6 +52,8 @@
 "focus.paused" = "已暂停";
 "focus.resume" = "继续";
 "focus.start" = "开始任务";
+"liveActivity.taskAction" = "操作实时待办";
+"liveActivity.remaining" = "%lld 项待办";
 
 "list.actions" = "待办操作";
 "list.add" = "添加待办";
@@ -119,6 +121,8 @@
 "settings.general" = "通用";
 "settings.hover" = "鼠标悬停时展开";
 "settings.language" = "语言";
+"settings.liveActivities" = "实时活动";
+"settings.liveActivitiesHelp" = "在锁定屏幕和灵动岛显示未完成的待办。长按可查看列表和任务操作。";
 "settings.notch" = "刘海交互";
 "settings.notchHelp" = "关闭悬停后，仍可点击刘海或使用 ⌘⇧Space 展开。系统「减少动态效果」优先于动画设置。";
 "settings.reset" = "恢复默认设置";

@@ -1,10 +1,10 @@
-# NotchTodo · Demo 0.8.1
+# NotchTodo · Demo 0.9.0
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.8.1**，构建号 **17**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.9.0**，构建号 **18**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
@@ -78,11 +78,22 @@ open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 
 打开 `NotchTodo.xcodeproj`，选择 `NotchTodo-iOS` scheme 和目标模拟器，Run。最低 iOS / iPadOS 17。
 
+一键构建并在模拟器运行，默认复用已启动的模拟器，也可传入模拟器名称或 UDID：
+
+```sh
+./scripts/run-ios.sh
+./scripts/run-ios.sh "iPhone 17 Pro"
+```
+
+仅构建模拟器版本：
+
 ```sh
 ./scripts/build.sh ios
 ```
 
-真机运行需在 Signing & Capabilities 中选择自己的开发团队并设置合适的 bundle ID。仓库没有预置开发者账号。
+有未完成待办时，退到后台即可在支持灵动岛的 iPhone 上查看待办数量或当前任务用时。长按灵动岛可查看待办、勾选完成，以及暂停、继续或切换专注任务。要启动专注，先在待办行的「更多」菜单中选择「开始任务」。实时活动也会显示在锁定屏幕，可在应用设置中关闭。
+
+真机运行需在 Signing & Capabilities 中为 iOS App 和实时活动扩展选择同一个开发团队，并让扩展的 bundle ID 以 App 的 bundle ID 加一个句点开头。仓库没有预置开发者账号。
 
 ## 当前范围
 
