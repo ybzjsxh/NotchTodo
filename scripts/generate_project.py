@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import hashlib
+import os
 root = Path(__file__).resolve().parent.parent
+BUNDLE_ID = os.environ.get('NOTCHTODO_BUNDLE_ID', 'com.example.notchtodo')
+TEAM_ID = os.environ.get('NOTCHTODO_TEAM_ID', '')
+TEAM_SETTING = f' DEVELOPMENT_TEAM = {TEAM_ID};' if TEAM_ID else ''
 objects = []
 def uid(s): return hashlib.sha1(s.encode()).hexdigest()[:24].upper()
 def obj(key, content):
@@ -36,9 +40,9 @@ widget_rp = obj(widget+'resources', f'isa = PBXResourcesBuildPhase; buildActionM
 widget_configs = []
 for mode in ['Debug', 'Release']:
     optimization = '-Onone' if mode == 'Debug' else '-O'
-    settings = (f'PRODUCT_NAME = "{widget}"; PRODUCT_BUNDLE_IDENTIFIER = "dev.notchtodo.demo.liveactivity"; '
+    settings = (f'PRODUCT_NAME = "{widget}"; PRODUCT_BUNDLE_IDENTIFIER = "{BUNDLE_ID}.liveactivity"; '
                 f'SDKROOT = iphoneos; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Config/LiveActivity-Info.plist"; '
-                f'SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "{optimization}"; CODE_SIGN_STYLE = Automatic; '
+                f'SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "{optimization}"; CODE_SIGN_STYLE = Automatic;{TEAM_SETTING} '
                 'APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; '
                 'LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); '
                 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) NOTCHTODO_LIVE_ACTIVITY_EXTENSION";'
@@ -68,7 +72,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     fp=obj(name+'frameworks',f'isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ({markdown_build},); runOnlyForDeploymentPostprocessing = 0;')
     configs=[]
     for mode in ['Debug','Release']:
-        settings=f'PRODUCT_NAME = "{name}"; PRODUCT_BUNDLE_IDENTIFIER = "dev.notchtodo.demo"; SDKROOT = {platform}; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic; ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "'+('-Onone' if mode=='Debug' else '-O')+'";'
+        settings=f'PRODUCT_NAME = "{name}"; PRODUCT_BUNDLE_IDENTIFIER = "{BUNDLE_ID}"; SDKROOT = {platform}; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic;{TEAM_SETTING} ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "'+('-Onone' if mode=='Debug' else '-O')+'";'
         settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
         if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_KEY_LSUIElement = YES;'

@@ -1,6 +1,7 @@
 import SwiftUI
 #if os(macOS)
 import AppKit
+#endif
 
 private enum TodoSwipeAction {
     case pin, delete
@@ -10,12 +11,23 @@ private enum TodoSwipeAction {
         self == .pin ? Color(red: 0.13, green: 0.35, blue: 0.76) : Color(red: 0.76, green: 0.16, blue: 0.23)
     }
 }
-#endif
+
+private let swipeButtonWidth: CGFloat = 88
+private let swipeCommitDistance: CGFloat = 48
+/// How far a touch may travel and still count as a tap on a row.
+private let tapMovementLimit: CGFloat = 10
+/// How long after the last sideways movement a release still belongs to the swipe.
+private let tapSuppressionWindow: TimeInterval = 0.3
 
 private struct TodoRowDrag {
     let id: UUID
     let translation: CGSize
     let location: CGPoint
+}
+
+private struct TodoRowSwipe {
+    let id: UUID
+    let translation: CGFloat
 }
 
 private struct TodoRowFrames: PreferenceKey {
@@ -42,9 +54,13 @@ struct TodoListView: View {
     @State private var quickAddFrame: CGRect = .zero
     @State private var rowFrames: [UUID: CGRect] = [:]
     @State private var listSize: CGSize = .zero
-#if os(macOS)
     @State private var revealedAction: (id: UUID, action: TodoSwipeAction)?
-#endif
+    @State private var liveSwipe: TodoRowSwipe?
+    #if os(iOS)
+    /// Last moment a row was dragged sideways. A release right after this is the end of
+    /// a swipe, not a tap, even if the gesture was restarted mid-swipe and lost its travel.
+    @State private var lastRowSwipe: (id: UUID, at: Date)?
+    #endif
     @GestureState private var drag: TodoRowDrag?
     @FocusState private var adding: Bool
     @Namespace private var contentSpace
@@ -106,16 +122,8 @@ struct TodoListView: View {
                     ForEach(items) { item in
                         let isDragging = drag?.id == item.id
                         HStack(spacing: 12) {
-                            Button { store.toggle(item) } label: {
-                                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 20, weight: .light)).symbolRenderingMode(.palette).foregroundStyle(item.isCompleted ? .white : .gray, Theme.accent)
-                            }.buttonStyle(.plain).accessibilityLabel(item.isCompleted ? language.text("list.markIncomplete") : language.text("list.markComplete"))
-                            Button { selected = item } label: {
-                                VStack(alignment: .leading, spacing: 7) {
-                                    Text(item.title).font(.system(size: compact ? 13 : 15, weight: .medium)).strikethrough(item.isCompleted).foregroundStyle(item.isCompleted ? .secondary : .primary).lineLimit(2)
-                                    if !item.notes.isEmpty { noteMetadata(item.notes) }
-                                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
+                            completionControl(for: item)
+                            titleControl(for: item)
                             if store.currentTask?.id == item.id {
                                 let paused = store.isCurrentTaskPaused
                                 let status = language.text(paused ? "focus.paused" : "focus.active")
@@ -151,14 +159,16 @@ struct TodoListView: View {
                         }
                         #if os(macOS)
                         .background(Theme.background(for: colorScheme))
-                        .modifier(swipeActions(for: item))
                         #else
                         .background {
                             if isDragging {
                                 RoundedRectangle(cornerRadius: 14).fill(Theme.background(for: colorScheme))
                             }
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        #endif
+                        .modifier(swipeActions(for: item))
+                        #if os(iOS)
+                        .simultaneousGesture(swipeGesture(for: item))
                         #endif
                         .compositingGroup()
                         .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
@@ -208,10 +218,19 @@ struct TodoListView: View {
                     onVerticalScroll: { setRevealedAction(nil) }
                 )
             }
+            #else
+            .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { value in
+                let width = value.translation.width
+                let height = value.translation.height
+                if abs(height) > abs(width) * 1.2 { setRevealedAction(nil) }
+            })
+            .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named(listSpace)).onEnded { tap in
+                dismissRevealedAction(tapping: tap.location)
+            })
+            #endif
             .onChange(of: items.map(\.id)) { setRevealedAction(nil) }
             .onChange(of: selected?.id) { setRevealedAction(nil) }
             .onChange(of: drag?.id) { setRevealedAction(nil) }
-            #endif
             .opacity(surroundingOpacity)
             HStack {
                 Circle().fill(Theme.accent).frame(width: 5, height: 5)
@@ -299,7 +318,7 @@ struct TodoListView: View {
                 .focused($adding)
                 .onSubmit(add)
             Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3) }
-                .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                .buttonStyle(.plain).symbolRenderingMode(.palette).foregroundStyle(.white, Theme.accent)
                 .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityLabel(language.text("list.add"))
         }
@@ -317,6 +336,52 @@ struct TodoListView: View {
     private var emptyTitle: String {
         guard query.isEmpty else { return language.text("list.noMatches") }
         return language.text(showCompleted ? "list.emptyCompleted" : "list.emptyPending")
+    }
+
+    @ViewBuilder
+    private func completionControl(for item: TodoItem) -> some View {
+        let symbol = Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+            .font(.system(size: 20, weight: .light))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(item.isCompleted ? .white : .gray, Theme.accent)
+        let label = item.isCompleted ? language.text("list.markIncomplete") : language.text("list.markComplete")
+        #if os(iOS)
+        symbol
+            .contentShape(Rectangle())
+            .simultaneousGesture(rowTapGesture(for: item) { store.toggle(item) })
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(label)
+            .accessibilityAction { store.toggle(item) }
+        #else
+        Button { store.toggle(item) } label: { symbol }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+        #endif
+    }
+
+    @ViewBuilder
+    private func titleControl(for item: TodoItem) -> some View {
+        let content = VStack(alignment: .leading, spacing: 7) {
+            Text(item.title)
+                .font(.system(size: compact ? 13 : 15, weight: .medium))
+                .strikethrough(item.isCompleted)
+                .foregroundStyle(item.isCompleted ? .secondary : .primary)
+                .lineLimit(2)
+            if !item.notes.isEmpty { noteMetadata(item.notes) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        #if os(iOS)
+        content
+            .simultaneousGesture(rowTapGesture(for: item) { selected = item })
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { selected = item }
+        #else
+        Button { selected = item } label: { content }
+            .buttonStyle(.plain)
+        #endif
     }
 
     private func noteMetadata(_ notes: String) -> some View {
@@ -381,7 +446,6 @@ struct TodoListView: View {
             }
     }
 
-    #if os(macOS)
     private func setRevealedAction(_ action: (id: UUID, action: TodoSwipeAction)?) {
         guard revealedAction?.id != action?.id || revealedAction?.action != action?.action else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
@@ -390,13 +454,86 @@ struct TodoListView: View {
     }
 
     private func swipeActions(for item: TodoItem) -> some ViewModifier {
-        TodoSwipeActions(action: revealedAction?.id == item.id ? revealedAction?.action : nil, isPinned: item.isPinned) { action in
+        TodoSwipeActions(
+            action: revealedAction?.id == item.id ? revealedAction?.action : nil,
+            liveTranslation: liveSwipe?.id == item.id ? liveSwipe?.translation : nil,
+            isPinned: item.isPinned
+        ) { action in
             setRevealedAction(nil)
             switch action {
             case .pin: store.pin(item)
             case .delete: pendingDeletion = item
             }
         }
+    }
+
+    #if os(iOS)
+    /// Tapping anywhere outside the row that currently shows an action closes it.
+    private func dismissRevealedAction(tapping point: CGPoint) {
+        guard let revealedAction else { return }
+        if let frame = rowFrames[revealedAction.id], frame.contains(point) { return }
+        setRevealedAction(nil)
+    }
+
+    /// Taps are resolved by how far the touch travelled instead of relying on the row
+    /// controls' own tap recognition: a horizontal swipe slides the row under the finger,
+    /// so a plain button would treat the release as a click on the row and open the item.
+    private func rowTapGesture(for item: TodoItem, _ action: @escaping () -> Void) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onEnded { value in
+                let travel = max(abs(value.translation.width), abs(value.translation.height))
+                guard travel <= tapMovementLimit, rowTapIsAllowed(on: item.id) else { return }
+                action()
+            }
+    }
+
+    /// A release that lands while, or right after, the row is sliding sideways belongs to
+    /// the swipe. Reading the clock instead of the gesture keeps this true even when the
+    /// scroll view interrupts the drag and SwiftUI starts a fresh one from mid-swipe.
+    private func rowTapIsAllowed(on id: UUID) -> Bool {
+        guard let lastRowSwipe, lastRowSwipe.id == id else { return true }
+        return Date().timeIntervalSince(lastRowSwipe.at) > tapSuppressionWindow
+    }
+
+    private func swipeGesture(for item: TodoItem) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard drag == nil, value.startLocation.x > reorderHandleWidth else { return }
+                let width = value.translation.width
+                let height = value.translation.height
+                // Any sideways travel makes the coming release a swipe, not a tap.
+                if abs(width) > tapMovementLimit { lastRowSwipe = (item.id, .now) }
+                guard abs(width) > abs(height) * 1.2 else {
+                    // Handed over to vertical scrolling; drop the live offset.
+                    if liveSwipe?.id == item.id { liveSwipe = nil }
+                    return
+                }
+                if liveSwipe?.id != item.id, let revealedAction, revealedAction.id != item.id {
+                    setRevealedAction(nil)
+                }
+                liveSwipe = TodoRowSwipe(id: item.id, translation: width)
+            }
+            .onEnded { value in
+                guard liveSwipe?.id == item.id else { return }
+                let width = value.translation.width
+                let height = value.translation.height
+                let committed: TodoSwipeAction? = abs(width) > abs(height) && abs(width) >= swipeCommitDistance
+                    ? (width > 0 ? .pin : .delete)
+                    : nil
+                // Swiping the other way on a row that already shows an action puts the row back,
+                // the same as swiping the trackpad the other way on macOS.
+                let next: TodoSwipeAction?
+                if let committed, let revealedAction, revealedAction.id == item.id,
+                   revealedAction.action != committed {
+                    next = nil
+                } else {
+                    next = committed
+                }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
+                    liveSwipe = nil
+                    revealedAction = next.map { (item.id, $0) }
+                }
+            }
     }
     #endif
 
@@ -426,40 +563,85 @@ struct TodoListView: View {
     }
 }
 
-#if os(macOS)
 private struct TodoSwipeActions: ViewModifier {
     let action: TodoSwipeAction?
+    let liveTranslation: CGFloat?
     let isPinned: Bool
     let perform: (TodoSwipeAction) -> Void
     @Environment(\.appLanguage) private var language
-    private let buttonWidth: CGFloat = 88
+    /// The action that stays behind the row while it slides back, so the row covers it
+    /// on its way rather than the button fading out where it stands.
+    @State private var coveredAction: TodoSwipeAction?
+    @State private var closeToken = 0
+
+    /// How far the row sits from its resting place.
+    private var rowOffset: CGFloat {
+        // Keep sliding from where the row already sits, so swiping back closes the revealed
+        // action instead of jumping straight past it to the opposite one.
+        guard let liveTranslation, abs(liveTranslation) > 10 else { return action.map(offset(for:)) ?? 0 }
+        let offset = baseOffset + liveTranslation
+        return min(max(offset, -swipeButtonWidth), swipeButtonWidth)
+    }
+
+    private var buttonAction: TodoSwipeAction? {
+        guard let liveTranslation, abs(liveTranslation) > 10 else { return action ?? coveredAction }
+        return rowOffset >= 0 ? .pin : .delete
+    }
+
+    private var baseOffset: CGFloat { action.map(offset(for:)) ?? 0 }
+
+    private func offset(for action: TodoSwipeAction) -> CGFloat {
+        action == .pin ? swipeButtonWidth : -swipeButtonWidth
+    }
 
     func body(content: Content) -> some View {
         content
-            .offset(x: action.map { $0 == .pin ? buttonWidth : -buttonWidth } ?? 0)
+            .offset(x: rowOffset)
             .background {
-                if let action {
-                    Button { perform(action) } label: {
+                if let buttonAction {
+                    Button { perform(buttonAction) } label: {
                         Label(
-                            action == .delete ? language.text("action.delete") : (isPinned ? language.text("action.unpin") : language.text("action.pin")),
-                            systemImage: action == .delete ? "trash" : (isPinned ? "pin.slash" : "pin.fill")
+                            buttonAction == .delete ? language.text("action.delete") : (isPinned ? language.text("action.unpin") : language.text("action.pin")),
+                            systemImage: buttonAction == .delete ? "trash" : (isPinned ? "pin.slash" : "pin.fill")
                         )
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: buttonWidth)
+                        .frame(width: swipeButtonWidth)
                         .frame(maxHeight: .infinity)
-                        .background(action.color)
+                        .background(buttonAction.color)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity, alignment: action.edge)
+                    .frame(width: swipeButtonWidth)
+                    .frame(maxWidth: .infinity, alignment: buttonAction.edge)
+                    // Reveal only the strip the row has slid away from, so the row appearing
+                    // to slide back over the button never shows it bleeding through the row.
+                    .mask(alignment: buttonAction.edge) {
+                        Rectangle().frame(width: abs(rowOffset))
+                    }
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .contentShape(Rectangle())
+            .onAppear { coveredAction = action }
+            .onChange(of: action) { _, newValue in
+                if let newValue {
+                    closeToken += 1
+                    coveredAction = newValue
+                    return
+                }
+                // Hold the button until the row has slid back over it, then drop it unseen.
+                closeToken += 1
+                let token = closeToken
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(260))
+                    if closeToken == token { coveredAction = nil }
+                }
+            }
     }
 }
 
+#if os(macOS)
 private struct TodoSwipeMonitor: NSViewRepresentable {
     let rowAt: (CGPoint) -> UUID?
     let onSwipe: (UUID, TodoSwipeAction) -> Void
@@ -571,12 +753,12 @@ struct TodoEditor: View {
             HStack {
                 Text(preview ? language.text("editor.details") : language.text("editor.edit")).font(.headline)
                 Spacer()
-                Button(action: switchMode) { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
                 Menu {
                     Toggle(language.text("editor.compatibility"), isOn: $compatibilityPreview)
                 } label: { Image(systemName: "ellipsis.circle") }
                 .fixedSize()
                 .accessibilityLabel(language.text("editor.previewOptions"))
+                Button(action: switchMode) { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
                 Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
                     .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
