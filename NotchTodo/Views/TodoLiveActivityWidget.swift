@@ -8,6 +8,8 @@ struct TodoLiveActivityWidget: Widget {
         ActivityConfiguration(for: TodoLiveActivity.self) { context in
             LiveTodoPanel(state: context.state)
                 .padding(14)
+                // ActivityKit can clip content beyond the Lock Screen height limit.
+                .frame(maxHeight: 160)
                 .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
@@ -96,28 +98,45 @@ private struct LiveTodoPanel: View {
     private var accent: Color { state.accent.color }
 
     var body: some View {
+        Group {
+            if isIsland {
+                panel(rowLimit: state.focus == nil ? 2 : 1)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    if state.focus == nil {
+                        panel(rowLimit: 3)
+                    }
+                    panel(rowLimit: 2)
+                    panel(rowLimit: 1)
+                    panel(rowLimit: 0)
+                }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.white)
+        .environment(\.locale, language.locale)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func panel(rowLimit: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if !isIsland {
-                HStack {
+                HStack(spacing: 6) {
                     LiveTodoWordmark(accent: accent)
-                    Spacer()
+                    Spacer(minLength: 0)
+                    taskCounts
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     LiveTodoAddButton(state: state)
                 }
             }
             if let focus = state.focus {
                 focusCard(focus)
             }
-            if !isIsland || state.focus == nil {
-                HStack(spacing: 6) {
-                    countPill(language.text("list.pending"), count: state.remaining, color: accent)
-                        .accessibilityAddTraits(.isSelected)
-                    Link(destination: TodoLiveActivity.completedURL) {
-                        countPill(language.text("list.completed"), count: state.completed, color: .white.opacity(0.75))
-                    }
-                    Spacer(minLength: 0)
-                }
+            if isIsland && state.focus == nil {
+                taskCounts.frame(maxWidth: .infinity, alignment: .leading)
             }
-            ForEach(state.rows.prefix(isIsland ? (state.focus == nil ? 2 : 1) : state.rows.count)) { task in
+            ForEach(state.rows.prefix(rowLimit)) { task in
                 HStack(spacing: 8) {
                     Button(intent: TodoLiveActivityIntent(.complete, taskID: task.id)) {
                         Image(systemName: "circle")
@@ -138,10 +157,16 @@ private struct LiveTodoPanel: View {
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
             }
         }
-        .font(.caption)
-        .foregroundStyle(.white)
-        .environment(\.locale, language.locale)
-        .environment(\.colorScheme, .dark)
+    }
+
+    private var taskCounts: some View {
+        HStack(spacing: 6) {
+            countPill(language.text("list.pending"), count: state.remaining, color: accent)
+                .accessibilityAddTraits(.isSelected)
+            Link(destination: TodoLiveActivity.completedURL) {
+                countPill(language.text("list.completed"), count: state.completed, color: .white.opacity(0.75))
+            }
+        }
     }
 
     private func countPill(_ title: String, count: Int, color: Color) -> some View {
