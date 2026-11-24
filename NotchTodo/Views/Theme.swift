@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 
 enum Theme {
     static var accent: Color { AppSettings.shared.accent.color }
@@ -14,5 +15,17 @@ enum Theme {
     }
     static func surface(for scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.045) : Color.black.opacity(0.045)
+    }
+}
+
+extension NoteFont {
+    func font(at size: CGFloat, matching fallback: CTFont) -> CTFont {
+        let defaultFont = CTFontCreateCopyWithAttributes(fallback, size, nil, nil)
+        guard let name = postScriptName else { return defaultFont }
+        let selected = CTFontCreateWithName(name as CFString, size, nil)
+        guard CTFontCopyPostScriptName(selected) as String == name else { return defaultFont }
+        let traits = CTFontGetSymbolicTraits(fallback).intersection([.traitBold, .traitItalic])
+        guard !traits.isEmpty else { return selected }
+        return CTFontCreateCopyWithSymbolicTraits(selected, size, nil, traits, traits) ?? selected
     }
 }

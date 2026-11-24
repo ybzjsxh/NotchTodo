@@ -9,7 +9,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
     #if os(macOS)
-    private enum Pane { case general, appearance }
+    private enum Pane { case general, appearance, typography }
     @State private var pane = Pane.general
     #endif
     var showsDone = false
@@ -25,10 +25,11 @@ struct SettingsView: View {
             Picker(language.text("settings.title"), selection: $pane) {
                 Text(language.text("settings.general")).tag(Pane.general)
                 Text(language.text("settings.appearance")).tag(Pane.appearance)
+                Text(language.text("settings.typography")).tag(Pane.typography)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 240)
+            .frame(width: 320)
             .padding(.bottom, 12)
             // Keep the forms mounted so switching panes preserves their scroll and heatmap state.
             ZStack {
@@ -40,6 +41,9 @@ struct SettingsView: View {
                 }
                 .formStyle(.grouped)
                 .modifier(SettingsPaneVisibility(isSelected: pane == .appearance))
+                Form { typographyOptions }
+                    .formStyle(.grouped)
+                    .modifier(SettingsPaneVisibility(isSelected: pane == .typography))
             }
             #else
             generalForm
@@ -60,27 +64,24 @@ struct SettingsView: View {
     private var generalForm: some View {
         let language = settings.language
         return Form {
+            #if os(iOS)
+            activitySection
+            #endif
             Section(language.text("settings.general")) {
                 Picker(language.text("settings.language"), selection: $settings.language) {
                     ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
                 }
             }
-            Section {
-                TodoActivityHeatmap(items: store.items, accent: settings.accent.color)
-            } header: {
-                Label(language.text("settings.activity"), systemImage: "chart.bar.fill")
-            }
-            #if !os(macOS)
-            appearanceOptions
-            #endif
             #if os(iOS)
+            appearanceOptions
+            typographyOptions
             Section {
                 Toggle(language.text("settings.liveActivities"), isOn: $settings.liveActivitiesEnabled)
             } footer: {
                 Text(language.text("settings.liveActivitiesHelp"))
             }
-            #endif
-            #if os(macOS)
+            #elseif os(macOS)
+            activitySection
             Section(language.text("settings.notch")) {
                 Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
                 Picker(language.text("settings.collapseDelay"), selection: $settings.collapseDelay) {
@@ -100,6 +101,14 @@ struct SettingsView: View {
                 Button(language.text("settings.reset"), role: .destructive) { confirmReset = true }
             }
         }.formStyle(.grouped)
+    }
+
+    private var activitySection: some View {
+        Section {
+            TodoActivityHeatmap(items: store.items, accent: settings.accent.color)
+        } header: {
+            Label(settings.language.text("settings.activity"), systemImage: "chart.bar.fill")
+        }
     }
 
     private var appearanceOptions: some View {
@@ -129,6 +138,38 @@ struct SettingsView: View {
                 .foregroundStyle(.primary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(settings.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
         }
+    }
+
+    private var typographyOptions: some View {
+        let language = settings.language
+        let sizeTitle = language.text("settings.fontSize")
+        let sizeValue = language.text("settings.points", Int(settings.noteTypography.pointSize))
+        return Section(language.text("settings.noteTypography")) {
+            fontPicker("settings.bodyFont", selection: $settings.noteTypography.body)
+            fontPicker("settings.headingFont", selection: $settings.noteTypography.heading)
+            fontPicker("settings.codeFont", selection: $settings.noteTypography.code)
+            VStack(alignment: .leading, spacing: 6) {
+                LabeledContent(sizeTitle, value: sizeValue).monospacedDigit()
+                Slider(value: $settings.noteTypography.pointSize, in: NoteTypography.pointSizeRange, step: 1) {
+                    Text(sizeTitle)
+                }
+                .labelsHidden()
+                .accessibilityValue(sizeValue)
+            }
+            Button(language.text("settings.resetTypography")) {
+                settings.noteTypography = NoteTypography()
+            }
+            .disabled(settings.noteTypography == NoteTypography())
+        }
+    }
+
+    private func fontPicker(_ key: String, selection: Binding<NoteFont>) -> some View {
+        Picker(settings.language.text(key), selection: selection) {
+            ForEach(NoteFont.allCases) { font in
+                Text(font.title(in: settings.language)).tag(font)
+            }
+        }
+        .pickerStyle(.menu)
     }
 }
 
@@ -189,7 +230,7 @@ private struct NotchAppearanceSettings: View {
     }
 
     private func widthSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
-        let formattedWidth = settings.language.text("settings.widthPoints", Int(value.wrappedValue))
+        let formattedWidth = settings.language.text("settings.points", Int(value.wrappedValue))
         // Round the saved width without making SwiftUI lay out a tick for every point.
         let roundedValue = Binding(
             get: { value.wrappedValue },

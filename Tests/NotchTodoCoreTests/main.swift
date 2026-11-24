@@ -41,24 +41,35 @@ import Foundation
         let settings = AppSettings(defaults: preferences)
         precondition(settings.language == .english)
         precondition(settings.appearance == .dark && settings.accent == .leaf)
+        precondition(settings.noteTypography == NoteTypography())
         settings.language = .simplifiedChinese
         settings.appearance = .light
         settings.accent = .purple
         settings.hoverEnabled = false
         settings.collapseDelay = 800
         settings.animationsEnabled = false
+        settings.noteTypography.body = .pingFang
+        settings.noteTypography.heading = .georgia
+        settings.noteTypography.code = .menlo
+        settings.noteTypography.pointSize = 22
         let restored = AppSettings(defaults: preferences)
         precondition(restored.language == .simplifiedChinese)
         precondition(restored.appearance == .light && restored.accent == .purple)
         precondition(!restored.hoverEnabled && restored.collapseDelay == 800 && !restored.animationsEnabled)
+        precondition(restored.noteTypography == settings.noteTypography)
         restored.reset()
         let reset = AppSettings(defaults: preferences)
         precondition(reset.hoverEnabled && reset.language == .english)
+        precondition(reset.noteTypography == NoteTypography())
         preferences.set("invalid", forKey: "language")
         preferences.set("invalid", forKey: "appearance")
         preferences.set(-1, forKey: "collapseDelay")
+        preferences.set(["body": "unknown", "heading": NoteFont.georgia.rawValue, "pointSize": 1000],
+                        forKey: "noteTypography")
         let invalid = AppSettings(defaults: preferences)
         precondition(invalid.appearance == .dark && invalid.collapseDelay == 260 && invalid.language == .english)
+        precondition(invalid.noteTypography.body == .automatic && invalid.noteTypography.heading == .georgia)
+        precondition(invalid.noteTypography.pointSize == NoteTypography.defaultPointSize)
         print("PASS: settings persistence, defaults, reset and invalid-value fallback")
         checkNotchAppearance(defaults: preferences)
         print("PASS: validation, CRUD, Unicode/Markdown round trip, restart persistence, soft deletion, corrupt-file protection, failed-write rollback")

@@ -7,6 +7,67 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     var scheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
 }
 
+enum NoteFont: String, CaseIterable, Identifiable {
+    case automatic
+    case avenirNext = "Avenir Next"
+    case georgia = "Georgia"
+    case helveticaNeue = "Helvetica Neue"
+    case pingFang = "PingFang SC"
+    case menlo = "Menlo"
+    case courierNew = "Courier New"
+
+    var id: String { rawValue }
+
+    func title(in language: AppLanguage) -> String {
+        switch self {
+        case .automatic: language.text("settings.defaultFont")
+        case .pingFang: language.text("settings.pingFang")
+        default: rawValue
+        }
+    }
+
+    var postScriptName: String? {
+        switch self {
+        case .automatic: nil
+        case .avenirNext: "AvenirNext-Regular"
+        case .georgia: "Georgia"
+        case .helveticaNeue: "HelveticaNeue"
+        case .pingFang: "PingFangSC-Regular"
+        case .menlo: "Menlo-Regular"
+        case .courierNew: "CourierNewPSMT"
+        }
+    }
+}
+
+struct NoteTypography: Equatable {
+    static let defaultPointSize = 15.0
+    static let pointSizeRange = 10.0...32.0
+
+    var body = NoteFont.automatic
+    var heading = NoteFont.automatic
+    var code = NoteFont.automatic
+    var pointSize = defaultPointSize
+
+    init() {}
+
+    init(defaults: UserDefaults) {
+        let values = defaults.dictionary(forKey: "noteTypography")
+        body = (values?["body"] as? String).flatMap(NoteFont.init(rawValue:)) ?? .automatic
+        heading = (values?["heading"] as? String).flatMap(NoteFont.init(rawValue:)) ?? .automatic
+        code = (values?["code"] as? String).flatMap(NoteFont.init(rawValue:)) ?? .automatic
+        if let size = values?["pointSize"] as? Double, Self.pointSizeRange.contains(size) {
+            pointSize = size.rounded()
+        }
+    }
+
+    func save(to defaults: UserDefaults) {
+        defaults.set([
+            "body": body.rawValue, "heading": heading.rawValue, "code": code.rawValue,
+            "pointSize": pointSize
+        ], forKey: "noteTypography")
+    }
+}
+
 #if os(macOS)
 struct NotchWidthPreferences {
     var customPhysicalWidth = false
@@ -64,6 +125,7 @@ final class AppSettings: ObservableObject {
     @Published var language: AppLanguage { didSet { defaults.set(language.rawValue, forKey: "language") } }
     @Published var appearance: AppAppearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
     @Published var accent: AccentTheme { didSet { defaults.set(accent.rawValue, forKey: "accent") } }
+    @Published var noteTypography: NoteTypography { didSet { noteTypography.save(to: defaults) } }
     @Published var hoverEnabled: Bool { didSet { defaults.set(hoverEnabled, forKey: "hoverEnabled") } }
     @Published var collapseDelay: Int { didSet { defaults.set(collapseDelay, forKey: "collapseDelay") } }
     @Published var animationsEnabled: Bool { didSet { defaults.set(animationsEnabled, forKey: "animationsEnabled") } }
@@ -82,6 +144,7 @@ final class AppSettings: ObservableObject {
         language = defaults.string(forKey: "language").flatMap(AppLanguage.init(rawValue:)) ?? .defaultLanguage
         appearance = AppAppearance(rawValue: defaults.string(forKey: "appearance") ?? "dark") ?? .dark
         accent = AccentTheme(rawValue: defaults.string(forKey: "accent") ?? "leaf") ?? .leaf
+        noteTypography = NoteTypography(defaults: defaults)
         hoverEnabled = defaults.object(forKey: "hoverEnabled") as? Bool ?? true
         let delay = defaults.integer(forKey: "collapseDelay")
         collapseDelay = [260, 500, 800].contains(delay) ? delay : 260
@@ -100,6 +163,7 @@ final class AppSettings: ObservableObject {
     func reset() {
         language = .defaultLanguage
         appearance = .dark; accent = .leaf
+        noteTypography = NoteTypography()
         hoverEnabled = true; collapseDelay = 260; animationsEnabled = true
         #if os(iOS)
         liveActivitiesEnabled = true

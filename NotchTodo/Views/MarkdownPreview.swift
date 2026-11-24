@@ -18,18 +18,23 @@ struct WebMarkdownPreview: View {
     var source: String
     var isActive = true
     var checklist: PreviewChecklist? = nil
+    var typography: NoteTypography
+    var scale: CGFloat
     var onChecklistChange: (Int, Bool) -> Void = { _, _ in }
     @Environment(\.appLanguage) private var language
     @State private var error: PreviewFailure?
 
     var body: some View {
-        MarkdownWebView(source: source, isActive: isActive, checklist: checklist, onChecklistChange: onChecklistChange, onError: { error = $0 })
-            .overlay {
-                if let error {
-                    Text(language.text(error.rawValue)).font(.callout).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+        MarkdownWebView(
+            source: source, isActive: isActive, checklist: checklist, typography: typography, scale: scale,
+            onChecklistChange: onChecklistChange, onError: { error = $0 }
+        )
+        .overlay {
+            if let error {
+                Text(language.text(error.rawValue)).font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
     }
 }
 
@@ -38,6 +43,8 @@ private struct MarkdownWebView: NSViewRepresentable {
     var source: String
     var isActive: Bool
     var checklist: PreviewChecklist?
+    var typography: NoteTypography
+    var scale: CGFloat
     var onChecklistChange: (Int, Bool) -> Void
     var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -46,7 +53,8 @@ private struct MarkdownWebView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView { context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex) }
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.onChecklistChange = onChecklistChange
-        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex, checklist: checklist)
+        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex,
+                                   checklist: checklist, typography: typography, scale: scale)
     }
 }
 #else
@@ -54,6 +62,8 @@ private struct MarkdownWebView: UIViewRepresentable {
     var source: String
     var isActive: Bool
     var checklist: PreviewChecklist?
+    var typography: NoteTypography
+    var scale: CGFloat
     var onChecklistChange: (Int, Bool) -> Void
     var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -62,7 +72,8 @@ private struct MarkdownWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView { context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex) }
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.onChecklistChange = onChecklistChange
-        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex, checklist: checklist)
+        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex,
+                                   checklist: checklist, typography: typography, scale: scale)
     }
 }
 #endif
@@ -75,6 +86,8 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     private var isActive = true
     private var dark = true
     private var accent = "#BAE87D"
+    private var typography = NoteTypography()
+    private var scale: CGFloat = 1
     private var renderedSource: String?
     private var generation = 0
     private var checklist: PreviewChecklist?
@@ -118,8 +131,10 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         }
         return view
     }
-    func update(_ text: String, isActive: Bool, dark: Bool, accent: String, checklist: PreviewChecklist? = nil) {
+    func update(_ text: String, isActive: Bool, dark: Bool, accent: String, checklist: PreviewChecklist? = nil,
+                typography: NoteTypography = NoteTypography(), scale: CGFloat = 1) {
         let changed = text != source || self.dark != dark || self.accent != accent
+            || self.typography != typography || self.scale != scale
             || self.checklist?.anchorPrefix != checklist?.anchorPrefix
             || self.checklist?.fallbackLabel != checklist?.fallbackLabel
         let statesChanged = self.checklist?.states != checklist?.states
@@ -127,6 +142,8 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         source = text
         self.dark = dark
         self.accent = accent
+        self.typography = typography
+        self.scale = scale
         self.isActive = isActive
         self.checklist = checklist
         // Invalidate pending completions so an old render cannot reveal stale content.
@@ -158,13 +175,22 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         renderedSource = source
         webView.callAsyncJavaScript("""
             document.documentElement.dataset.appearance = dark ? 'dark' : 'light';
-            document.documentElement.style.setProperty('--accent', accent);
+            const style = document.documentElement.style;
+            style.setProperty('--accent', accent);
+            style.setProperty('--note-size', pointSize + 'px');
+            style.setProperty('--note-body', bodyFont);
+            style.setProperty('--note-heading', headingFont);
+            style.setProperty('--note-code', codeFont);
             window.renderNote(source, anchorPrefix, states, fallbackLabel, generation);
             // Formula fonts are loaded lazily, after KaTeX inserts its markup.
             document.body.getBoundingClientRect();
             await document.fonts.ready;
             """, arguments: [
                 "source": source, "dark": dark, "accent": accent,
+                "pointSize": typography.pointSize * scale,
+                "bodyFont": typography.body.cssFamily(fallback: "-apple-system, sans-serif"),
+                "headingFont": typography.heading.cssFamily(fallback: "-apple-system, sans-serif"),
+                "codeFont": typography.code.cssFamily(fallback: "ui-monospace, monospace"),
                 "anchorPrefix": checklist?.anchorPrefix ?? "", "states": checklist?.states ?? [],
                 "fallbackLabel": checklist?.fallbackLabel ?? "", "generation": currentGeneration
             ], in: nil, in: .page) { [weak self] result in
@@ -200,5 +226,11 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         // Preview is local-only. Links are selectable, but cannot navigate the embedded renderer.
         decisionHandler(navigationAction.navigationType == .linkActivated ? .cancel : .allow)
+    }
+}
+
+private extension NoteFont {
+    func cssFamily(fallback: String) -> String {
+        self == .automatic ? fallback : "\"\(rawValue)\", \(fallback)"
     }
 }

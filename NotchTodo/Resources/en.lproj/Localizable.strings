@@ -110,7 +110,7 @@
 "settings.collapsedWidth" = "Collapsed notch or capsule width";
 "settings.expandedWidth" = "Expanded notch width";
 "settings.minimumExpandedWidth" = "Minimum expanded width: %ld pt";
-"settings.widthPoints" = "%ld pt";
+"settings.points" = "%ld pt";
 "settings.resetNotchWidths" = "Reset Widths";
 "settings.collapseDelay" = "Collapse delay after pointer exits";
 "settings.confirmReset" = "Restore the default settings?";
@@ -130,3 +130,12 @@
 "settings.storageInfo" = "Settings and to-dos are saved on this device. iCloud sync is unavailable.";
 "settings.title" = "Settings";
 "settings.windowTitle" = "NotchTodo Settings";
+"settings.typography" = "Typography";
+"settings.noteTypography" = "Note Typography";
+"settings.bodyFont" = "Body Font";
+"settings.headingFont" = "Heading Font";
+"settings.codeFont" = "Code Block Font";
+"settings.fontSize" = "Font Size";
+"settings.defaultFont" = "System Default";
+"settings.pingFang" = "PingFang SC";
+"settings.resetTypography" = "Reset Typography";

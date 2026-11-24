@@ -98,6 +98,27 @@ struct MarkdownPreviewTests {
         let synced = PreviewChecklist(anchorPrefix: "test-task-", states: [true, false, true, true], fallbackLabel: "Subtask")
         coordinator.update(checklistNote, isActive: true, dark: false, accent: "#73B7FF", checklist: synced)
         try await check("controls[0] === document.querySelector('.checklist-control') && controls[0].checked && !controls[1].checked && controls[2].checked", "State-only changes retain existing controls")
-        print("PASS: cold reveal, theme, formula fonts, deferred editing, document reuse, rapid updates, sanitization, error recovery, and interactive checklists")
+
+        let styledNote = "# Typography\n\n" + checklistNote
+        coordinator.update(styledNote, isActive: true, dark: false, accent: "#73B7FF", checklist: synced)
+        try await waitForRender()
+        var typography = NoteTypography()
+        typography.body = .georgia
+        typography.heading = .avenirNext
+        typography.code = .courierNew
+        typography.pointSize = 20
+        coordinator.update(styledNote, isActive: true, dark: false, accent: "#73B7FF",
+                           checklist: synced, typography: typography, scale: 1.2)
+        try await waitForRender()
+        try await check("""
+        getComputedStyle(document.body).fontSize === '24px'
+          && getComputedStyle(document.body).fontFamily.includes('Georgia')
+          && getComputedStyle(document.querySelector('h1')).fontFamily.includes('Avenir Next')
+          && getComputedStyle(document.querySelector('pre code')).fontFamily.includes('Courier New')
+          && parseFloat(getComputedStyle(document.querySelector('table')).fontSize) > 13
+          && document.querySelectorAll('.katex').length === 2
+          && document.querySelector('.checklist-control').checked
+        """, "Typography changes on the same note and preserves formulas, tables, and subtasks")
+        print("PASS: cold reveal, theme, formula fonts, deferred editing, document reuse, rapid updates, sanitization, error recovery, interactive checklists, and typography")
     }
 }

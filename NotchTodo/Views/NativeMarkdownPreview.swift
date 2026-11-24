@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 import Markdown
 import MarkdownView
 
@@ -7,16 +8,21 @@ struct MarkdownPreview: View {
     var source: String
     var isActive: Bool
     var checklist: PreviewChecklist?
+    var typography: NoteTypography
+    var pointSize: CGFloat
     var onChecklistToggle: (Int) -> Void
     @Environment(\.appLanguage) private var language
     @State private var displayedSource: String
     @State private var checklistCache = ChecklistLayoutCache()
 
     init(source: String, isActive: Bool = true, checklist: PreviewChecklist? = nil,
+         typography: NoteTypography, pointSize: CGFloat,
          onChecklistToggle: @escaping (Int) -> Void = { _ in }) {
         self.source = source
         self.isActive = isActive
         self.checklist = checklist
+        self.typography = typography
+        self.pointSize = pointSize
         self.onChecklistToggle = onChecklistToggle
         _displayedSource = State(initialValue: source)
     }
@@ -39,6 +45,7 @@ struct MarkdownPreview: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .markdownFontGroup(NoteMarkdownFonts(typography: typography, pointSize: pointSize))
             .markdownMathRenderingEnabled()
             .markdownElementRenderer(.image(OfflineImagePlaceholder(placeholder: placeholder), urlScheme: "http"))
             .markdownElementRenderer(.image(OfflineImagePlaceholder(placeholder: placeholder), urlScheme: "https"))
@@ -54,6 +61,32 @@ struct MarkdownPreview: View {
         .onChange(of: isActive) { _, active in
             if active { displayedSource = source }
         }
+    }
+}
+
+private struct NoteMarkdownFonts: MarkdownFontGroup {
+    let typography: NoteTypography
+    let pointSize: CGFloat
+    private let defaults = DefaultFontGroup.automatic
+
+    var h1: any CustomCTFontConvertible { scaled(defaults.h1, using: typography.heading) }
+    var h2: any CustomCTFontConvertible { scaled(defaults.h2, using: typography.heading) }
+    var h3: any CustomCTFontConvertible { scaled(defaults.h3, using: typography.heading) }
+    var h4: any CustomCTFontConvertible { scaled(defaults.h4, using: typography.heading) }
+    var h5: any CustomCTFontConvertible { scaled(defaults.h5, using: typography.heading) }
+    var h6: any CustomCTFontConvertible { scaled(defaults.h6, using: typography.heading) }
+    var body: any CustomCTFontConvertible { scaled(defaults.body, using: typography.body) }
+    var blockQuote: any CustomCTFontConvertible { scaled(defaults.blockQuote, using: typography.body) }
+    var codeBlock: any CustomCTFontConvertible { scaled(defaults.codeBlock, using: typography.code) }
+    var tableHeader: any CustomCTFontConvertible { scaled(defaults.tableHeader, using: typography.body) }
+    var tableBody: any CustomCTFontConvertible { body }
+    var inlineMath: any CustomCTFontConvertible { scaled(defaults.inlineMath) }
+    var displayMath: any CustomCTFontConvertible { scaled(defaults.displayMath) }
+
+    private func scaled(_ font: any CustomCTFontConvertible, using selection: NoteFont = .automatic) -> CTFont {
+        let base = font.ctFont
+        let size = pointSize * CTFontGetSize(base) / CTFontGetSize(defaults.body.ctFont)
+        return selection.font(at: size, matching: base)
     }
 }
 

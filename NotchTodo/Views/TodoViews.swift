@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 #if os(macOS)
 import AppKit
 #endif
@@ -724,6 +725,7 @@ struct TodoEditor: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .body) private var noteScale = 1.0
     @State var item: TodoItem
     @State private var preview = true
     @State private var confirmDelete = false
@@ -736,6 +738,8 @@ struct TodoEditor: View {
     }
 
     var body: some View {
+        let typography = settings.noteTypography
+        let noteSize = CGFloat(typography.pointSize) * noteScale
         let anchorPrefix = renderedNote.anchorPrefix
         let checklist = renderedNote.checklist.count == 0 ? nil :
             PreviewChecklist(
@@ -762,7 +766,9 @@ struct TodoEditor: View {
                 Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
                     .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            TextField(language.text("editor.placeholder"), text: $item.title).font(.title2.weight(.semibold)).textFieldStyle(.plain)
+            TextField(language.text("editor.placeholder"), text: $item.title)
+                .font(titleFont(typography))
+                .textFieldStyle(.plain)
             Divider()
             ZStack(alignment: .topLeading) {
                 Group {
@@ -771,13 +777,17 @@ struct TodoEditor: View {
                             source: previewSource,
                             isActive: preview,
                             checklist: checklist,
+                            typography: typography,
+                            scale: noteScale,
                             onChecklistChange: updateChecklist
                         )
                     } else {
                         MarkdownPreview(
                             source: previewSource,
                             isActive: preview,
-                            checklist: checklist
+                            checklist: checklist,
+                            typography: typography,
+                            pointSize: noteSize
                         ) { index in
                             let states = renderedNote.checklist.states
                             if states.indices.contains(index) { updateChecklist(index, !states[index]) }
@@ -790,7 +800,9 @@ struct TodoEditor: View {
                 if !preview {
                     VStack(alignment: .leading, spacing: 18) {
                         Text(language.text("editor.markdownHint")).font(.caption).foregroundStyle(.secondary)
-                        TextEditor(text: $item.notes).font(.system(size: 14, design: .monospaced)).scrollContentBackground(.hidden)
+                        TextEditor(text: $item.notes)
+                            .font(editorFont(typography.body, at: noteSize))
+                            .scrollContentBackground(.hidden)
                     }
                 }
             }
@@ -815,6 +827,27 @@ struct TodoEditor: View {
     }
     private var previewSource: String {
         renderedNote.source.isEmpty ? language.text("editor.emptyNotes") : renderedNote.source
+    }
+
+    private func titleFont(_ typography: NoteTypography) -> Font {
+        #if os(macOS)
+        let size = NSFont.preferredFont(forTextStyle: .title2).pointSize
+        let fallback = NSFont.systemFont(ofSize: size, weight: .semibold) as CTFont
+        #else
+        let size = UIFont.preferredFont(forTextStyle: .title2).pointSize
+        let fallback = UIFont.systemFont(ofSize: size, weight: .semibold) as CTFont
+        #endif
+        let scaledSize = size * (typography.pointSize / NoteTypography.defaultPointSize)
+        return Font(typography.heading.font(at: scaledSize, matching: fallback))
+    }
+
+    private func editorFont(_ font: NoteFont, at size: CGFloat) -> Font {
+        #if os(macOS)
+        let fallback = NSFont.monospacedSystemFont(ofSize: size, weight: .regular) as CTFont
+        #else
+        let fallback = UIFont.monospacedSystemFont(ofSize: size, weight: .regular) as CTFont
+        #endif
+        return Font(font.font(at: size, matching: fallback))
     }
 
     private func switchMode() {

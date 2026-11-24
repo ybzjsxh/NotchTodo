@@ -110,7 +110,7 @@
 "settings.collapsedWidth" = "收起时的刘海或胶囊宽度";
 "settings.expandedWidth" = "展开时的刘海宽度";
 "settings.minimumExpandedWidth" = "展开宽度最小为 %ld 点";
-"settings.widthPoints" = "%ld 点";
+"settings.points" = "%ld 点";
 "settings.resetNotchWidths" = "重置宽度";
 "settings.collapseDelay" = "移出后的收起延迟";
 "settings.confirmReset" = "恢复默认设置？";
@@ -130,3 +130,12 @@
 "settings.storageInfo" = "设置自动保存在当前设备。待办保存在本地，iCloud 同步尚未接入。";
 "settings.title" = "设置";
 "settings.windowTitle" = "NotchTodo 设置";
+"settings.typography" = "排版";
+"settings.noteTypography" = "笔记排版";
+"settings.bodyFont" = "正文字体";
+"settings.headingFont" = "标题字体";
+"settings.codeFont" = "代码块字体";
+"settings.fontSize" = "字号";
+"settings.defaultFont" = "系统默认";
+"settings.pingFang" = "苹方-简";
+"settings.resetTypography" = "恢复默认排版";
