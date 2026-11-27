@@ -10,19 +10,24 @@ struct MarkdownPreview: View {
     var checklist: PreviewChecklist?
     var typography: NoteTypography
     var pointSize: CGFloat
+    var imageFiles: NoteImageFiles
+    var onImageOpen: (UUID) -> Void
     var onChecklistToggle: (Int) -> Void
     @Environment(\.appLanguage) private var language
     @State private var displayedSource: String
     @State private var checklistCache = ChecklistLayoutCache()
 
     init(source: String, isActive: Bool = true, checklist: PreviewChecklist? = nil,
-         typography: NoteTypography, pointSize: CGFloat,
+         typography: NoteTypography, pointSize: CGFloat, imageFiles: NoteImageFiles,
+         onImageOpen: @escaping (UUID) -> Void,
          onChecklistToggle: @escaping (Int) -> Void = { _ in }) {
         self.source = source
         self.isActive = isActive
         self.checklist = checklist
         self.typography = typography
         self.pointSize = pointSize
+        self.imageFiles = imageFiles
+        self.onImageOpen = onImageOpen
         self.onChecklistToggle = onChecklistToggle
         _displayedSource = State(initialValue: source)
     }
@@ -50,6 +55,10 @@ struct MarkdownPreview: View {
             .markdownElementRenderer(.image(OfflineImagePlaceholder(placeholder: placeholder), urlScheme: "http"))
             .markdownElementRenderer(.image(OfflineImagePlaceholder(placeholder: placeholder), urlScheme: "https"))
             .markdownElementRenderer(.image(EmbeddedImageRenderer(placeholder: placeholder), urlScheme: "data"))
+            .markdownElementRenderer(.image(
+                NoteImageRenderer(files: imageFiles, placeholder: placeholder, onOpen: onImageOpen),
+                urlScheme: NoteImageURL.scheme
+            ))
             .textSelection(.enabled)
             .padding(.vertical, 4)
         }
@@ -60,6 +69,28 @@ struct MarkdownPreview: View {
         }
         .onChange(of: isActive) { _, active in
             if active { displayedSource = source }
+        }
+    }
+}
+
+private struct NoteImageRenderer: MarkdownImageRenderer {
+    let files: NoteImageFiles
+    let placeholder: String
+    let onOpen: (UUID) -> Void
+
+    @ViewBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        if let id = NoteImageURL.id(in: configuration.url.absoluteString),
+           let image = files.images.first(where: { $0.id == id }) {
+            let label = configuration.alternativeText ?? image.name
+            Button { onOpen(id) } label: {
+                TodoImageView(id: id, label: label, files: files, maxPixels: 1600)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+        } else {
+            Text(configuration.alternativeText ?? placeholder).foregroundStyle(.secondary)
         }
     }
 }

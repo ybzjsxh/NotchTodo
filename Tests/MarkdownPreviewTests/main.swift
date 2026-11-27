@@ -119,6 +119,43 @@ struct MarkdownPreviewTests {
           && document.querySelectorAll('.katex').length === 2
           && document.querySelector('.checklist-control').checked
         """, "Typography changes on the same note and preserves formulas, tables, and subtasks")
-        print("PASS: cold reveal, theme, formula fonts, deferred editing, document reuse, rapid updates, sanitization, error recovery, interactive checklists, and typography")
+
+        let imageID = UUID()
+        let otherID = UUID()
+        let bitmap = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        let png = NSBitmapImageRep(cgImage: bitmap.makeImage()!).representation(using: .png, properties: [:])!
+        coordinator.loadImage = { $0 == imageID ? png : nil }
+        var openedImage: UUID?
+        coordinator.onImageOpen = { openedImage = $0 }
+        let imageNote = """
+        上文
+
+        ![Local](\(NoteImageURL.string(for: imageID)))
+
+        下文
+
+        ![Unavailable](\(NoteImageURL.string(for: otherID)))
+
+        [Link](\(NoteImageURL.string(for: imageID)))
+        """
+        coordinator.update(imageNote, isActive: true, dark: false, accent: "#73B7FF")
+        try await waitForRender()
+        let loadedImages = try await view.callAsyncJavaScript("""
+        const images = [...document.querySelectorAll('#content img')];
+        await Promise.allSettled(images.map(img => { img.loading = 'eager'; return img.decode(); }));
+        return images.length === 2 && images[0].naturalWidth === 4 && images[1].naturalWidth === 0
+            && images[0].closest('p').previousElementSibling.textContent === '上文'
+            && images[0].closest('p').nextElementSibling.textContent === '下文'
+            && !document.querySelector('#content a').hasAttribute('href');
+        """, arguments: [:], in: nil, contentWorld: .page)
+        precondition(loadedImages as? Bool == true, "Only the current note's images load at their Markdown positions")
+        _ = try await view.evaluateJavaScript("document.querySelector('.note-image').click(); true")
+        for _ in 0..<500 {
+            if openedImage != nil { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        precondition(openedImage == imageID, "Clicking an embedded image opens the same image")
+        print("PASS: deferred Markdown, sanitization, formulas, tables, checklists, typography, and embedded local images")
     }
 }

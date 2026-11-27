@@ -13,6 +13,22 @@ struct PreviewChecklist {
     var titles: [String] = []
 }
 
+enum NoteImageURL {
+    static let scheme = "notchtodo-image"
+
+    static func string(for id: UUID) -> String { "\(scheme)://local/\(id.uuidString.lowercased())" }
+
+    static func id(in source: String?) -> UUID? {
+        let prefix = "\(scheme)://local/"
+        guard let source, source.hasPrefix(prefix) else { return nil }
+        return UUID(uuidString: String(source.dropFirst(prefix.count)))
+    }
+}
+
+struct NoteImageLoader: Sendable {
+    let data: @Sendable (UUID) -> Data?
+}
+
 // Keep the renderer mounted while the editor is visible.
 struct WebMarkdownPreview: View {
     var source: String
@@ -20,6 +36,8 @@ struct WebMarkdownPreview: View {
     var checklist: PreviewChecklist? = nil
     var typography: NoteTypography
     var scale: CGFloat
+    var imageLoader = NoteImageLoader { _ in nil }
+    var onImageOpen: (UUID) -> Void = { _ in }
     var onChecklistChange: (Int, Bool) -> Void = { _, _ in }
     @Environment(\.appLanguage) private var language
     @State private var error: PreviewFailure?
@@ -27,7 +45,7 @@ struct WebMarkdownPreview: View {
     var body: some View {
         MarkdownWebView(
             source: source, isActive: isActive, checklist: checklist, typography: typography, scale: scale,
-            onChecklistChange: onChecklistChange, onError: { error = $0 }
+            imageLoader: imageLoader, onImageOpen: onImageOpen, onChecklistChange: onChecklistChange, onError: { error = $0 }
         )
         .overlay {
             if let error {
@@ -45,13 +63,20 @@ private struct MarkdownWebView: NSViewRepresentable {
     var checklist: PreviewChecklist?
     var typography: NoteTypography
     var scale: CGFloat
+    var imageLoader: NoteImageLoader
+    var onImageOpen: (UUID) -> Void
     var onChecklistChange: (Int, Bool) -> Void
     var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var settings = AppSettings.shared
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
-    func makeNSView(context: Context) -> WKWebView { context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex) }
+    func makeNSView(context: Context) -> WKWebView {
+        context.coordinator.loadImage = imageLoader.data
+        return context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex)
+    }
     func updateNSView(_ view: WKWebView, context: Context) {
+        context.coordinator.loadImage = imageLoader.data
+        context.coordinator.onImageOpen = onImageOpen
         context.coordinator.onChecklistChange = onChecklistChange
         context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex,
                                    checklist: checklist, typography: typography, scale: scale)
@@ -64,13 +89,20 @@ private struct MarkdownWebView: UIViewRepresentable {
     var checklist: PreviewChecklist?
     var typography: NoteTypography
     var scale: CGFloat
+    var imageLoader: NoteImageLoader
+    var onImageOpen: (UUID) -> Void
     var onChecklistChange: (Int, Bool) -> Void
     var onError: (PreviewFailure?) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var settings = AppSettings.shared
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
-    func makeUIView(context: Context) -> WKWebView { context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex) }
+    func makeUIView(context: Context) -> WKWebView {
+        context.coordinator.loadImage = imageLoader.data
+        return context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex)
+    }
     func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.loadImage = imageLoader.data
+        context.coordinator.onImageOpen = onImageOpen
         context.coordinator.onChecklistChange = onChecklistChange
         context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex,
                                    checklist: checklist, typography: typography, scale: scale)
@@ -92,6 +124,12 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     private var generation = 0
     private var checklist: PreviewChecklist?
     private let onError: (PreviewFailure?) -> Void
+    private let images = NoteImageSchemeHandler()
+    var loadImage: @Sendable (UUID) -> Data? {
+        get { images.loadImage }
+        set { images.loadImage = newValue }
+    }
+    var onImageOpen: (UUID) -> Void = { _ in }
     var onChecklistChange: (Int, Bool) -> Void = { _, _ in }
 
     init(onError: @escaping (PreviewFailure?) -> Void) { self.onError = onError }
@@ -107,6 +145,8 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(self, name: "checklistChange")
+        configuration.userContentController.add(self, name: "noteImageOpen")
+        configuration.setURLSchemeHandler(images, forURLScheme: NoteImageURL.scheme)
         // Apply the appearance before the document's first paint, not in didFinish.
         let theme = "document.documentElement.dataset.appearance = '\(dark ? "dark" : "light")'; document.documentElement.style.setProperty('--accent', '\(accent)');"
         configuration.userContentController.addUserScript(WKUserScript(source: theme, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -206,10 +246,16 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     }
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard isActive, ready, message.frameInfo.isMainFrame, message.webView === webView,
-              let payload = message.body as? [String: Any], payload["generation"] as? Int == generation,
-              let index = payload["index"] as? Int, checklist?.states.indices.contains(index) == true,
-              let checked = payload["checked"] as? Bool else { return }
-        onChecklistChange(index, checked)
+              let payload = message.body as? [String: Any], payload["generation"] as? Int == generation else { return }
+        switch message.name {
+        case "checklistChange":
+            guard let index = payload["index"] as? Int, checklist?.states.indices.contains(index) == true,
+                  let checked = payload["checked"] as? Bool else { return }
+            onChecklistChange(index, checked)
+        case "noteImageOpen":
+            if let id = NoteImageURL.id(in: payload["source"] as? String) { onImageOpen(id) }
+        default: break
+        }
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         failNavigation()
@@ -226,6 +272,38 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         // Preview is local-only. Links are selectable, but cannot navigate the embedded renderer.
         decisionHandler(navigationAction.navigationType == .linkActivated ? .cancel : .allow)
+    }
+}
+
+@MainActor
+private final class NoteImageSchemeHandler: NSObject, WKURLSchemeHandler {
+    var loadImage: @Sendable (UUID) -> Data? = { _ in nil }
+    private var requests: [ObjectIdentifier: Task<Void, Never>] = [:]
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
+        guard let url = urlSchemeTask.request.url, let id = NoteImageURL.id(in: url.absoluteString) else {
+            urlSchemeTask.didFailWithError(URLError(.badURL))
+            return
+        }
+        let key = ObjectIdentifier(urlSchemeTask)
+        let loadImage = loadImage
+        requests[key] = Task { [weak self] in
+            let data = await Task.detached(priority: .userInitiated) { loadImage(id) }.value
+            guard !Task.isCancelled else { return }
+            self?.requests.removeValue(forKey: key)
+            guard let data else {
+                urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
+                return
+            }
+            let mimeType = data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? "image/png" : "image/jpeg"
+            urlSchemeTask.didReceive(URLResponse(url: url, mimeType: mimeType, expectedContentLength: data.count, textEncodingName: nil))
+            urlSchemeTask.didReceive(data)
+            urlSchemeTask.didFinish()
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {
+        requests.removeValue(forKey: ObjectIdentifier(urlSchemeTask))?.cancel()
     }
 }
 

@@ -1,15 +1,17 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 @main struct CoreChecks {
     @MainActor static func main() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let url = root.appendingPathComponent("tasks.json")
-        try checkOrdering(at: root.appendingPathComponent("order.json"))
-        try checkCurrentTask(at: root.appendingPathComponent("focus.json"))
-        try checkLegacyFocus(at: root.appendingPathComponent("legacy-focus.json"))
+        let url = root.appendingPathComponent("tasks.sqlite")
+        try checkOrdering(at: root.appendingPathComponent("order.sqlite"))
+        try checkCurrentTask(at: root.appendingPathComponent("focus.sqlite"))
+        try checkImages(at: root.appendingPathComponent("images.sqlite"))
         checkActivity()
-        checkLocalization(at: root.appendingPathComponent("examples.json"))
+        checkLocalization(at: root.appendingPathComponent("examples.sqlite"))
         let store = TodoStore(url: url)
         precondition(store.add(title: " \n ") == nil)
         let id = store.add(title: "  中文待办  ", notes: #"$E=mc^2$ **重点**"#)!
@@ -24,7 +26,7 @@ import Foundation
         precondition(reloaded.active[0].notes.contains("编辑保存"))
         reloaded.delete(reloaded.active[0])
         precondition(TodoStore(url: url).active.isEmpty)
-        let archived = try TodoRepository(url: url).load()
+        let archived = try TodoRepository(url: url).load().archive
         precondition(archived.items[0].deletedAt != nil)
         try Data("broken file".utf8).write(to: url)
         let corrupted = TodoStore(url: url)
@@ -32,7 +34,7 @@ import Foundation
         precondition(corrupted.add(title: "must not overwrite") == nil)
         let preserved = try String(contentsOf: url, encoding: .utf8)
         precondition(preserved == "broken file")
-        let forbidden = TodoStore(url: root.appendingPathComponent("tasks.json/child.json"))
+        let forbidden = TodoStore(url: root.appendingPathComponent("tasks.sqlite/child.sqlite"))
         precondition(forbidden.add(title: "cannot persist") == nil)
         precondition(forbidden.active.isEmpty && forbidden.error != nil)
         let suite = "NotchTodoTests." + UUID().uuidString
@@ -162,9 +164,8 @@ import Foundation
         let recent = TodoItem(title: "Recent", createdAt: Date(timeIntervalSince1970: 3))
         let pin = TodoItem(title: "Pin", isPinned: true)
         let done = TodoItem(title: "Done", isCompleted: true)
-        let legacy = TodoArchive(version: 1, items: [old, recent, hidden, pin, done])
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(legacy).write(to: url)
+        let archive = TodoArchive(items: [done, recent, hidden, old, pin])
+        _ = try TodoRepository(url: url).save(archive, revision: 0)
         let store = TodoStore(url: url)
         precondition(store.active.map(\.id) == [pin.id, done.id, recent.id, hidden.id, old.id])
         let visible: Set<UUID> = [old.id, recent.id, pin.id, done.id]
@@ -175,7 +176,7 @@ import Foundation
         precondition(store.move(old.id, to: recent.id, visibleIDs: visible))
         let added = store.add(title: "New")!
         precondition(store.active.map(\.id) == [pin.id, added, done.id, recent.id, hidden.id, old.id])
-        print("PASS: legacy ordering, filtered moves, pin and completion boundaries, persisted order")
+        print("PASS: SQLite ordering, filtered moves, pin and completion boundaries, persisted order")
     }
 
     @MainActor static func checkCurrentTask(at url: URL) throws {
@@ -183,7 +184,7 @@ import Foundation
         let pinned = TodoItem(title: "Pinned", isPinned: true)
         let done = TodoItem(title: "Done", isCompleted: true)
         let deleted = TodoItem(title: "Deleted", deletedAt: Date())
-        try TodoRepository(url: url).save(TodoArchive(items: [current, done, deleted, pinned]))
+        _ = try TodoRepository(url: url).save(TodoArchive(items: [current, done, deleted, pinned]), revision: 0)
 
         var now = Date(timeIntervalSince1970: 1000)
         let store = TodoStore(url: url, now: { now })
@@ -218,23 +219,58 @@ import Foundation
         print("PASS: focus timing, pause and resume, restart persistence, next task, completion and deletion")
     }
 
-    @MainActor static func checkLegacyFocus(at url: URL) throws {
-        let task = TodoItem(title: "Legacy task")
-        let archiveData = try JSONEncoder().encode(TodoArchive(items: [task]))
-        var archive = try JSONSerialization.jsonObject(with: archiveData) as! [String: Any]
-        let now = Date(timeIntervalSince1970: 1000)
-        for isPaused in [false, true] {
-            archive["focus"] = ["taskID": task.id.uuidString, "isPaused": isPaused]
-            try JSONSerialization.data(withJSONObject: archive).write(to: url)
-
-            let store = TodoStore(url: url, now: { now })
-            precondition(store.currentTask == task && store.isCurrentTaskPaused == isPaused)
-            precondition(store.archive.focus?.elapsed(at: now) == 0)
-
-            let later = now + 60
-            let reloaded = TodoStore(url: url, now: { later })
-            precondition(reloaded.archive.focus?.elapsed(at: later) == (isPaused ? 0 : 60))
+    @MainActor static func checkImages(at url: URL) throws {
+        let source = url.deletingLastPathComponent().appendingPathComponent("wide.png")
+        let context = CGContext(data: nil, width: 3000, height: 120, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        // Use enough image data to occupy multiple SQLite pages after compression.
+        let byteCount = context.bytesPerRow * context.height
+        let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
+        arc4random_buf(pixels, byteCount)
+        for index in stride(from: 0, to: byteCount, by: 4) {
+            pixels[index] &= 127
+            pixels[index + 1] &= 127
+            pixels[index + 2] &= 127
+            pixels[index + 3] = 128
         }
-        print("PASS: legacy active and paused tasks migrate without inventing elapsed time")
+        let destination = CGImageDestinationCreateWithURL(source as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        precondition(CGImageDestinationFinalize(destination))
+
+        let store = TodoStore(url: url)
+        _ = store.add(title: "With images")
+        let first = try TodoImageImport(data: Data(contentsOf: source), name: "Pasted Image")
+        precondition(first.attachment.name == "Pasted Image")
+        let second = try TodoImageImport(from: source)
+        let missing = try TodoImageImport(from: source)
+        try FileManager.default.removeItem(at: source)
+        try FileManager.default.removeItem(at: missing.url)
+        precondition(store.update(store.active[0], adding: [first]))
+        let reloaded = TodoStore(url: url)
+        let item = reloaded.active[0]
+        precondition(item.images == [first.attachment])
+        let saved = try reloaded.repository.imageData(for: first.attachment.id)!
+        let thumbnail = TodoImageAttachment.preview(data: saved, maxPixels: 2560)!
+        precondition(thumbnail.width == 2560)
+        precondition(thumbnail.alphaInfo == .premultipliedLast || thumbnail.alphaInfo == .premultipliedFirst)
+
+        precondition(!store.update(item, adding: [second, missing], removing: [first.attachment.id]))
+        let rolledBack = try store.repository.load().archive
+        let absent = try store.repository.imageData(for: second.attachment.id)
+        precondition(rolledBack.items[0].images == [first.attachment] && absent == nil)
+
+        precondition(store.update(item, adding: [second], removing: [first.attachment.id]))
+        precondition(!reloaded.update(item, removing: [first.attachment.id]))
+        precondition(reloaded.active[0].images == [second.attachment])
+        let removed = try store.repository.imageData(for: first.attachment.id)
+        precondition(removed == nil)
+
+        let sizeWithImage = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize!
+        precondition(reloaded.delete(reloaded.active[0]))
+        let sizeWithoutImage = try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileSizeKey]).fileSize!
+        let deleted = try store.repository.imageData(for: second.attachment.id)
+        precondition(deleted == nil && TodoStore(url: url).items[0].images.isEmpty)
+        precondition(sizeWithoutImage < sizeWithImage)
+        print("PASS: SQLite image persistence, downsampling, transparency, transactional rollback, stale writes and storage reclamation")
     }
 }

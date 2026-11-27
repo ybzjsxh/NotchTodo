@@ -13,6 +13,12 @@ marked.use({extensions: [
 ]});
 let checklistControls = [];
 let checklistGeneration;
+const noteImageURL = /^notchtodo-image:\/\/local\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+DOMPurify.addHook('uponSanitizeAttribute', (node, attribute) => {
+  if (node.tagName === 'IMG' && attribute.attrName === 'src' && noteImageURL.test(attribute.attrValue)) {
+    attribute.forceKeepAttr = true;
+  }
+});
 
 window.renderNote = (source, anchorPrefix, states, fallbackLabel, generation) => {
   const html = marked.parse(source, {gfm: true, breaks: true});
@@ -22,6 +28,20 @@ window.renderNote = (source, anchorPrefix, states, fallbackLabel, generation) =>
     FORBID_TAGS: ['script','iframe','object','embed','form','style'],
     FORBID_ATTR: ['srcset']
   });
+  for (const image of content.querySelectorAll('img[src]')) {
+    const source = image.getAttribute('src');
+    if (!noteImageURL.test(source)) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'note-image';
+    image.loading = 'lazy';
+    image.replaceWith(button);
+    button.append(image);
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      window.webkit.messageHandlers.noteImageOpen.postMessage({generation, source});
+    });
+  }
   checklistControls = [];
   checklistGeneration = generation;
   if (!anchorPrefix) return;

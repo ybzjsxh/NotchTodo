@@ -24,20 +24,29 @@
 "appearance.light" = "Light";
 "appearance.system" = "System";
 
+"editor.addImages" = "Insert Images";
 "editor.compatibility" = "Compatibility Preview (Complex Equations)";
 "editor.delete" = "Delete To-Do";
 "editor.details" = "To-Do Details";
 "editor.edit" = "Edit To-Do";
 "editor.emptyNotes" = "*No notes yet. Click Edit to add one.*";
+"editor.imageImportFailed" = "Couldn’t Import Images";
+"editor.imageUnavailable" = "Image unavailable";
+"editor.importingImages" = "Importing images";
 "editor.keepEditing" = "Keep Editing";
-"editor.markdownHint" = "Use - [ ] for subtasks, $…$ for inline math, and $$…$$ for display math.";
+"editor.markdownHint" = "Use - [ ] for subtasks, $…$ for inline math, and $$…$$ for display math. Paste an image here to insert its Markdown link.";
+"editor.pasteImageFailed" = "Couldn’t paste an image from the clipboard.";
+"editor.pastedImage" = "Pasted Image";
 "editor.placeholder" = "To-do title";
 "editor.preview" = "Preview";
 "editor.previewOptions" = "Preview Options";
+"editor.removeImage" = "Remove Image";
 "editor.saveFailed" = "Couldn’t Save";
 
-"error.load" = "Couldn’t read the to-do data. The original file was kept and overwriting is disabled.\n%@";
-"error.overwrite" = "Overwriting is disabled because the data file couldn’t be read. Back up and check tasks.json.";
+"error.dataChanged" = "The to-dos changed in another instance. Review the latest changes and try again.";
+"error.itemDeleted" = "This to-do was deleted.";
+"error.load" = "Couldn’t read the to-do database. The file was kept and overwriting is disabled.\n%@";
+"error.overwrite" = "The database couldn’t be read. Back up and check tasks.sqlite.";
 "error.save" = "Couldn’t save the changes to disk.\n%@";
 
 "examples.goalNotes" = "## A small goal for today\n\n- [ ] Write down an idea\n- [ ] Do the most important thing\n\nNotes support **Markdown**, `code`, lists, and equations.\n\n> Select Edit to get started.";

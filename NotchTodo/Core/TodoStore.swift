@@ -6,21 +6,26 @@ final class TodoStore: ObservableObject {
         case load(Error)
         case overwriteBlocked
         case save(Error)
+        case itemDeleted
+        case dataChanged
 
         func message(in language: AppLanguage) -> String {
             switch self {
             case .load(let error): language.text("error.load", error.localizedDescription)
             case .overwriteBlocked: language.text("error.overwrite")
             case .save(let error): language.text("error.save", error.localizedDescription)
+            case .itemDeleted: language.text("error.itemDeleted")
+            case .dataChanged: language.text("error.dataChanged")
             }
         }
     }
 
     @Published private(set) var archive = TodoArchive(items: [])
     @Published var error: Failure?
-    private let repository: TodoRepository
+    let repository: TodoRepository
     private let now: () -> Date
     private var loadFailed = false
+    private var revision: Int64 = 0
     var items: [TodoItem] { archive.items }
     var active: [TodoItem] {
         let live = items.filter { $0.deletedAt == nil }
@@ -39,17 +44,9 @@ final class TodoStore: ObservableObject {
     init(url: URL? = nil, now: @escaping () -> Date = Date.init) {
         self.now = now
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        repository = TodoRepository(url: url ?? root.appendingPathComponent("NotchTodo/tasks.json"))
+        repository = TodoRepository(url: url ?? root.appendingPathComponent("NotchTodo/tasks.sqlite"))
         do {
-            var loaded = try repository.load()
-            Self.validateFocus(in: &loaded)
-            archive = loaded
-            // Older archives kept the current task but had no timer to restore.
-            if var focus = loaded.focus, !focus.isPaused, focus.startedAt == nil {
-                focus.resume(at: now())
-                loaded.focus = focus
-                _ = commitArchive(loaded)
-            }
+            try reload()
         }
         catch {
             loadFailed = true
@@ -101,19 +98,38 @@ final class TodoStore: ObservableObject {
         for (slot, item) in zip(slots, group) { next[slot] = item }
         return commit(next)
     }
-    func update(_ item: TodoItem) {
-        guard !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+    @discardableResult
+    func update(_ item: TodoItem, adding images: [TodoImageImport] = [], removing removedIDs: Set<UUID> = []) -> Bool {
+        let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return false }
+        guard let index = items.firstIndex(where: { $0.id == item.id && $0.deletedAt == nil }) else {
+            error = .itemDeleted
+            return false
+        }
         var copy = items
         var updated = item
-        updated.title = updated.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        updated.updatedAt = Date()
+        updated.title = title
+        updated.updatedAt = now()
+        let existing = copy[index].images
+        let removed = existing.filter { item.deletedAt != nil || removedIDs.contains($0.id) }
+        let retained = item.deletedAt == nil ? existing.filter { !removedIDs.contains($0.id) } : []
+        let imports = updated.deletedAt == nil ? images.filter { image in
+            !existing.contains { $0.id == image.attachment.id }
+        } : []
+        updated.images = retained + imports.map(\.attachment)
         copy[index] = updated
-        _ = commit(copy)
+        var next = archive
+        next.items = copy
+        return commitArchive(next, importing: imports, removing: removed)
     }
     func toggle(_ item: TodoItem) { var copy = item; copy.isCompleted.toggle(); update(copy) }
     func pin(_ item: TodoItem) { var copy = item; copy.isPinned.toggle(); update(copy) }
-    func delete(_ item: TodoItem) { var copy = item; copy.deletedAt = Date(); update(copy) }
+    @discardableResult
+    func delete(_ item: TodoItem) -> Bool {
+        guard var current = active.first(where: { $0.id == item.id }) else { return true }
+        current.deletedAt = now()
+        return update(current)
+    }
     func addExamples(in language: AppLanguage) {
         _ = add(title: language.text("examples.goalTitle"), notes: language.text("examples.goalNotes"))
         _ = add(title: language.text("examples.mathTitle"), notes: language.text("examples.mathNotes"))
@@ -123,12 +139,33 @@ final class TodoStore: ObservableObject {
         updated.items = next
         return commitArchive(updated)
     }
-    private func commitArchive(_ updated: TodoArchive) -> Bool {
+    private func commitArchive(_ updated: TodoArchive, importing images: [TodoImageImport] = [],
+                               removing removed: [TodoImageAttachment] = []) -> Bool {
         guard !loadFailed else { error = .overwriteBlocked; return false }
         var next = updated
         Self.validateFocus(in: &next)
-        do { try repository.save(next); archive = next; return true }
-        catch { self.error = .save(error); return false }
+        do {
+            revision = try repository.save(next, revision: revision, importing: images, removing: removed)
+            archive = next
+            return true
+        } catch is TodoRepository.WriteConflict {
+            do {
+                try reload()
+                error = .dataChanged
+            } catch {
+                loadFailed = true
+                self.error = .load(error)
+            }
+        } catch {
+            self.error = .save(error)
+        }
+        return false
+    }
+    private func reload() throws {
+        var (loaded, revision) = try repository.load()
+        Self.validateFocus(in: &loaded)
+        self.revision = revision
+        archive = loaded
     }
     private static func validateFocus(in archive: inout TodoArchive) {
         if let focus = archive.focus,

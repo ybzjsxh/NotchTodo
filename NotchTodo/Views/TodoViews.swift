@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreText
+import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #endif
@@ -731,15 +732,29 @@ struct TodoEditor: View {
     @State private var confirmDelete = false
     @State private var compatibilityPreview = false
     @State private var renderedNote: EditorNotePreview
+    @State private var showingImagePicker = false
+    @State private var importingImages = false
+    @State private var pendingImagePastes = 0
+    @State private var imageImportError: String?
+    @State private var imageDrafts: [TodoImageImport] = []
+    @State private var selectedImage: TodoImageAttachment?
+    private let original: TodoItem
 
     init(item: TodoItem) {
-        _item = State(initialValue: item)
-        _renderedNote = State(initialValue: EditorNotePreview(item.notes))
+        original = item
+        let noteImages = NoteMarkdownImages(item.notes)
+        let referenced = noteImages.ids
+        let legacyImages = item.images.filter { !referenced.contains($0.id) }
+        var draft = item
+        draft.notes = noteImages.appending(legacyImages)
+        _item = State(initialValue: draft)
+        _renderedNote = State(initialValue: EditorNotePreview(draft.notes))
     }
 
     var body: some View {
         let typography = settings.noteTypography
         let noteSize = CGFloat(typography.pointSize) * noteScale
+        let files = imageFiles
         let anchorPrefix = renderedNote.anchorPrefix
         let checklist = renderedNote.checklist.count == 0 ? nil :
             PreviewChecklist(
@@ -763,8 +778,9 @@ struct TodoEditor: View {
                 .fixedSize()
                 .accessibilityLabel(language.text("editor.previewOptions"))
                 Button(action: switchMode) { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
+                    .disabled(pendingImagePastes > 0)
                 Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
-                    .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(imagesInProgress || item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             TextField(language.text("editor.placeholder"), text: $item.title)
                 .font(titleFont(typography))
@@ -779,6 +795,8 @@ struct TodoEditor: View {
                             checklist: checklist,
                             typography: typography,
                             scale: noteScale,
+                            imageLoader: NoteImageLoader { files.data(for: $0) },
+                            onImageOpen: openImage,
                             onChecklistChange: updateChecklist
                         )
                     } else {
@@ -787,7 +805,9 @@ struct TodoEditor: View {
                             isActive: preview,
                             checklist: checklist,
                             typography: typography,
-                            pointSize: noteSize
+                            pointSize: noteSize,
+                            imageFiles: files,
+                            onImageOpen: openImage
                         ) { index in
                             let states = renderedNote.checklist.states
                             if states.indices.contains(index) { updateChecklist(index, !states[index]) }
@@ -800,16 +820,28 @@ struct TodoEditor: View {
                 if !preview {
                     VStack(alignment: .leading, spacing: 18) {
                         Text(language.text("editor.markdownHint")).font(.caption).foregroundStyle(.secondary)
-                        TextEditor(text: $item.notes)
-                            .font(editorFont(typography.body, at: noteSize))
-                            .scrollContentBackground(.hidden)
+                        NoteTextEditor(
+                            text: $item.notes,
+                            font: editorFont(typography.body, at: noteSize),
+                            imageName: language.text("editor.pastedImage"),
+                            onImagePasteStart: { pendingImagePastes += 1 },
+                            onImagePasteEnd: finishImagePaste
+                        )
                     }
                 }
             }
             HStack {
                 Toggle(language.text("list.completed"), isOn: $item.isCompleted).toggleStyle(.checkboxCompat)
                 Spacer()
+                if imagesInProgress {
+                    ProgressView().controlSize(.small).accessibilityLabel(language.text("editor.importingImages"))
+                } else {
+                    Button(language.text("editor.addImages"), systemImage: "photo.badge.plus") {
+                        showingImagePicker = true
+                    }
+                }
                 Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }.accessibilityLabel(language.text("editor.delete"))
+                    .disabled(imagesInProgress)
             }.font(.caption)
         }
         .padding(24).background(Theme.background(for: colorScheme))
@@ -817,13 +849,84 @@ struct TodoEditor: View {
         .frame(minWidth: 480, idealWidth: 600, minHeight: 420, idealHeight: 560)
         #endif
         .interactiveDismissDisabled()
+        .fileImporter(isPresented: $showingImagePicker, allowedContentTypes: [.image], allowsMultipleSelection: true, onCompletion: importImages)
+        .sheet(item: $selectedImage) { attachment in
+            VStack(spacing: 16) {
+                HStack {
+                    Text(attachment.name).font(.headline).lineLimit(1)
+                    Spacer()
+                    Button(language.text("action.done")) { selectedImage = nil }
+                }
+                TodoImageView(id: attachment.id, label: attachment.name, files: files, maxPixels: 2560)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Button(language.text("editor.removeImage"), systemImage: "trash", role: .destructive) {
+                    setNotes(NoteMarkdownImages(item.notes).removing(attachment.id))
+                    selectedImage = nil
+                }
+            }
+            .padding(24)
+            #if os(macOS)
+            .frame(minWidth: 480, idealWidth: 640, minHeight: 380, idealHeight: 520)
+            #endif
+        }
         .confirmationDialog(language.text("alert.deleteTitle"), isPresented: $confirmDelete) {
-            Button(language.text("editor.delete"), role: .destructive) { store.delete(item); if store.error == nil { dismiss() } }
+            Button(language.text("editor.delete"), role: .destructive) { if store.delete(item) { dismiss() } }
             Button(language.text("action.cancel"), role: .cancel) {}
         }
         .alert(language.text("editor.saveFailed"), isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button(language.text("editor.keepEditing")) { store.error = nil }
         } message: { Text(store.error?.message(in: language) ?? "") }
+        .alert(language.text("editor.imageImportFailed"), isPresented: Binding(
+            get: { imageImportError != nil }, set: { if !$0 { imageImportError = nil } }
+        )) {
+            Button(language.text("action.ok")) { imageImportError = nil }
+        } message: { Text(imageImportError ?? "") }
+    }
+
+    private var imageFiles: NoteImageFiles {
+        let saved = store.items.first { $0.id == item.id }?.images ?? []
+        return NoteImageFiles(images: saved + imageDrafts.map(\.attachment), drafts: imageDrafts, repository: store.repository)
+    }
+
+    private var imagesInProgress: Bool { importingImages || pendingImagePastes > 0 }
+
+    private func finishImagePaste(_ drafts: [TodoImageImport], failed: Bool) {
+        imageDrafts.append(contentsOf: drafts)
+        pendingImagePastes -= 1
+        if failed { imageImportError = language.text("editor.pasteImageFailed") }
+    }
+
+    private func openImage(_ id: UUID) {
+        selectedImage = imageFiles.images.first { $0.id == id }
+    }
+
+    private func setNotes(_ notes: String) {
+        item.notes = notes
+        if preview { renderedNote = EditorNotePreview(notes) }
+    }
+
+    private func importImages(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            imageImportError = error.localizedDescription
+        case .success(let urls):
+            importingImages = true
+            Task {
+                let (drafts, failures) = await Task.detached(priority: .userInitiated) {
+                    var drafts: [TodoImageImport] = []
+                    var failures: [String] = []
+                    for url in urls {
+                        do { drafts.append(try TodoImageImport(from: url)) }
+                        catch { failures.append(url.lastPathComponent) }
+                    }
+                    return (drafts, failures)
+                }.value
+                imageDrafts.append(contentsOf: drafts)
+                setNotes(NoteMarkdownImages(item.notes).appending(drafts.map(\.attachment)))
+                importingImages = false
+                if !failures.isEmpty { imageImportError = failures.joined(separator: "\n") }
+            }
+        }
     }
     private var previewSource: String {
         renderedNote.source.isEmpty ? language.text("editor.emptyNotes") : renderedNote.source
@@ -841,13 +944,13 @@ struct TodoEditor: View {
         return Font(typography.heading.font(at: scaledSize, matching: fallback))
     }
 
-    private func editorFont(_ font: NoteFont, at size: CGFloat) -> Font {
+    private func editorFont(_ font: NoteFont, at size: CGFloat) -> CTFont {
         #if os(macOS)
         let fallback = NSFont.monospacedSystemFont(ofSize: size, weight: .regular) as CTFont
         #else
         let fallback = UIFont.monospacedSystemFont(ofSize: size, weight: .regular) as CTFont
         #endif
-        return Font(font.font(at: size, matching: fallback))
+        return font.font(at: size, matching: fallback)
     }
 
     private func switchMode() {
@@ -857,7 +960,16 @@ struct TodoEditor: View {
         preview.toggle()
     }
 
-    private func saveAndDismiss() { store.update(item); if store.error == nil { dismiss() } }
+    private func saveAndDismiss() {
+        var updated = store.items.first { $0.id == item.id } ?? item
+        if item.title != original.title { updated.title = item.title }
+        if !item.notes.utf8.elementsEqual(original.notes.utf8) { updated.notes = item.notes }
+        if item.isCompleted != original.isCompleted { updated.isCompleted = item.isCompleted }
+        let imageIDs = NoteMarkdownImages(updated.notes).ids
+        let imports = imageDrafts.filter { imageIDs.contains($0.attachment.id) }
+        let removed = Set(updated.images.map(\.id)).subtracting(imageIDs)
+        if store.update(updated, adding: imports, removing: removed) { dismiss() }
+    }
 }
 
 private struct EditorNotePreview {

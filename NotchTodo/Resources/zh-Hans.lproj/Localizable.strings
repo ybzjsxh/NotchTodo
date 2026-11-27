@@ -24,20 +24,29 @@
 "appearance.light" = "浅色";
 "appearance.system" = "跟随系统";
 
+"editor.addImages" = "插入图片";
 "editor.compatibility" = "兼容预览（复杂公式）";
 "editor.delete" = "删除待办";
 "editor.details" = "待办详情";
 "editor.edit" = "编辑待办";
 "editor.emptyNotes" = "*还没有笔记，点击「编辑」写下想法。*";
+"editor.imageImportFailed" = "无法导入图片";
+"editor.imageUnavailable" = "图片无法显示";
+"editor.importingImages" = "正在导入图片";
 "editor.keepEditing" = "保留编辑";
-"editor.markdownHint" = "用 - [ ] 添加子任务，用 $…$ 写行内公式，用 $$…$$ 写块级公式。";
+"editor.markdownHint" = "用 - [ ] 添加子任务，用 $…$ 写行内公式，用 $$…$$ 写块级公式。粘贴图片可插入对应的 Markdown 链接。";
+"editor.pasteImageFailed" = "无法粘贴剪贴板中的图片。";
+"editor.pastedImage" = "粘贴的图片";
 "editor.placeholder" = "待办标题";
 "editor.preview" = "预览";
 "editor.previewOptions" = "预览选项";
+"editor.removeImage" = "移除图片";
 "editor.saveFailed" = "保存失败";
 
-"error.load" = "无法读取待办数据。原文件已保留，暂时禁止覆盖。\n%@";
-"error.overwrite" = "数据文件读取失败，已阻止覆盖。请先备份并检查 tasks.json。";
+"error.dataChanged" = "另一处应用实例更新了待办。请查看最新内容后重试。";
+"error.itemDeleted" = "这条待办已被删除。";
+"error.load" = "无法读取待办数据库。数据库文件已保留，暂时禁止覆盖。\n%@";
+"error.overwrite" = "无法读取数据库。请先备份并检查 tasks.sqlite。";
 "error.save" = "保存失败，修改尚未写入磁盘：%@";
 
 "examples.goalNotes" = "## 今天的小目标\n\n- [ ] 写下一个想法\n- [ ] 完成最重要的一件事\n\n支持 **Markdown**、`代码`、列表与公式。\n\n> 点击右上角的编辑按钮开始编辑。";
