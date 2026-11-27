@@ -7,14 +7,74 @@ import QuartzCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let store = TodoStore()
+    lazy var store = TodoStore()
+    private var instance: MacAppInstance?
     private var controller: NotchController?
+    private var runningApplicationsObservation: NSKeyValueObservation?
+    private var reopenOnStart = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        controller = NotchController(store: store)
-        controller?.start()
+        Task {
+            do {
+                let instance = try MacAppInstance()
+                self.instance = instance
+                DistributedNotificationCenter.default().addObserver(
+                    self, selector: #selector(handleReopenNotification(_:)), name: instance.reopenNotification,
+                    object: nil, suspensionBehavior: .deliverImmediately
+                )
+                guard try await instance.claim() else { NSApp.terminate(nil); return }
+                let controller = NotchController(store: store)
+                self.controller = controller
+                controller.start()
+                // Workspace launch notifications exclude menu-bar apps with LSUIElement.
+                runningApplicationsObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial, .new]) { [weak self] _, change in
+                    let applications = change.newValue ?? []
+                    Task { @MainActor in
+                        guard let self else { return }
+                        for app in applications { self.instance?.handleLegacyLaunch(app, reopenCurrent: self.reopen) }
+                    }
+                }
+                if reopenOnStart { reopen() }
+            } catch {
+                showLaunchError(error)
+                NSApp.terminate(nil)
+            }
+        }
     }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        reopen()
+        return false
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    @objc private func handleReopenNotification(_ notification: Notification) {
+        reopen()
+    }
+
+    private func reopen() {
+        if let controller {
+            controller.openWindow()
+        } else {
+            reopenOnStart = true
+        }
+    }
+
+    private func showLaunchError(_ error: Error) {
+        let language = AppSettings.shared.language
+        let alert = NSAlert()
+        alert.messageText = language.text("launch.failed")
+        if case MacAppInstance.Failure.quitTimedOut = error {
+            alert.informativeText = language.text("launch.quitTimedOut")
+        } else {
+            alert.informativeText = language.text("launch.storageUnavailable")
+        }
+        alert.addButton(withTitle: language.text("action.ok"))
+        NSApp.activate()
+        alert.runModal()
+    }
 }
 
 final class NotchPanel: NSPanel {
@@ -251,7 +311,9 @@ final class NotchController: NSObject {
             mainWindow = window
         }
         guard let mainWindow else { return }
+        if mainWindow.isMiniaturized { mainWindow.deminiaturize(nil) }
         if !mainWindow.isVisible { mainWindow.makeFirstResponder(nil) }
+        NSApp.unhide(nil)
         NSApp.activate(ignoringOtherApps: true)
         mainWindow.makeKeyAndOrderFront(nil)
     }

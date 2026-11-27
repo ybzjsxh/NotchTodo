@@ -1,10 +1,10 @@
-# NotchTodo · 0.12.0
+# NotchTodo · 0.12.1
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.12.0**，构建号 **22**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.12.1**，构建号 **23**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
@@ -25,10 +25,12 @@ macOS / iOS / iPadOS 统一版本 **0.12.0**，构建号 **22**。版本唯一�
 已构建的应用：`build/mac/Build/Products/Debug/NotchTodo.app`。
 
 ```sh
-open build/mac/Build/Products/Debug/NotchTodo.app --args --demo
+open -n build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 ```
 
 `--demo` 会展开面板并打开完整窗口；仅在没有活动待办时添加示例。正常启动不自动添加示例。当前本机构建为 Apple Silicon 开发版。
+
+重复打开同一版本和构建号时，macOS 会唤起正在运行的 NotchTodo 并显示完整窗口。启动不同版本或构建号的应用时，会等待原实例正常退出，再启动刚打开的版本。
 
 从源码构建和运行：
 

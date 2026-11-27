@@ -64,6 +64,10 @@
 "liveActivity.taskAction" = "操作实时待办";
 "liveActivity.remaining" = "%lld 项待办";
 
+"launch.failed" = "无法打开 NotchTodo";
+"launch.quitTimedOut" = "另一个 NotchTodo 仍在运行。请退出后重试。";
+"launch.storageUnavailable" = "NotchTodo 无法访问本地启动数据。";
+
 "list.actions" = "待办操作";
 "list.add" = "添加待办";
 "list.compactFooter" = "留在此刻。";

@@ -17,6 +17,7 @@ files = {p.name: obj(str(p), f'isa = PBXFileReference; lastKnownFileType = sourc
 widget_sources = ['AccentTheme.swift', 'AppLanguage.swift', 'TodoLiveActivity.swift',
                   'TodoLiveActivityIntent.swift', 'TodoLiveActivityWidget.swift']
 ios_sources = ['TodoLiveActivity.swift', 'TodoLiveActivityController.swift', 'TodoLiveActivityIntent.swift']
+mac_sources = ['MacAppInstance.swift']
 renderer = obj('renderer', 'isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/Renderer; sourceTree = "<group>";')
 app_icon = obj('app-icon', 'isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = NotchTodo/Resources/AppIcon.icon; sourceTree = "<group>";')
 mac_assets = obj('mac-assets', 'isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NotchTodo/Resources/MacAssets.xcassets; sourceTree = "<group>";')
@@ -27,7 +28,7 @@ localized_files = [obj(f'localization-{region}', f'isa = PBXFileReference; lastK
 strings = obj('localizable-strings', f'isa = PBXVariantGroup; children = {refs(localized_files)}; name = Localizable.strings; sourceTree = "<group>";')
 version_config = obj('version-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>";')
 plists = [obj(name, f'isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/{name}; sourceTree = "<group>";')
-          for name in ['iOS-Info.plist', 'LiveActivity-Info.plist']]
+          for name in ['macOS-Info.plist', 'iOS-Info.plist', 'LiveActivity-Info.plist']]
 markdown_package = obj('markdown-package', 'isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/LiYanan2004/MarkdownView.git"; requirement = { kind = revision; revision = bc8f5fbcb068426b7029da51522ff0124b66ac89; };')
 ios_platform_settings = ' IPHONEOS_DEPLOYMENT_TARGET = 17.0; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2";'
 
@@ -59,7 +60,9 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     product=obj(name+'product', f'isa = PBXFileReference; explicitFileType = wrapper.application; path = "{name}.app"; sourceTree = BUILT_PRODUCTS_DIR;')
     products.append(product)
     builds=[obj(name+f, f'isa = PBXBuildFile; fileRef = {f};') for filename, f in files.items()
-            if filename != 'TodoLiveActivityWidget.swift' and (platform == 'iphoneos' or filename not in ios_sources)]
+            if filename != 'TodoLiveActivityWidget.swift'
+            and (platform == 'iphoneos' or filename not in ios_sources)
+            and (platform == 'macosx' or filename not in mac_sources)]
     resources = [obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};'),
                  obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};'),
                  obj(name+'localizations',f'isa = PBXBuildFile; fileRef = {strings};')]
@@ -75,7 +78,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
         settings=f'PRODUCT_NAME = "{name}"; PRODUCT_BUNDLE_IDENTIFIER = "{BUNDLE_ID}"; SDKROOT = {platform}; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic;{TEAM_SETTING} ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "'+('-Onone' if mode=='Debug' else '-O')+'";'
         settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
-        if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_KEY_LSUIElement = YES;'
+        if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_FILE = "Config/macOS-Info.plist"; INFOPLIST_KEY_LSUIElement = YES;'
         else: settings+=ios_platform_settings+' INFOPLIST_FILE = "Config/iOS-Info.plist"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
         configs.append(obj(name+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {version_config}; buildSettings = {{ {settings} }};'))
     cl=obj(name+'config',f'isa = XCConfigurationList; buildConfigurations = {refs(configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')

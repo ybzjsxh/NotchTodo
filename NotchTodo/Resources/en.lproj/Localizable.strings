@@ -64,6 +64,10 @@
 "liveActivity.taskAction" = "Manage Live To-Do";
 "liveActivity.remaining" = "%lld to do";
 
+"launch.failed" = "Couldn’t Open NotchTodo";
+"launch.quitTimedOut" = "The other copy of NotchTodo is still open. Quit it and try again.";
+"launch.storageUnavailable" = "NotchTodo couldn’t access its local startup data.";
+
 "list.actions" = "To-Do Actions";
 "list.add" = "Add To-Do";
 "list.compactFooter" = "Stay present.";
