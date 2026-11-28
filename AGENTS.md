@@ -14,6 +14,7 @@
 - iOS 只构建时用 `./scripts/build.sh ios`。需要查看效果时用 `./scripts/run-ios.sh [模拟器名称或 UDID]` 从当前工作区构建、安装并启动 App。未指定设备时优先复用已启动的模拟器。排查失败时查看 `build/ios-run.log` 和本机可用的模拟器运行时，并在交付时区分构建成功与实际启动成功。
 - 装到 iPhone 或 iPad 上用 `./scripts/run-ios-device.sh [设备名或 UDID]`，未指定时使用唯一已连接的设备。脚本用工程里的开发团队自动签名，构建日志在 `build/ios-device-run.log`。
 - 修改模型、状态或持久化后运行 `./scripts/test.sh`。修改预览时按影响范围运行 `zsh scripts/test-preview.sh`，并在受影响的平台检查界面。共享代码改动按影响范围验证两个 target。
+- 改动跨端同步后在 macOS 上运行 `python3 scripts/test-webdav-cross.py`，它会构建两端真实 App 连入同一个本地 WebDAV 目录，双向验证新增、编辑和删除；首次构建两个 target 约需 8 分钟。只验证同步逻辑时用更快的 `python3 scripts/test-webdav.py`。
 
 ## 提交信息
 
@@ -27,4 +28,5 @@
 
 - macOS、iOS 和 iPadOS 共用 `Config/Version.xcconfig` 中的产品版本与构建号。通过 `scripts/version.py` 改号，小修和体验优化升 PATCH，常规功能升 MINOR，破坏性变更升 MAJOR。更换产品版本时构建号加一，普通本地构建沿用当前版本。
 - 发版时更新 `CHANGELOG.md` 并标明受影响平台，完成构建验证后提交，再创建 `vX.Y.Z` 注释标签。已发布标签保持原位；推送和 GitHub Release 按实际发布请求执行。打包流程见 [版本管理](docs/versioning.md)。
+- 发版提交和标签完成后，如果当前分支不是 `main`，自动把当前分支合并回 `main`（切到 `main` 后 `git merge <分支>`），确认 `main` 上的版本号、构建号与刚创建的 `vX.Y.Z` 标签一致，然后回到原分支继续开发。发版后不留在未合并的功能分支上。
 - 构建产物、个人 Xcode 配置和本地运行数据留在 Git 之外。随应用分发的第三方资源及其许可证随源码管理。
