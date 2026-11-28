@@ -7,5 +7,5 @@ trap 'rm -rf "$test_dir"' EXIT
 app="$test_dir/CoreTests.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R NotchTodo/Resources/*.lproj "$app/Contents/Resources/"
-swiftc -module-cache-path "$test_dir/cache" -parse-as-library NotchTodo/Core/*.swift Tests/NotchTodoCoreTests/main.swift -o "$app/Contents/MacOS/CoreTests"
+swiftc -module-cache-path "$test_dir/cache" -parse-as-library NotchTodo/Core/*.swift Tests/NotchTodoCoreTests/*.swift -o "$app/Contents/MacOS/CoreTests"
 "$app/Contents/MacOS/CoreTests"

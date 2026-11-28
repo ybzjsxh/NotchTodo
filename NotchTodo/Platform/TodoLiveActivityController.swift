@@ -87,7 +87,10 @@ struct TodoLiveActivityLifecycle: ViewModifier {
                 Task { await controller.refresh() }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await controller.refresh() } }
+                if phase == .active {
+                    store.cloudSync.schedule()
+                    Task { await controller.refresh() }
+                }
             }
     }
 }

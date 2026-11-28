@@ -102,6 +102,7 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             #endif
+            CloudSyncSettings(store: store, sync: store.cloudSync, language: language)
             Section(language.text("settings.about")) {
                 LabeledContent("NotchTodo", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
                 Text(language.text("settings.storageInfo"))
@@ -388,5 +389,29 @@ private struct TodoActivityHeatmap: View {
     private func summary(for day: TodoActivity.Day) -> String {
         let date = day.date.formatted(.dateTime.year().month().day().locale(language.locale))
         return language.text("activity.summary", date, day.count)
+    }
+}
+
+private struct CloudSyncSettings: View {
+    @ObservedObject var store: TodoStore
+    @ObservedObject var sync: TodoCloudSync
+    let language: AppLanguage
+
+    var body: some View {
+        Section {
+            Toggle(language.text("sync.enable"), isOn: Binding(
+                get: { store.archive.cloudEnabled == true },
+                set: { store.setCloudEnabled($0) }
+            ))
+            if store.archive.cloudEnabled == true {
+                Text(sync.status.message(language)).font(.caption).foregroundStyle(.secondary)
+                Button(language.text("sync.now")) { sync.schedule() }
+                    .disabled(sync.status == .syncing)
+            }
+        } header: {
+            Text("iCloud")
+        } footer: {
+            Text(language.text("sync.help"))
+        }
     }
 }

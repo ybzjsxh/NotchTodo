@@ -101,11 +101,21 @@ open -n build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 
 已实现：新增、编辑、完成/取消完成、置顶、删除、完整窗口搜索、本地持久化、Markdown/公式离线预览、macOS 面板、共享 iOS/iPadOS 界面。
 
-iCloud 已确定为后续方向，本版尚未同步，各端独立保存。LaTeX 指数学表达式，不是完整 TeX 文档编译。默认原生引擎与 KaTeX 的命令覆盖有差异，复杂公式可切换「兼容预览」。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
+已发布的 0.12.2 在各端独立保存待办。开发分支的同步方式见下文。LaTeX 指数学表达式，不是完整 TeX 文档编译。默认原生引擎与 KaTeX 的命令覆盖有差异，复杂公式可切换「兼容预览」。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
 
 待办详情可从文件中批量插入图片，图片与文字一起显示在笔记正文中。编辑时可以在光标处直接粘贴剪贴板图片，应用会插入 Markdown 图片链接。移动图片行可以调整位置，点击图片可查看大图或移除图片。点击「完成」保存变更。图片最长边缩至 2560 像素以内，透明图片保留 PNG，其余保存为 JPEG。多帧图片保存为静态图。
 
 macOS 数据库位于 `~/Library/Application Support/NotchTodo/tasks.sqlite`，iOS 和 iPadOS 位于应用私有的 Application Support/NotchTodo 目录。待办和图片共同保存在 SQLite 中，一次保存使用一个事务。删除最后一处图片引用或删除待办时会回收相应图片占用的空间。备份时在 App 退出后复制 `tasks.sqlite`。旧版 `tasks.json` 保留在原处，本版从新的 SQLite 数据库读取待办。
+
+## iCloud 同步（开发分支）
+
+在 Mac、iPhone 或 iPad 的「设置 → 通用」开启「通过 iCloud 同步待办」。首次开启会合并本机与当前 iCloud 私有数据库中的待办。关闭后保留本机数据。同一设备切换 iCloud 账户会暂停同步，重新登录原账户后可继续。
+
+笔记原文、图片、置顶、完成状态、删除和手动排序随待办同步。偏好设置和专注计时保存在本机。应用运行时在修改后同步，并定期检查其他设备的更新；也可按「立即同步」。待办详情关闭后提交本轮同步，同时编辑的笔记会保留冲突副本。
+
+无需开发者会员即可运行 `./scripts/test.sh`。同步测试创建两份临时 SQLite 数据库，以本机测试服务模拟分页、并发写入和账户切换。使用已有的普通真机签名体验离线界面时，可运行 `./scripts/run-ios-device.sh`。
+
+连接真实 iCloud 时，两个 App target 使用同一开发团队与 CloudKit 容器 `iCloud.com.example.notchtodo`。在 Xcode 工程的 Build Settings 将 `NOTCHTODO_CLOUD_ENTITLEMENTS` 设为 `Config/NotchTodo.entitlements`（默认为空，便于免费本地测试），在 Signing & Capabilities 为两个 App 勾选该容器，并用同一 iCloud 账户登录两台测试设备。已配置团队的真机也可用 `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh` 构建。实时活动扩展沿用原签名。仓库的无签名构建脚本可用于离线开发。开发环境首次写入会使用 `TodoV1` 记录类型和 `payload` 资产字段，正式发版前需在 CloudKit Console 将验证过的 schema 部署到 Production。
 
 ## 结构
 

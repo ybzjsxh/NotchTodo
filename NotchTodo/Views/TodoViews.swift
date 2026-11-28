@@ -849,6 +849,8 @@ struct TodoEditor: View {
         .frame(minWidth: 480, idealWidth: 600, minHeight: 420, idealHeight: 560)
         #endif
         .interactiveDismissDisabled()
+        .onAppear { store.cloudSync.editorOpened() }
+        .onDisappear { store.cloudSync.editorClosed() }
         .fileImporter(isPresented: $showingImagePicker, allowedContentTypes: [.image], allowsMultipleSelection: true, onCompletion: importImages)
         .sheet(item: $selectedImage) { attachment in
             VStack(spacing: 16) {

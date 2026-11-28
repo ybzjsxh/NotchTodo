@@ -20,7 +20,7 @@ struct TodoRepository: Sendable {
     }
 
     func save(_ archive: TodoArchive, revision: Int64, importing images: [TodoImageImport] = [],
-              removing removed: [TodoImageAttachment] = []) throws -> Int64 {
+              removing removed: [TodoImageAttachment] = [], downloaded: [UUID: Data] = [:]) throws -> Int64 {
         let payload = try JSONEncoder().encode(archive)
         let db = try openForWriting()
         return try db.transaction {
@@ -32,7 +32,12 @@ struct TodoRepository: Sendable {
                 let data = try Data(contentsOf: image.url, options: .mappedIfSafe)
                 try db.run("INSERT INTO images (id, content) VALUES (?, ?)", [.text(image.attachment.id.uuidString), .blob(data)])
             }
-            for image in removed {
+            for (id, data) in downloaded {
+                try db.run("INSERT OR IGNORE INTO images (id, content) VALUES (?, ?)", [.text(id.uuidString), .blob(data)])
+            }
+            // Conflict copies can reference the same immutable image.
+            let referenced = Set(archive.items.flatMap { $0.images.map(\.id) })
+            for image in removed where !referenced.contains(image.id) {
                 try db.run("DELETE FROM images WHERE id = ?", [.text(image.id.uuidString)])
             }
             return revision + 1

@@ -9,6 +9,7 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var createdAt = Date()
     var updatedAt = Date()
     var deletedAt: Date?
+    var cloudOrder: Double?
     var images: [TodoImageAttachment] = []
 }
 
@@ -79,4 +80,6 @@ struct TodoFocus: Codable, Equatable {
 struct TodoArchive: Codable {
     var items: [TodoItem]
     var focus: TodoFocus?
+    var cloud: TodoCloudState?
+    var cloudEnabled: Bool?
 }

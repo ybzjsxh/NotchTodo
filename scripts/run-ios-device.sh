@@ -155,6 +155,10 @@ build_args=(
   -destination "platform=iOS,id=$udid"
   -derivedDataPath "$derived_data"
 )
+# Opt into CloudKit signing when the team has registered the shared container.
+if [[ "${NOTCHTODO_ICLOUD:-0}" == 1 ]]; then
+  build_args+=(NOTCHTODO_CLOUD_ENTITLEMENTS=Config/NotchTodo.entitlements)
+fi
 # Reuse the checked-out Swift packages when present so builds work offline.
 # The simulator script already has them, so share that cache for a first device build.
 for packages in "$derived_data/SourcePackages" build/ios/SourcePackages; do

@@ -4,7 +4,7 @@ import hashlib
 import os
 root = Path(__file__).resolve().parent.parent
 BUNDLE_ID = os.environ.get('NOTCHTODO_BUNDLE_ID', 'com.example.notchtodo')
-TEAM_ID = os.environ.get('NOTCHTODO_TEAM_ID', '')
+TEAM_ID = os.environ.get('NOTCHTODO_TEAM_ID', 'ABCDE12345')
 TEAM_SETTING = f' DEVELOPMENT_TEAM = {TEAM_ID};' if TEAM_ID else ''
 objects = []
 def uid(s): return hashlib.sha1(s.encode()).hexdigest()[:24].upper()
@@ -28,7 +28,7 @@ localized_files = [obj(f'localization-{region}', f'isa = PBXFileReference; lastK
 strings = obj('localizable-strings', f'isa = PBXVariantGroup; children = {refs(localized_files)}; name = Localizable.strings; sourceTree = "<group>";')
 version_config = obj('version-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>";')
 plists = [obj(name, f'isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/{name}; sourceTree = "<group>";')
-          for name in ['macOS-Info.plist', 'iOS-Info.plist', 'LiveActivity-Info.plist']]
+          for name in ['macOS-Info.plist', 'iOS-Info.plist', 'LiveActivity-Info.plist', 'NotchTodo.entitlements']]
 markdown_package = obj('markdown-package', 'isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/LiYanan2004/MarkdownView.git"; requirement = { kind = revision; revision = bc8f5fbcb068426b7029da51522ff0124b66ac89; };')
 ios_platform_settings = ' IPHONEOS_DEPLOYMENT_TARGET = 17.0; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2";'
 
@@ -76,6 +76,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     configs=[]
     for mode in ['Debug','Release']:
         settings=f'PRODUCT_NAME = "{name}"; PRODUCT_BUNDLE_IDENTIFIER = "{BUNDLE_ID}"; SDKROOT = {platform}; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic;{TEAM_SETTING} ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "'+('-Onone' if mode=='Debug' else '-O')+'";'
+        settings += ' CODE_SIGN_ENTITLEMENTS = "$(NOTCHTODO_CLOUD_ENTITLEMENTS)";'
         settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
         if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_FILE = "Config/macOS-Info.plist"; INFOPLIST_KEY_LSUIElement = YES;'
@@ -92,7 +93,7 @@ products.append(widget_product)
 targets.append(widget_target)
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
 mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,strings,version_config,*plists,pg])}; sourceTree = "<group>";')
-pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; }};') for m in ['Debug','Release']]
+pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; NOTCHTODO_CLOUD_ENTITLEMENTS = ""; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 known_regions = refs([f'"{region}"' for region in regions] + ['Base'])
 project=obj('project',f'isa = PBXProject; attributes = {{ LastUpgradeCheck = 2630; }}; buildConfigurationList = {pc}; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = {known_regions}; mainGroup = {mg}; productRefGroup = {pg}; projectDirPath = ""; projectRoot = ""; targets = {refs(targets)}; packageReferences = ({markdown_package},);')
@@ -100,6 +101,8 @@ p=root/'NotchTodo.xcodeproj'; p.mkdir(exist_ok=True)
 (p/'project.pbxproj').write_text('// !$*UTF8*$!\n{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {\n'+'\n'.join(objects)+f'\n}}; rootObject = {project}; }}\n')
 s=p/'xcshareddata/xcschemes';s.mkdir(parents=True,exist_ok=True)
 for name in ['NotchTodo','NotchTodo-iOS']:
+    if (s/(name+'.xcscheme')).exists():
+        continue
     buildref=f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{uid(name+"target")}" BuildableName="{name}.app" BlueprintName="{name}" ReferencedContainer="container:NotchTodo.xcodeproj"/>'
     (s/(name+'.xcscheme')).write_text(f'''<?xml version="1.0" encoding="UTF-8"?><Scheme LastUpgradeVersion="2630" version="1.3"><BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries><BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">{buildref}</BuildActionEntry></BuildActionEntries></BuildAction><LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" allowLocationSimulation="YES"><BuildableProductRunnable runnableDebuggingMode="0">{buildref}</BuildableProductRunnable></LaunchAction><ProfileAction buildConfiguration="Release"/><AnalyzeAction buildConfiguration="Debug"/><ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/></Scheme>''')
 print('Generated NotchTodo.xcodeproj')

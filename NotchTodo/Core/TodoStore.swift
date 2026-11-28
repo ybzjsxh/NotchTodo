@@ -22,6 +22,7 @@ final class TodoStore: ObservableObject {
 
     @Published private(set) var archive = TodoArchive(items: [])
     @Published var error: Failure?
+    lazy var cloudSync = TodoCloudSync(store: self)
     let repository: TodoRepository
     private let now: () -> Date
     private var loadFailed = false
@@ -47,6 +48,7 @@ final class TodoStore: ObservableObject {
         repository = TodoRepository(url: url ?? root.appendingPathComponent("NotchTodo/tasks.sqlite"))
         do {
             try reload()
+            if url == nil, archive.cloudEnabled == true { cloudSync.schedule() }
         }
         catch {
             loadFailed = true
@@ -57,7 +59,10 @@ final class TodoStore: ObservableObject {
     func add(title: String, notes: String = "") -> UUID? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
-        let item = TodoItem(title: title, notes: notes)
+        var item = TodoItem(title: title, notes: notes)
+        if archive.cloud != nil {
+            item.cloudOrder = min(-item.createdAt.timeIntervalSinceReferenceDate, (items.first?.cloudOrder ?? 0) - 1)
+        }
         return commit([item] + items) ? item.id : nil
     }
     func startTask(_ id: UUID) {
@@ -95,7 +100,17 @@ final class TodoStore: ObservableObject {
         let moved = group.remove(at: from)
         group.insert(moved, at: to)
         var next = items
-        for (slot, item) in zip(slots, group) { next[slot] = item }
+        for (slot, var item) in zip(slots, group) {
+            item.cloudOrder = items[slot].cloudOrder
+            next[slot] = item
+        }
+        // Concurrent inserts may share a rank. Split ties before storing a manual move.
+        if archive.cloud != nil && Set(next.compactMap(\.cloudOrder)).count != next.count {
+            var ordered = archive
+            ordered.items = next
+            ordered.prepareCloudOrder()
+            return commitArchive(ordered)
+        }
         return commit(next)
     }
     @discardableResult
@@ -108,6 +123,7 @@ final class TodoStore: ObservableObject {
         }
         var copy = items
         var updated = item
+        updated.cloudOrder = copy[index].cloudOrder
         updated.title = title
         updated.updatedAt = now()
         let existing = copy[index].images
@@ -134,19 +150,34 @@ final class TodoStore: ObservableObject {
         _ = add(title: language.text("examples.goalTitle"), notes: language.text("examples.goalNotes"))
         _ = add(title: language.text("examples.mathTitle"), notes: language.text("examples.mathNotes"))
     }
+    func setCloudEnabled(_ enabled: Bool) {
+        var next = archive
+        next.cloudEnabled = enabled
+        guard commitArchive(next) else { return }
+        if !enabled { cloudSync.stop() }
+    }
+
+    func persistCloud(_ next: TodoArchive, downloaded: [UUID: Data] = [:], removing: [TodoImageAttachment] = []) throws {
+        guard commitArchive(next, removing: removing, downloaded: downloaded, fromCloud: true) else {
+            throw TodoCloudError.localWrite
+        }
+    }
+
     private func commit(_ next: [TodoItem]) -> Bool {
         var updated = archive
         updated.items = next
         return commitArchive(updated)
     }
     private func commitArchive(_ updated: TodoArchive, importing images: [TodoImageImport] = [],
-                               removing removed: [TodoImageAttachment] = []) -> Bool {
+                               removing removed: [TodoImageAttachment] = [], downloaded: [UUID: Data] = [:],
+                               fromCloud: Bool = false) -> Bool {
         guard !loadFailed else { error = .overwriteBlocked; return false }
         var next = updated
         Self.validateFocus(in: &next)
         do {
-            revision = try repository.save(next, revision: revision, importing: images, removing: removed)
+            revision = try repository.save(next, revision: revision, importing: images, removing: removed, downloaded: downloaded)
             archive = next
+            if !fromCloud && next.cloudEnabled == true { cloudSync.schedule(after: 1) }
             return true
         } catch is TodoRepository.WriteConflict {
             do {

@@ -3,13 +3,14 @@ import ImageIO
 import UniformTypeIdentifiers
 
 @main struct CoreChecks {
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("tasks.sqlite")
         try checkOrdering(at: root.appendingPathComponent("order.sqlite"))
         try checkCurrentTask(at: root.appendingPathComponent("focus.sqlite"))
         try checkImages(at: root.appendingPathComponent("images.sqlite"))
+        try await checkCloudSync(in: root)
         checkActivity()
         checkLocalization(at: root.appendingPathComponent("examples.sqlite"))
         let store = TodoStore(url: url)
