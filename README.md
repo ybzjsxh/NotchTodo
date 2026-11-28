@@ -121,6 +121,8 @@ Mac、iPhone 和 iPad 均可在设置的「同步」中选择 iCloud 或自建 W
 
 在 macOS 上运行 `python3 scripts/test-webdav.py` 会启动只监听回环地址的临时 Apache WebDAV 服务，使用两份独立 SQLite 数据库验证实际 HTTP 同步。服务器和测试目录在结束后清理。WebDAV 使用普通应用签名，真机可用 `./scripts/run-ios-device.sh` 运行。
 
+`python3 scripts/test-webdav-cross.py` 进一步验证两端界面：脚本把当前源码复制到 `build/webdav-cross/`，只加一个测试探针，构建 macOS 版和 iOS 模拟器版两个 App，让它们连同一个本地 WebDAV 目录，依次在两个方向各做一次新增、编辑和删除，并核对对端的数据、完成态和删除状态。每个动作通常要等一个同步轮询周期，首次运行需构建两个 target，整体约 8 分钟。结束后会关闭 App、卸载 QA 版本并清理临时目录；`--device` 可指定模拟器，`--keep` 保留构建副本以便排查。
+
 ### iCloud
 
 使用同一 iCloud 账户登录测试设备。设备切换 iCloud 账户会暂停该列表同步，重新登录原账户后可继续。`./scripts/test.sh` 可在本机模拟分页、并发写入和账户切换，无需开发者会员。

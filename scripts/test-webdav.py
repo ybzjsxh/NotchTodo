@@ -48,4 +48,8 @@ with TemporaryDirectory(prefix="notchtodo-dav-") as temporary:
         assert not list(files.rglob("probe-*")), "Connection test left a probe on the server"
     finally:
         server.terminate()
-        server.wait(timeout=10)
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
