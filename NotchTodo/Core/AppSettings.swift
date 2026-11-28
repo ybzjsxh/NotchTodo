@@ -137,6 +137,7 @@ final class AppSettings: ObservableObject {
     @Published var notchShadowEnabled: Bool { didSet { defaults.set(notchShadowEnabled, forKey: "notchShadowEnabled") } }
     @Published var scalesNotchCorners: Bool { didSet { defaults.set(scalesNotchCorners, forKey: "scalesNotchCorners") } }
     @Published var usesSimpleNotchClose: Bool { didSet { defaults.set(usesSimpleNotchClose, forKey: "usesSimpleNotchClose") } }
+    @Published var showsMenuBarIcon: Bool { didSet { defaults.set(showsMenuBarIcon, forKey: "showsMenuBarIcon") } }
     @Published var notchWidths: NotchWidthPreferences { didSet { notchWidths.save(to: defaults) } }
     #endif
     init(defaults: UserDefaults = .standard) {
@@ -157,6 +158,7 @@ final class AppSettings: ObservableObject {
         notchShadowEnabled = defaults.bool(forKey: "notchShadowEnabled")
         scalesNotchCorners = defaults.bool(forKey: "scalesNotchCorners")
         usesSimpleNotchClose = defaults.bool(forKey: "usesSimpleNotchClose")
+        showsMenuBarIcon = defaults.object(forKey: "showsMenuBarIcon") as? Bool ?? true
         notchWidths = NotchWidthPreferences(defaults: defaults)
         #endif
     }
@@ -173,6 +175,7 @@ final class AppSettings: ObservableObject {
         notchShadowEnabled = false
         scalesNotchCorners = false
         usesSimpleNotchClose = false
+        showsMenuBarIcon = true
         notchWidths = NotchWidthPreferences()
         #endif
     }

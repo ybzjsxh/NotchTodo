@@ -114,6 +114,10 @@
 "settings.appearance" = "Appearance";
 "settings.appAppearance" = "App Theme";
 "settings.showsNotchSettings" = "Show the settings icon in the notch";
+"settings.menuBar" = "Menu Bar";
+"settings.showMenuBarIcon" = "Show the menu bar icon";
+"settings.menuBarHelp" = "When hidden, the notch panel is still available by clicking it or pressing ⌘⇧Space, and NotchTodo can be quit from this window.";
+"settings.quit" = "Quit NotchTodo";
 "settings.notchShadow" = "Enable notch window shadow";
 "settings.scaleNotchCorners" = "Scale notch corner radius";
 "settings.simpleNotchClose" = "Use a simpler closing animation";

@@ -114,6 +114,10 @@
 "settings.appearance" = "外观";
 "settings.appAppearance" = "应用主题";
 "settings.showsNotchSettings" = "显示刘海中的设置图标";
+"settings.menuBar" = "菜单栏";
+"settings.showMenuBarIcon" = "在菜单栏显示图标";
+"settings.menuBarHelp" = "隐藏后仍可点击刘海或按 ⌘⇧Space 展开面板，也可在此窗口退出 NotchTodo。";
+"settings.quit" = "退出 NotchTodo";
 "settings.notchShadow" = "启用刘海窗口阴影";
 "settings.scaleNotchCorners" = "圆角随刘海展开缩放";
 "settings.simpleNotchClose" = "使用更简单的收起动画";

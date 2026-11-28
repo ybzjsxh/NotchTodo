@@ -127,8 +127,9 @@ final class NotchController: NSObject {
     let store: TodoStore
     let state = NotchState()
     private var panel: NotchPanel!
-    private var statusItem: NSStatusItem!
+    private var statusItem: NSStatusItem?
     private var languageSubscription: AnyCancellable?
+    private var menuBarIconSubscription: AnyCancellable?
     private var focusSubscription: AnyCancellable?
     private var widthSubscription: AnyCancellable?
     private var shadowSubscription: AnyCancellable?
@@ -169,9 +170,10 @@ final class NotchController: NSObject {
             self.applyFrame()
         }
         panel.orderFrontRegardless()
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(named: "NotchStatus")
-        statusItem.button?.setAccessibilityLabel("NotchTodo")
+        // The status item is created and removed on demand by the settings toggle.
+        menuBarIconSubscription = AppSettings.shared.$showsMenuBarIcon.removeDuplicates().sink { [weak self] shows in
+            self?.updateStatusItem(shows)
+        }
         languageSubscription = AppSettings.shared.$language.removeDuplicates().sink { [weak self] language in
             self?.updateLanguage(language)
         }
@@ -184,7 +186,29 @@ final class NotchController: NSObject {
         }
     }
 
+    private func updateStatusItem(_ shows: Bool) {
+        if shows {
+            guard statusItem == nil else { return }
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            item.button?.image = NSImage(named: "NotchStatus")
+            item.button?.setAccessibilityLabel("NotchTodo")
+            statusItem = item
+            updateMenu(AppSettings.shared.language)
+        } else if let item = statusItem {
+            // Detach the menu before removal so it does not outlive the status item.
+            item.menu = nil
+            NSStatusBar.system.removeStatusItem(item)
+            statusItem = nil
+        }
+    }
+
     private func updateLanguage(_ language: AppLanguage) {
+        updateMenu(language)
+        settingsWindow?.title = language.text("settings.windowTitle")
+    }
+
+    private func updateMenu(_ language: AppLanguage) {
+        guard let statusItem else { return }
         let menu = NSMenu()
         menu.addItem(withTitle: language.text("menu.toggleNotch"), action: #selector(toggle), keyEquivalent: "")
         menu.addItem(withTitle: language.text("menu.openWindow"), action: #selector(openWindow), keyEquivalent: "")
@@ -193,7 +217,6 @@ final class NotchController: NSObject {
         menu.addItem(withTitle: language.text("menu.quit"), action: #selector(quit), keyEquivalent: "q")
         for item in menu.items { item.target = self }
         statusItem.menu = menu
-        settingsWindow?.title = language.text("settings.windowTitle")
     }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc func toggle() {

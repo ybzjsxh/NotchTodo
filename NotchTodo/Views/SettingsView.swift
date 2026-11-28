@@ -82,6 +82,14 @@ struct SettingsView: View {
             }
             #elseif os(macOS)
             activitySection
+            Section {
+                Toggle(language.text("settings.showMenuBarIcon"), isOn: $settings.showsMenuBarIcon)
+            } header: {
+                Text(language.text("settings.menuBar"))
+            } footer: {
+                Text(language.text("settings.menuBarHelp"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section(language.text("settings.notch")) {
                 Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
                 Picker(language.text("settings.collapseDelay"), selection: $settings.collapseDelay) {
@@ -99,6 +107,12 @@ struct SettingsView: View {
                 Text(language.text("settings.storageInfo"))
                     .font(.caption).foregroundStyle(.secondary)
                 Button(language.text("settings.reset"), role: .destructive) { confirmReset = true }
+                #if os(macOS)
+                // Without a menu bar icon this is the only way to quit the menu-bar-only app.
+                if !settings.showsMenuBarIcon {
+                    Button(language.text("settings.quit")) { NSApp.terminate(nil) }
+                }
+                #endif
             }
         }.formStyle(.grouped)
     }
@@ -107,7 +121,7 @@ struct SettingsView: View {
         Section {
             TodoActivityHeatmap(items: store.items, accent: settings.accent.color)
         } header: {
-            Label(settings.language.text("settings.activity"), systemImage: "chart.bar.fill")
+            Text(settings.language.text("settings.activity"))
         }
     }
 

@@ -83,12 +83,14 @@ import UniformTypeIdentifiers
         settings.notchShadowEnabled = true
         settings.scalesNotchCorners = true
         settings.usesSimpleNotchClose = true
+        settings.showsMenuBarIcon = false
         settings.notchWidths.collapsed = 350
         settings.notchWidths.expanded = 800
 
         let restored = AppSettings(defaults: defaults)
         precondition(!restored.showsNotchSettings)
         precondition(restored.notchShadowEnabled && restored.scalesNotchCorners && restored.usesSimpleNotchClose)
+        precondition(!restored.showsMenuBarIcon)
 
         let physical = NotchWidthLimits(physicalCutout: 174.5, displayWidth: 1440)
         let capsule = NotchWidthLimits(physicalCutout: nil, displayWidth: 640)
@@ -109,6 +111,7 @@ import UniformTypeIdentifiers
         resetWidths.reset()
         let resetAll = AppSettings(defaults: defaults)
         precondition(resetAll.showsNotchSettings)
+        precondition(resetAll.showsMenuBarIcon)
         precondition(!resetAll.notchShadowEnabled && !resetAll.scalesNotchCorners && !resetAll.usesSimpleNotchClose)
         print("PASS: notch appearance persistence, width limits across screens, and resets")
     }

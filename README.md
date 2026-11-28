@@ -1,10 +1,10 @@
-# NotchTodo · 0.12.1
+# NotchTodo · 0.12.2
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.12.1**，构建号 **23**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.12.2**，构建号 **24**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
@@ -43,7 +43,7 @@ open -n build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 ## 使用
 
 - 鼠标移入屏幕刘海区域平滑展开；移出后等待 260ms 再平滑收起。中途移回可连续反向，内容淡入淡出且保留输入和滚动位置。点击固定后可编辑，鼠标移出不会收起。系统启用「减少动态效果」时直接切换状态。
-- `⌘⇧Space` 展开/收起；快捷键可能与其他软件冲突，菜单栏始终提供入口。
+- `⌘⇧Space` 展开或收起刘海面板。菜单栏图标默认显示，可在「设置 → 通用」隐藏。隐藏后可在设置窗口退出应用。
 - 点击顶部新增栏开始输入，回车添加。输入栏聚焦时会高亮，筛选和列表仍可点击。点击待办行的圆圈可标记完成，点击标题可打开详情。
 - 按住待办行最左侧的拖拽手柄列即可移动卡片。同组的有效落点会显示插入线，松开即可保存顺序。搜索时只调整匹配项的位置。
 - 详情右上角切换编辑/预览，点击「完成」保存标题、笔记和完成状态。
