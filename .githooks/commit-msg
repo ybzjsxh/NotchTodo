@@ -1,0 +1,5 @@
+#!/bin/sh
+# Enforce Conventional Commits locally. Install once with:
+#   git config core.hooksPath .githooks
+root=$(git rev-parse --show-toplevel) || exit 0
+exec "$root/scripts/check-commit-message.sh" "$1"

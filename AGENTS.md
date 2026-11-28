@@ -15,6 +15,14 @@
 - 装到 iPhone 或 iPad 上用 `./scripts/run-ios-device.sh [设备名或 UDID]`，未指定时使用唯一已连接的设备。脚本用工程里的开发团队自动签名，构建日志在 `build/ios-device-run.log`。
 - 修改模型、状态或持久化后运行 `./scripts/test.sh`。修改预览时按影响范围运行 `zsh scripts/test-preview.sh`，并在受影响的平台检查界面。共享代码改动按影响范围验证两个 target。
 
+## 提交信息
+
+- 所有提交遵循 Conventional Commits，标题为 `<type>(<scope>): <description>`。type 限 feat、fix、docs、style、refactor、perf、test、build、ci、chore、revert；scope 取受影响模块（如 sync、notch、settings、preview、release、scripts），影响面广时可省略。破坏性变更加 `!` 并在正文写 `BREAKING CHANGE:`。
+- 不要提交 `Support ...`、`Add ...`、`Update ...` 这类没有类型前缀的裸描述。
+- 标题用祈使句、小写开头、不超过 72 字符、不加句号；正文空一行后说明改动原因与影响范围，条目用 `-` 列表。
+- 发布提交写成 `feat: release NotchTodo vX.Y.Z`（补丁与体验优化用 `fix:`），版本号与 `Config/Version.xcconfig` 一致。合并提交和 `fixup!/squash!` 提交不受此约束。
+- 仓库用 `.githooks/commit-msg` 校验提交信息：新克隆后执行 `git config core.hooksPath .githooks` 启用。提交前可用 `scripts/check-commits.sh [<range>]` 批量检查，默认检查全部历史。校验失败时改写提交信息，不要用 `--no-verify` 绕过。
+
 ## 版本与发布
 
 - macOS、iOS 和 iPadOS 共用 `Config/Version.xcconfig` 中的产品版本与构建号。通过 `scripts/version.py` 改号，小修和体验优化升 PATCH，常规功能升 MINOR，破坏性变更升 MAJOR。更换产品版本时构建号加一，普通本地构建沿用当前版本。
