@@ -1,10 +1,10 @@
-# NotchTodo · 0.12.2
+# NotchTodo · 0.13.0
 
 Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.12.2**，构建号 **24**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.13.0**，构建号 **25**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
@@ -101,13 +101,13 @@ open -n build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 
 已实现：新增、编辑、完成/取消完成、置顶、删除、完整窗口搜索、本地持久化、Markdown/公式离线预览、macOS 面板、共享 iOS/iPadOS 界面。
 
-已发布的 0.12.2 在各端独立保存待办。开发分支的同步方式见下文。LaTeX 指数学表达式，不是完整 TeX 文档编译。默认原生引擎与 KaTeX 的命令覆盖有差异，复杂公式可切换「兼容预览」。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
+0.13.0 起可在设置的「同步」中选择 iCloud 或自建 WebDAV，跨设备同步说明见下文。LaTeX 指数学表达式，不是完整 TeX 文档编译。默认原生引擎与 KaTeX 的命令覆盖有差异，复杂公式可切换「兼容预览」。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
 
 待办详情可从文件中批量插入图片，图片与文字一起显示在笔记正文中。编辑时可以在光标处直接粘贴剪贴板图片，应用会插入 Markdown 图片链接。移动图片行可以调整位置，点击图片可查看大图或移除图片。点击「完成」保存变更。图片最长边缩至 2560 像素以内，透明图片保留 PNG，其余保存为 JPEG。多帧图片保存为静态图。
 
 macOS 数据库位于 `~/Library/Application Support/NotchTodo/tasks.sqlite`，iOS 和 iPadOS 位于应用私有的 Application Support/NotchTodo 目录。待办和图片共同保存在 SQLite 中，一次保存使用一个事务。删除最后一处图片引用或删除待办时会回收相应图片占用的空间。备份时在 App 退出后复制 `tasks.sqlite`。旧版 `tasks.json` 保留在原处，本版从新的 SQLite 数据库读取待办。
 
-## 跨设备同步（开发分支）
+## 跨设备同步
 
 Mac、iPhone 和 iPad 均可在设置的「同步」中选择 iCloud 或自建 WebDAV。两台设备选择同一服务，再开启「同步待办」。首次开启会合并本机和该服务上的待办。切换服务后需重新打开同步开关；切回旧服务时会恢复它自己的同步进度。关闭同步保留本机数据。
 

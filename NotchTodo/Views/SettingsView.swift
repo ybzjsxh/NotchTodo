@@ -54,7 +54,14 @@ struct SettingsView: View {
         #endif
         .modifier(AppStyle())
         .confirmationDialog(language.text("settings.confirmReset"), isPresented: $confirmReset) {
+            #if os(macOS)
+            // macOS treats Restore Defaults as a deliberate action: the confirm button keeps the default
+            // (non-destructive) style so Return works, and only iOS marks it red as iOS alerts require.
+            Button(language.text("settings.reset")) { settings.reset() }
+                .keyboardShortcut(.defaultAction)
+            #else
             Button(language.text("settings.reset"), role: .destructive) { settings.reset() }
+            #endif
             Button(language.text("action.cancel"), role: .cancel) {}
         } message: {
             Text(language.text("settings.resetMessage"))
@@ -64,15 +71,12 @@ struct SettingsView: View {
     private var generalForm: some View {
         let language = settings.language
         return Form {
-            #if os(iOS)
             activitySection
-            #endif
             Section(language.text("settings.general")) {
                 Picker(language.text("settings.language"), selection: $settings.language) {
                     ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
                 }
             }
-            CloudSyncSettings(store: store, sync: store.cloudSync, language: language)
             #if os(iOS)
             appearanceOptions
             typographyOptions
@@ -81,8 +85,9 @@ struct SettingsView: View {
             } footer: {
                 Text(language.text("settings.liveActivitiesHelp"))
             }
-            #elseif os(macOS)
-            activitySection
+            CloudSyncSettings(store: store, sync: store.cloudSync, language: language)
+            #endif
+            #if os(macOS)
             Section {
                 Toggle(language.text("settings.showMenuBarIcon"), isOn: $settings.showsMenuBarIcon)
             } header: {
@@ -102,12 +107,17 @@ struct SettingsView: View {
                 Text(language.text("settings.notchHelp"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            CloudSyncSettings(store: store, sync: store.cloudSync, language: language)
             #endif
             Section(language.text("settings.about")) {
                 LabeledContent("NotchTodo", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
                 Text(language.text("settings.storageInfo"))
                     .font(.caption).foregroundStyle(.secondary)
+                #if os(iOS)
                 Button(language.text("settings.reset"), role: .destructive) { confirmReset = true }
+                #else
+                Button(language.text("settings.reset")) { confirmReset = true }
+                #endif
                 #if os(macOS)
                 // Without a menu bar icon this is the only way to quit the menu-bar-only app.
                 if !settings.showsMenuBarIcon {

@@ -143,7 +143,7 @@
 "settings.notch" = "Notch Interaction";
 "settings.notchHelp" = "Click the notch or press ⌘⇧Space to expand it when hover is off. The system Reduce Motion setting takes precedence.";
 "settings.reset" = "Restore Defaults";
-"settings.resetMessage" = "Your to-dos will be kept.";
+"settings.resetMessage" = "Language, appearance, typography, and other preferences return to their defaults. Your to-dos are kept.";
 "settings.storageInfo" = "Preferences and the focus timer are saved on this device.";
 "sync.enable" = "Sync to-dos";
 "sync.editing" = "Sync resumes when the open note closes.";

@@ -143,7 +143,7 @@
 "settings.notch" = "刘海交互";
 "settings.notchHelp" = "关闭悬停后，仍可点击刘海或使用 ⌘⇧Space 展开。系统「减少动态效果」优先于动画设置。";
 "settings.reset" = "恢复默认设置";
-"settings.resetMessage" = "待办内容会保留。";
+"settings.resetMessage" = "语言、外观、排版等偏好会恢复默认，待办内容保留。";
 "settings.storageInfo" = "偏好设置和专注计时保存在当前设备。";
 "sync.enable" = "同步待办";
 "sync.editing" = "关闭当前待办详情后继续同步。";

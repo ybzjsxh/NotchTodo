@@ -30,7 +30,7 @@ struct CloudSyncSettings: View {
         } header: {
             Text(language.text("sync.section"))
         } footer: {
-            Text(language.text("sync.help"))
+            Text(language.text("sync.help")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -59,6 +59,7 @@ private struct WebDAVForm: View {
     let language: AppLanguage
     @State private var draft: Draft
     @State private var tested: Draft?
+    @State private var failedTest: Draft?
     @State private var testing = false
     @State private var saved = false
     @State private var failure: String?
@@ -91,7 +92,13 @@ private struct WebDAVForm: View {
         HStack {
             Button(language.text("dav.test")) { test() }
                 .disabled(testing || draft.address.isEmpty)
-            if testing { ProgressView().controlSize(.small) }
+            if testing {
+                ProgressView().controlSize(.small)
+            } else if tested == draft {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+            } else if failedTest == draft {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.red).accessibilityHidden(true)
+            }
             Spacer()
             Button(language.text("dav.save")) { save() }
                 .disabled(testing || tested != draft || saved)
@@ -103,12 +110,13 @@ private struct WebDAVForm: View {
         }
         Text(language.text("dav.help")).font(.caption).foregroundStyle(.secondary)
             .onChange(of: draft) { _, newValue in
-                if newValue != tested { saved = false; failure = nil }
+                if newValue != tested { saved = false; tested = nil; failedTest = nil; failure = nil }
             }
     }
 
     private func test() {
         let candidate = draft
+        failedTest = nil
         testing = true
         failure = nil
         saved = false
@@ -120,7 +128,11 @@ private struct WebDAVForm: View {
                 let service = try WebDAVTodos(endpoint: endpoint, password: candidate.secret(for: endpoint))
                 try await service.testConnection()
                 if draft == candidate { tested = candidate }
-            } catch { failure = WebDAVFailure.describe(error, in: language) }
+            } catch {
+                guard draft == candidate else { return }
+                failedTest = candidate
+                failure = WebDAVFailure.describe(error, in: language)
+            }
         }
     }
 
