@@ -56,7 +56,6 @@ build_args=(
   -sdk iphonesimulator
   -destination "platform=iOS Simulator,id=$udid,arch=$(uname -m)"
   -derivedDataPath "$derived_data"
-  CODE_SIGNING_ALLOWED=NO
 )
 # Reuse the checked-out Swift packages when present so builds work offline.
 if [[ -d "$derived_data/SourcePackages/checkouts" ]]; then

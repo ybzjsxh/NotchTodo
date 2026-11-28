@@ -107,15 +107,25 @@ open -n build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 
 macOS 数据库位于 `~/Library/Application Support/NotchTodo/tasks.sqlite`，iOS 和 iPadOS 位于应用私有的 Application Support/NotchTodo 目录。待办和图片共同保存在 SQLite 中，一次保存使用一个事务。删除最后一处图片引用或删除待办时会回收相应图片占用的空间。备份时在 App 退出后复制 `tasks.sqlite`。旧版 `tasks.json` 保留在原处，本版从新的 SQLite 数据库读取待办。
 
-## iCloud 同步（开发分支）
+## 跨设备同步（开发分支）
 
-在 Mac、iPhone 或 iPad 的「设置 → 通用」开启「通过 iCloud 同步待办」。首次开启会合并本机与当前 iCloud 私有数据库中的待办。关闭后保留本机数据。同一设备切换 iCloud 账户会暂停同步，重新登录原账户后可继续。
+Mac、iPhone 和 iPad 均可在设置的「同步」中选择 iCloud 或自建 WebDAV。两台设备选择同一服务，再开启「同步待办」。首次开启会合并本机和该服务上的待办。切换服务后需重新打开同步开关；切回旧服务时会恢复它自己的同步进度。关闭同步保留本机数据。
 
-笔记原文、图片、置顶、完成状态、删除和手动排序随待办同步。偏好设置和专注计时保存在本机。应用运行时在修改后同步，并定期检查其他设备的更新；也可按「立即同步」。待办详情关闭后提交本轮同步，同时编辑的笔记会保留冲突副本。
+笔记原文、图片、置顶、完成状态、删除和手动排序随待办同步。偏好设置和专注计时保存在本机。应用运行时会在修改后同步，并定期检查其他设备的更新。也可按「立即同步」。待办详情关闭后恢复同步，同时编辑的笔记会保留冲突副本。
 
-无需开发者会员即可运行 `./scripts/test.sh`。同步测试创建两份临时 SQLite 数据库，以本机测试服务模拟分页、并发写入和账户切换。使用已有的普通真机签名体验离线界面时，可运行 `./scripts/run-ios-device.sh`。
+### WebDAV
 
-连接真实 iCloud 时，两个 App target 使用同一开发团队与 CloudKit 容器 `iCloud.com.example.notchtodo`。在 Xcode 工程的 Build Settings 将 `NOTCHTODO_CLOUD_ENTITLEMENTS` 设为 `Config/NotchTodo.entitlements`（默认为空，便于免费本地测试），在 Signing & Capabilities 为两个 App 勾选该容器，并用同一 iCloud 账户登录两台测试设备。已配置团队的真机也可用 `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh` 构建。实时活动扩展沿用原签名。仓库的无签名构建脚本可用于离线开发。开发环境首次写入会使用 `TodoV1` 记录类型和 `payload` 资产字段，正式发版前需在 CloudKit Console 将验证过的 schema 部署到 Production。
+1. 填写服务器提供的完整 WebDAV **目录** URL，例如 `https://nas.example.com:8443/dav/todos/`。也可单独填写端口。用户名及密码按服务器要求填写，启用双重验证的服务通常使用应用专用密码。通过 HTTPS 保护传输中的凭据和笔记。
+2. 点击「测试连接」。应用会在已有目录内创建或复用 `NotchTodo-v1/`，用临时文件检查列举、写入、读回、条件更新和删除。需要支持强 ETag、`If-Match` 和 `If-None-Match` 的 WebDAV 服务。
+3. 测试通过后点击「保存配置」，再开启「同步待办」。密码保存在当前设备的钥匙串中。每台设备分别配置，连接测试只操作临时文件。
+
+在 macOS 上运行 `python3 scripts/test-webdav.py` 会启动只监听回环地址的临时 Apache WebDAV 服务，使用两份独立 SQLite 数据库验证实际 HTTP 同步。服务器和测试目录在结束后清理。WebDAV 使用普通应用签名，真机可用 `./scripts/run-ios-device.sh` 运行。
+
+### iCloud
+
+使用同一 iCloud 账户登录测试设备。设备切换 iCloud 账户会暂停该列表同步，重新登录原账户后可继续。`./scripts/test.sh` 可在本机模拟分页、并发写入和账户切换，无需开发者会员。
+
+连接真实 iCloud 时，两个 App target 使用同一开发团队与 CloudKit 容器 `iCloud.com.example.notchtodo`。在 Xcode 工程的 Build Settings 将 `NOTCHTODO_CLOUD_ENTITLEMENTS` 设为 `Config/NotchTodo.entitlements`（默认为空，便于免费本地测试），在 Signing & Capabilities 为两个 App 勾选该容器，并用同一 iCloud 账户登录两台测试设备。已配置团队的真机也可用 `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh` 构建。实时活动扩展沿用原签名。模拟器使用本地签名访问钥匙串，可直接测试 WebDAV。开发环境首次写入会使用 `TodoV1` 记录类型和 `payload` 资产字段，正式发版前需在 CloudKit Console 将验证过的 schema 部署到 Production。
 
 ## 结构
 

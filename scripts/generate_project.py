@@ -29,6 +29,8 @@ strings = obj('localizable-strings', f'isa = PBXVariantGroup; children = {refs(l
 version_config = obj('version-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>";')
 plists = [obj(name, f'isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/{name}; sourceTree = "<group>";')
           for name in ['macOS-Info.plist', 'iOS-Info.plist', 'LiveActivity-Info.plist', 'NotchTodo.entitlements']]
+info_translations = [obj(f'info-localization-{region}', f'isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "{region}"; path = "NotchTodo/Resources/{region}.lproj/InfoPlist.strings"; sourceTree = "<group>";') for region in regions]
+info_strings = obj('info-strings', f'isa = PBXVariantGroup; children = {refs(info_translations)}; name = InfoPlist.strings; sourceTree = "<group>";')
 markdown_package = obj('markdown-package', 'isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/LiYanan2004/MarkdownView.git"; requirement = { kind = revision; revision = bc8f5fbcb068426b7029da51522ff0124b66ac89; };')
 ios_platform_settings = ' IPHONEOS_DEPLOYMENT_TARGET = 17.0; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2";'
 
@@ -65,6 +67,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
             and (platform == 'macosx' or filename not in mac_sources)]
     resources = [obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};'),
                  obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};'),
+                 obj(name+'info-strings',f'isa = PBXBuildFile; fileRef = {info_strings};'),
                  obj(name+'localizations',f'isa = PBXBuildFile; fileRef = {strings};')]
     if platform == 'macosx':
         resources.append(obj(name+'mac-assets',f'isa = PBXBuildFile; fileRef = {mac_assets};'))
@@ -92,7 +95,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
 products.append(widget_product)
 targets.append(widget_target)
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
-mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,strings,version_config,*plists,pg])}; sourceTree = "<group>";')
+mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,strings,info_strings,version_config,*plists,pg])}; sourceTree = "<group>";')
 pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; NOTCHTODO_CLOUD_ENTITLEMENTS = ""; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 known_regions = refs([f'"{region}"' for region in regions] + ['Base'])

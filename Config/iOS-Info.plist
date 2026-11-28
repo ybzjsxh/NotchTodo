@@ -4,6 +4,10 @@
 <dict>
     <key>NotchTodoEntitlementsFile</key>
     <string>$(CODE_SIGN_ENTITLEMENTS)</string>
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Connect to the WebDAV server you select to sync your to-dos.</string>
     <key>NotchTodoCloudSigningAllowed</key>
     <string>$(CODE_SIGNING_ALLOWED)</string>
     <key>NSSupportsLiveActivities</key>

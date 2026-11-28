@@ -23,7 +23,7 @@ final class TodoCloudSync: ObservableObject {
 
     @Published private(set) var status = Status.waiting
     private weak var store: TodoStore?
-    private let service: TodoCloudService
+    private let injectedService: TodoCloudService?
     private var timer: Task<Void, Never>?
     private var worker: Task<Void, Never>?
     private var accountObserver: AnyCancellable?
@@ -31,12 +31,13 @@ final class TodoCloudSync: ObservableObject {
     private var again = false
     private var retryAfter = Date.distantPast
 
-    init(store: TodoStore, service: TodoCloudService = CloudKitTodos()) {
+    init(store: TodoStore, service: TodoCloudService? = nil) {
         self.store = store
-        self.service = service
+        self.injectedService = service
         accountObserver = NotificationCenter.default.publisher(for: .CKAccountChanged)
             .receive(on: DispatchQueue.main).sink { [weak self] _ in
                 Task { @MainActor in
+                    guard self?.store?.archive.provider == .iCloud else { return }
                     self?.stop()
                     self?.schedule()
                 }
@@ -97,7 +98,8 @@ final class TodoCloudSync: ObservableObject {
                 case TodoCloudError.signedOut: status = .signedOut
                 case TodoCloudError.differentAccount: status = .differentAccount
                 default:
-                    status = .failed(error.localizedDescription)
+                    status = .failed(WebDAVFailure.describe(error, in: AppSettings.shared.language))
+                    if case WebDAVFailure.conflict = error { delay = 1 }
                     if let ck = error as? CKError {
                         if ck.code == .serverRecordChanged { delay = 1 }
                         if let seconds = ck.retryAfterSeconds { retryAfter = Date().addingTimeInterval(seconds) }
@@ -111,14 +113,20 @@ final class TodoCloudSync: ObservableObject {
     }
 
     func synchronize(_ store: TodoStore) async throws {
+        let service: TodoCloudService
+        if let injectedService { service = injectedService }
+        else if store.archive.provider == .webDAV {
+            guard let endpoint = store.archive.webDAV else { throw WebDAVFailure.address }
+            service = try WebDAVTodos(endpoint: endpoint, password: endpoint.password())
+        } else { service = CloudKitTodos() }
         let account = try await service.account()
         try Task.checkCancellation()
-        if let state = store.archive.cloud {
-            guard state.account == account else { throw TodoCloudError.differentAccount }
-        } else {
+        if let state = store.archive.cloud, state.account != account { throw TodoCloudError.differentAccount }
+        let needsOrder = store.items.contains { $0.cloudOrder == nil }
+        if store.archive.cloud == nil || needsOrder {
             var next = store.archive
-            next.cloud = TodoCloudState(account: account)
-            next.prepareCloudOrder()
+            if next.cloud == nil { next.cloud = TodoCloudState(account: account) }
+            if needsOrder { next.prepareCloudOrder() }
             try store.persistCloud(next)
         }
 
@@ -173,6 +181,9 @@ final class TodoCloudSync: ObservableObject {
             do {
                 fields = try await service.save(item, fields: store.archive.cloud?.records[key]?.systemFields,
                                                 for: account, from: store.repository)
+            } catch WebDAVFailure.conflict {
+                firstRecordError = firstRecordError ?? WebDAVFailure.conflict
+                continue
             } catch let error as CKError where [.limitExceeded, .assetFileNotFound, .serverRecordChanged].contains(error.code) {
                 // One oversized or contested record should not block other pending tasks.
                 firstRecordError = firstRecordError ?? error

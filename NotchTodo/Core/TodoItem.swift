@@ -82,4 +82,10 @@ struct TodoArchive: Codable {
     var focus: TodoFocus?
     var cloud: TodoCloudState?
     var cloudEnabled: Bool?
+    var syncProvider: TodoSyncProvider?
+    var webDAV: WebDAVEndpoint?
+    var inactiveCloudStates: [String: TodoCloudState]?
+
+    var provider: TodoSyncProvider { syncProvider ?? .iCloud }
+    var destinationKey: String? { provider == .iCloud ? "iCloud" : webDAV?.identity }
 }

@@ -79,3 +79,11 @@ TodoNotch 的路径是 EventKit → Apple Reminders → 用户的 iCloud 提醒�
 4. 体验完善：快捷键自定义、开机启动、排序、无障碍、深浅色、导入导出；按实际需要增加提醒与专注计时。
 
 本轮交付为调研与选型依据，尚无可运行 Swift App。没有直接复制同类 App 源码进工程。
+
+## WebDAV 配置与连接验证（2026-11-28）
+
+| 项目 | 已有实现 | NotchTodo 的选择 |
+| --- | --- | --- |
+| [Joplin 同步配置](https://github.com/laurent22/joplin/blob/dev/packages/lib/models/settings/builtInMetadata.ts) | WebDAV 同步目标按 URL、用户名、密码配置，密码标记为安全设置。 | 在同步服务选择器中切换 iCloud 和 WebDAV。URL 保留协议和路径，支持内嵌或单独设置端口，凭据按服务地址和用户名保存在系统钥匙串。 |
+| [Zotero 设置说明](https://github.com/zotero/zotero-docs/blob/main/content/preferences/sync.md) | 在用户提供的 URL 下使用专用子目录，提供 Verify Server 按钮。 | 在所选目录下使用 `NotchTodo-v1/`，用「测试连接」反馈本机到服务器的实际结果。 |
+| [Remotely Save WebDAV 实现](https://github.com/remotely-save/remotely-save/blob/master/src/fsWebdav.ts) | 支持自建地址和认证，检查同步目录后测试文件操作。 | 用临时文件测试读写、删除及条件请求。服务器须拒绝过期版本写入，才能保证两个设备不会互相覆盖未合并的修改。 |

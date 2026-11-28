@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
         try checkCurrentTask(at: root.appendingPathComponent("focus.sqlite"))
         try checkImages(at: root.appendingPathComponent("images.sqlite"))
         try await checkCloudSync(in: root)
+        try await checkWebDAV(in: root)
         checkActivity()
         checkLocalization(at: root.appendingPathComponent("examples.sqlite"))
         let store = TodoStore(url: url)

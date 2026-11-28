@@ -150,6 +150,24 @@ final class TodoStore: ObservableObject {
         _ = add(title: language.text("examples.goalTitle"), notes: language.text("examples.goalNotes"))
         _ = add(title: language.text("examples.mathTitle"), notes: language.text("examples.mathNotes"))
     }
+    @discardableResult
+    func configureSync(provider: TodoSyncProvider, endpoint: WebDAVEndpoint?) -> Bool {
+        var next = archive
+        next.syncProvider = provider
+        next.webDAV = endpoint
+        if next.destinationKey != archive.destinationKey {
+            var inactive = archive.inactiveCloudStates ?? [:]
+            if let key = archive.destinationKey, let state = archive.cloud { inactive[key] = state }
+            next.cloud = next.destinationKey.flatMap { inactive.removeValue(forKey: $0) }
+            next.inactiveCloudStates = inactive
+            next.cloudEnabled = false
+        }
+        guard commitArchive(next) else { return false }
+        cloudSync.stop()
+        cloudSync.schedule()
+        return true
+    }
+
     func setCloudEnabled(_ enabled: Bool) {
         var next = archive
         next.cloudEnabled = enabled
