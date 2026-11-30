@@ -121,6 +121,8 @@
 "settings.notchShadow" = "启用刘海窗口阴影";
 "settings.scaleNotchCorners" = "圆角随刘海展开缩放";
 "settings.simpleNotchClose" = "使用更简单的收起动画";
+"settings.simpleNotchCloseHelp" = "需先打开「平滑展开与收起动画」。";
+"settings.simpleNotchReduceMotion" = "系统「减少动态效果」已开启，此项暂不可用，系统设置优先生效。";
 "settings.notchAppearance" = "刘海外观";
 "settings.notchWidth" = "刘海宽度";
 "settings.customPhysicalWidth" = "自定义实体刘海宽度";

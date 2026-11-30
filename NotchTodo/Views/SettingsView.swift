@@ -11,6 +11,7 @@ struct SettingsView: View {
     #if os(macOS)
     private enum Pane { case general, appearance, typography }
     @State private var pane = Pane.general
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
     var showsDone = false
     var body: some View {
@@ -22,15 +23,8 @@ struct SettingsView: View {
                 if showsDone { Button(language.text("action.done")) { dismiss() }.keyboardShortcut(.defaultAction) }
             }.padding(24)
             #if os(macOS)
-            Picker(language.text("settings.title"), selection: $pane) {
-                Text(language.text("settings.general")).tag(Pane.general)
-                Text(language.text("settings.appearance")).tag(Pane.appearance)
-                Text(language.text("settings.typography")).tag(Pane.typography)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 320)
-            .padding(.bottom, 12)
+            paneTabs(language: language)
+                .padding(.bottom, 12)
             // Keep the forms mounted so switching panes preserves their scroll and heatmap state.
             ZStack {
                 generalForm
@@ -68,6 +62,59 @@ struct SettingsView: View {
         }
     }
 
+    #if os(macOS)
+    // SwiftUI's segmented style only renders the title of each option, so the icon-over-label
+    // tab bar is built by hand to keep the pane switcher readable at a glance.
+    private struct PaneTab {
+        let pane: Pane
+        let icon: String
+        let title: String
+    }
+
+    private func paneTabs(language: AppLanguage) -> some View {
+        let tabs = [
+            PaneTab(pane: .general, icon: "gearshape", title: language.text("settings.general")),
+            PaneTab(pane: .appearance, icon: "paintbrush", title: language.text("settings.appearance")),
+            PaneTab(pane: .typography, icon: "textformat.size", title: language.text("settings.typography")),
+        ]
+        // Tabs share one fixed width, so the selection highlight can be a single pill that
+        // slides between them instead of a background that fades in place.
+        let tabWidth: CGFloat = 96
+        let spacing: CGFloat = 12
+        let selection = tabs.firstIndex { $0.pane == pane } ?? 0
+        return ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(settings.accent.color.opacity(0.14))
+                .frame(width: tabWidth, height: 54)
+                .offset(x: CGFloat(selection) * (tabWidth + spacing))
+            HStack(spacing: spacing) {
+                ForEach(tabs.indices, id: \.self) { index in
+                    let tab = tabs[index]
+                    let isSelected = index == selection
+                    Button {
+                        guard !isSelected else { return }
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { pane = tab.pane }
+                    } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 20, weight: .regular))
+                                .frame(width: 26, height: 22)
+                            Text(tab.title).font(.system(size: 12))
+                        }
+                        .foregroundStyle(isSelected ? settings.accent.color : Color.secondary)
+                        .frame(width: tabWidth, height: 54)
+                        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tab.title)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+    #endif
+
     private var generalForm: some View {
         let language = settings.language
         return Form {
@@ -89,12 +136,15 @@ struct SettingsView: View {
             #endif
             #if os(macOS)
             Section {
-                Toggle(language.text("settings.showMenuBarIcon"), isOn: $settings.showsMenuBarIcon)
+                Toggle(isOn: $settings.showsMenuBarIcon) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(language.text("settings.showMenuBarIcon"))
+                        Text(language.text("settings.menuBarHelp"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             } header: {
                 Text(language.text("settings.menuBar"))
-            } footer: {
-                Text(language.text("settings.menuBarHelp"))
-                    .font(.caption).foregroundStyle(.secondary)
             }
             Section(language.text("settings.notch")) {
                 Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
@@ -219,12 +269,25 @@ private struct NotchAppearanceSettings: View {
     var body: some View {
         let language = settings.language
         let canAdjustCollapsed = !widths.hasPhysicalNotch || settings.notchWidths.customPhysicalWidth
-        Section(language.text("settings.notchAppearance")) {
+        Section {
             Toggle(language.text("settings.showsNotchSettings"), isOn: $settings.showsNotchSettings)
             Toggle(language.text("settings.notchShadow"), isOn: $settings.notchShadowEnabled)
             Toggle(language.text("settings.scaleNotchCorners"), isOn: $settings.scalesNotchCorners)
-            Toggle(language.text("settings.simpleNotchClose"), isOn: $settings.usesSimpleNotchClose)
-                .disabled(!settings.animationsEnabled || reduceMotion)
+            Toggle(isOn: $settings.usesSimpleNotchClose) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(language.text("settings.simpleNotchClose"))
+                    if reduceMotion {
+                        Text(language.text("settings.simpleNotchReduceMotion"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else if !settings.animationsEnabled {
+                        Text(language.text("settings.simpleNotchCloseHelp"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .disabled(!settings.animationsEnabled || reduceMotion)
+        } header: {
+            Text(language.text("settings.notchAppearance"))
         }
         Section(language.text("settings.notchWidth")) {
             Toggle(language.text("settings.customPhysicalWidth"), isOn: $settings.notchWidths.customPhysicalWidth)

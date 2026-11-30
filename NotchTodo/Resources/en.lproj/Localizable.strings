@@ -121,6 +121,8 @@
 "settings.notchShadow" = "Enable notch window shadow";
 "settings.scaleNotchCorners" = "Scale notch corner radius";
 "settings.simpleNotchClose" = "Use a simpler closing animation";
+"settings.simpleNotchCloseHelp" = "Requires the smooth expand and collapse animation to be on.";
+"settings.simpleNotchReduceMotion" = "Unavailable while the system Reduce Motion setting is on; the system setting takes precedence.";
 "settings.notchAppearance" = "Notch Appearance";
 "settings.notchWidth" = "Notch Width";
 "settings.customPhysicalWidth" = "Customize physical notch width";
