@@ -83,7 +83,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
         settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
         if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_FILE = "Config/macOS-Info.plist"; INFOPLIST_KEY_LSUIElement = YES;'
-        else: settings+=ios_platform_settings+' INFOPLIST_FILE = "Config/iOS-Info.plist"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
+        else: settings+=ios_platform_settings+' INFOPLIST_FILE = "Config/iOS-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "NotchTodo"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
         configs.append(obj(name+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {version_config}; buildSettings = {{ {settings} }};'))
     cl=obj(name+'config',f'isa = XCConfigurationList; buildConfigurations = {refs(configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
     phases = [sp, fp, rp]
