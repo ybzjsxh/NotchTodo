@@ -6,6 +6,8 @@ import AppKit
 struct SettingsView: View {
     @ObservedObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
     #if os(macOS)
@@ -14,6 +16,15 @@ struct SettingsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
     var showsDone = false
+
+    /// Settings applies `AppStyle` to its own body, and a modifier's environment only reaches the
+    /// views inside it — never this struct's own `@Environment` reads. Resolving the palette from
+    /// the settings keeps the pane tint, swatches and preview live while the color is picked.
+    private var palette: AccentPalette {
+        settings.accent.palette(for: settings.appearance.scheme ?? systemScheme,
+                                increasedContrast: contrast == .increased)
+    }
+
     var body: some View {
         let language = settings.language
         VStack(spacing: 0) {
@@ -84,7 +95,7 @@ struct SettingsView: View {
         let selection = tabs.firstIndex { $0.pane == pane } ?? 0
         return ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(settings.accent.color.opacity(0.14))
+                .fill(palette.fill.opacity(0.14))
                 .frame(width: tabWidth, height: 54)
                 .offset(x: CGFloat(selection) * (tabWidth + spacing))
             HStack(spacing: spacing) {
@@ -101,7 +112,7 @@ struct SettingsView: View {
                                 .frame(width: 26, height: 22)
                             Text(tab.title).font(.system(size: 12))
                         }
-                        .foregroundStyle(isSelected ? settings.accent.color : Color.secondary)
+                        .foregroundStyle(isSelected ? palette.ink : Color.secondary)
                         .frame(width: tabWidth, height: 54)
                         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
@@ -180,7 +191,7 @@ struct SettingsView: View {
 
     private var activitySection: some View {
         Section {
-            TodoActivityHeatmap(items: store.items, accent: settings.accent.color)
+            TodoActivityHeatmap(items: store.items, accent: palette.fill)
         } header: {
             Text(settings.language.text("settings.activity"))
         }
@@ -207,7 +218,7 @@ struct SettingsView: View {
                 ForEach(AccentTheme.presets) { theme in
                     Button { settings.accent = theme } label: {
                         Circle().fill(theme.color).frame(width: 30, height: 30)
-                            .overlay { if settings.accent == theme { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.black) } }
+                            .overlay { if settings.accent == theme { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(theme.onFill) } }
                     }.buttonStyle(.plain).accessibilityLabel(theme.title(in: language))
                         .accessibilityAddTraits(settings.accent == theme ? .isSelected : [])
                 }
@@ -215,7 +226,7 @@ struct SettingsView: View {
             CustomAccentField(settings: settings, language: language)
             Label(language.text("settings.accentPreview"), systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.primary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(settings.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+                .background(palette.fill.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
         }
     }
 

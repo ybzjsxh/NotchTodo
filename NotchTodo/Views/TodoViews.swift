@@ -44,6 +44,7 @@ struct TodoListView: View {
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.appLanguage) private var language
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accentPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var compact = false
     var onOpenSettings: (() -> Void)?
@@ -113,11 +114,11 @@ struct TodoListView: View {
                 LazyVStack(spacing: rowSpacing) {
                     if items.isEmpty {
                         VStack(spacing: 12) {
-                            Image(systemName: showCompleted ? "checkmark.seal" : "leaf").font(.system(size: 30, weight: .light)).foregroundStyle(Theme.accent)
+                            Image(systemName: showCompleted ? "checkmark.seal" : "leaf").font(.system(size: 30, weight: .light)).foregroundStyle(palette.ink)
                             Text(emptyTitle).font(.headline)
                             Text(language.text("list.emptyHint")).font(.caption).foregroundStyle(.secondary)
                             if store.active.isEmpty {
-                                Button(language.text("list.loadExamples")) { store.addExamples(in: language) }.font(.caption).tint(Theme.accent)
+                                Button(language.text("list.loadExamples")) { store.addExamples(in: language) }.font(.caption).tint(palette.ink)
                             }
                         }.frame(maxWidth: .infinity).padding(.vertical, compact ? 22 : 65)
                     }
@@ -131,11 +132,11 @@ struct TodoListView: View {
                                 let status = language.text(paused ? "focus.paused" : "focus.active")
                                 Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
                                     .font(.caption)
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(palette.ink)
                                     .help(status)
                                     .accessibilityLabel(status)
                             }
-                            if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Theme.accent) }
+                            if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(palette.ink) }
                             Menu {
                                 Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
                                 if !item.isCompleted && (store.currentTask?.id != item.id || store.isCurrentTaskPaused) {
@@ -193,7 +194,7 @@ struct TodoListView: View {
                     let height: CGFloat = 2
                     let y = target.edge == .top ? target.frame.minY - rowSpacing / 2 : target.frame.maxY + rowSpacing / 2
                     Capsule()
-                        .fill(Theme.accent)
+                        .fill(palette.ink)
                         .frame(width: target.frame.width, height: height)
                         .position(x: target.frame.midX, y: min(max(y, height / 2), listSize.height - height / 2))
                         .allowsHitTesting(false)
@@ -235,7 +236,7 @@ struct TodoListView: View {
             .onChange(of: drag?.id) { setRevealedAction(nil) }
             .opacity(surroundingOpacity)
             HStack {
-                Circle().fill(Theme.accent).frame(width: 5, height: 5)
+                Circle().fill(palette.fill).frame(width: 5, height: 5)
                 Text(language.text("list.localStorage")).font(.system(size: 10))
                 Spacer()
                 Text(compact ? language.text("list.compactFooter") : language.text("list.offlineFooter")).font(.system(size: 10))
@@ -289,11 +290,11 @@ struct TodoListView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(palette.ink)
                     .accessibilityLabel(language.text(paused ? "focus.paused" : "focus.active"))
                 Text(task.title).fontWeight(.semibold).lineLimit(1)
                 Spacer(minLength: 0)
-                FocusElapsedText(focus: focus, isVisible: true).foregroundStyle(Theme.accent)
+                FocusElapsedText(focus: focus, isVisible: true).foregroundStyle(palette.ink)
             }
             HStack(spacing: 8) {
                 Button(language.text("action.done"), systemImage: "checkmark") { store.toggle(task) }
@@ -314,21 +315,21 @@ struct TodoListView: View {
     private var quickAdd: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
         return HStack(spacing: 10) {
-            Image(systemName: "plus").foregroundStyle(Theme.accent)
+            Image(systemName: "plus").foregroundStyle(palette.ink)
             TextField(language.text("list.quickAdd"), text: $newTitle)
                 .textFieldStyle(.plain)
                 .focused($adding)
                 .onSubmit(add)
             Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3) }
-                .buttonStyle(.plain).symbolRenderingMode(.palette).foregroundStyle(.white, Theme.accent)
+                .buttonStyle(.plain).symbolRenderingMode(.palette).foregroundStyle(palette.onFill, palette.fill)
                 .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityLabel(language.text("list.add"))
         }
         .padding(14)
         .background(Theme.surface(for: colorScheme), in: shape)
-        .background(Theme.accent.opacity(adding ? (colorScheme == .dark ? 0.10 : 0.16) : 0), in: shape)
+        .background(palette.fill.opacity(adding ? (colorScheme == .dark ? 0.10 : 0.16) : 0), in: shape)
         .overlay {
-            shape.strokeBorder(Theme.accent.opacity(adding ? 0.85 : 0), lineWidth: 1.5)
+            shape.strokeBorder(palette.ink.opacity(adding ? 0.85 : 0), lineWidth: 1.5)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -345,7 +346,7 @@ struct TodoListView: View {
         let symbol = Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
             .font(.system(size: 20, weight: .light))
             .symbolRenderingMode(.palette)
-            .foregroundStyle(item.isCompleted ? .white : .gray, Theme.accent)
+            .foregroundStyle(item.isCompleted ? palette.onFill : .gray, palette.fill)
         let label = item.isCompleted ? language.text("list.markIncomplete") : language.text("list.markComplete")
         #if os(iOS)
         symbol
@@ -545,8 +546,8 @@ struct TodoListView: View {
                 Text(title)
                 Text("\(count)").font(.system(size: 10, weight: .semibold, design: .monospaced)).padding(.horizontal, 6).padding(.vertical, 3).background(Color.white.opacity(0.08), in: Capsule())
             }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 8)
-                .foregroundStyle(showCompleted == completed ? (colorScheme == .dark ? Theme.accent : Color.primary) : Color.gray)
-                .background(showCompleted == completed ? Theme.accent.opacity(0.09) : .clear, in: Capsule())
+                .foregroundStyle(showCompleted == completed ? palette.ink : Color.gray)
+                .background(showCompleted == completed ? palette.fill.opacity(0.09) : .clear, in: Capsule())
                 .contentShape(Capsule())
         }.buttonStyle(.plain)
     }
@@ -725,6 +726,7 @@ struct TodoEditor: View {
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.appLanguage) private var language
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accentPalette) private var palette
     @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .body) private var noteScale = 1.0
     @State var item: TodoItem
@@ -779,7 +781,7 @@ struct TodoEditor: View {
                 .accessibilityLabel(language.text("editor.previewOptions"))
                 Button(action: switchMode) { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
                     .disabled(pendingImagePastes > 0)
-                Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
+                Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(palette.fill).foregroundStyle(palette.onFill)
                     .disabled(imagesInProgress || item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             TextField(language.text("editor.placeholder"), text: $item.title)

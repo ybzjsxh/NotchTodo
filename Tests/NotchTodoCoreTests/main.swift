@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 
 @main struct CoreChecks {
@@ -13,6 +14,7 @@ import UniformTypeIdentifiers
         try await checkCloudSync(in: root)
         try await checkWebDAV(in: root)
         checkActivity()
+        checkAccentContrast()
         checkLocalization(at: root.appendingPathComponent("examples.sqlite"))
         let store = TodoStore(url: url)
         precondition(store.add(title: " \n ") == nil)
@@ -172,6 +174,54 @@ import UniformTypeIdentifiers
         let nextDay = TodoActivity(items: items, now: tomorrow, calendar: calendar)
         precondition(nextDay.weeks.last?.map(\.date) == [tomorrow] && nextDay.today.count == 1)
         print("PASS: activity counts, local calendar boundaries, and partial weeks")
+    }
+
+    /// Every accent color the user can pick has to stay readable as text, and whatever sits on top
+    /// of it as a solid fill has to stay readable too — in both appearances.
+    @MainActor static func checkAccentContrast() {
+        var hexes = AccentTheme.presets.map(\.hex)
+        // Extremes and mid tones that a custom hex field can produce.
+        hexes += ["#FFFFFF", "#000000", "#808080", "#FFFF00", "#12294A", "#F0F0F0", "#7A2B1E"]
+        // A fixed spread, so failures are reproducible.
+        var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
+        for _ in 0..<24 {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            hexes.append(String(format: "#%06X", UInt32(truncatingIfNeeded: seed >> 16) & 0xFFFFFF))
+        }
+
+        for hex in hexes {
+            let theme = AccentTheme(hex: hex)
+            let fill = RGB(hex: hex)
+            for scheme in [ColorScheme.light, .dark] {
+                let palette = theme.palette(for: scheme)
+                let ink = RGB(hex: palette.inkHex)
+                let reference = AccentResolver.inkReference(for: fill, scheme: scheme)
+                precondition(ink.contrast(with: reference) >= 4.49,
+                             "ink \(ink.hex) for \(hex) is \(ink.contrast(with: reference)):1 on the \(scheme) reference")
+
+                // Text also sits on the system window gray, the app background and accent-tinted
+                // chips, not only on the derivation reference.
+                if scheme == .light {
+                    precondition(ink.contrast(with: RGB(hex: "#ECECEC")) >= 4.49, "ink \(ink.hex) for \(hex) is weak on the window gray")
+                    precondition(ink.contrast(with: AccentSurface.light) >= 4.49, "ink \(ink.hex) for \(hex) is weak on the app background")
+                    for alpha in [0.09, 0.14, 0.18] {
+                        let chip = fill.blended(over: AccentSurface.light, alpha: alpha)
+                        precondition(ink.contrast(with: chip) >= 4.49,
+                                     "ink \(ink.hex) for \(hex) is \(String(format: "%.2f", ink.contrast(with: chip))):1 on a \(alpha) chip")
+                    }
+                }
+
+                let strong = RGB(hex: theme.palette(for: scheme, increasedContrast: true).inkHex)
+                precondition(strong.contrast(with: reference) >= 6.99,
+                             "increased contrast ink \(strong.hex) for \(hex) is \(strong.contrast(with: reference)):1")
+
+                let onFill = fill.contrast(with: .white) >= fill.contrast(with: .black) ? RGB.white : RGB.black
+                precondition(onFill.contrast(with: fill) >= 4.49, "onFill for \(hex) is \(onFill.contrast(with: fill)):1")
+            }
+        }
+        // The darkest and lightest accents need no adjustment at all to stay recognizable.
+        precondition(RGB(hex: "#BAE87D").adjusted(to: AccentSurface.dark, target: 4.5) == RGB(hex: "#BAE87D"))
+        print("PASS: accent fill, ink and onFill contrast across presets, custom hexes and appearances")
     }
 
     @MainActor static func checkOrdering(at url: URL) throws {

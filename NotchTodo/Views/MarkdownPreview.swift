@@ -72,14 +72,18 @@ private struct MarkdownWebView: NSViewRepresentable {
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
     func makeNSView(context: Context) -> WKWebView {
         context.coordinator.loadImage = imageLoader.data
-        return context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex)
+        return context.coordinator.makeView(
+            source: source, dark: colorScheme == .dark,
+            accent: settings.accent.palette(for: colorScheme).inkHex)
     }
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.loadImage = imageLoader.data
         context.coordinator.onImageOpen = onImageOpen
         context.coordinator.onChecklistChange = onChecklistChange
-        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex,
-                                   checklist: checklist, typography: typography, scale: scale)
+        context.coordinator.update(
+            source, isActive: isActive, dark: colorScheme == .dark,
+            accent: settings.accent.palette(for: colorScheme).inkHex,
+            checklist: checklist, typography: typography, scale: scale)
     }
 }
 #else
@@ -98,14 +102,18 @@ private struct MarkdownWebView: UIViewRepresentable {
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator(onError: onError) }
     func makeUIView(context: Context) -> WKWebView {
         context.coordinator.loadImage = imageLoader.data
-        return context.coordinator.makeView(source: source, dark: colorScheme == .dark, accent: settings.accent.hex)
+        return context.coordinator.makeView(
+            source: source, dark: colorScheme == .dark,
+            accent: settings.accent.palette(for: colorScheme).inkHex)
     }
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.loadImage = imageLoader.data
         context.coordinator.onImageOpen = onImageOpen
         context.coordinator.onChecklistChange = onChecklistChange
-        context.coordinator.update(source, isActive: isActive, dark: colorScheme == .dark, accent: settings.accent.hex,
-                                   checklist: checklist, typography: typography, scale: scale)
+        context.coordinator.update(
+            source, isActive: isActive, dark: colorScheme == .dark,
+            accent: settings.accent.palette(for: colorScheme).inkHex,
+            checklist: checklist, typography: typography, scale: scale)
     }
 }
 #endif

@@ -184,11 +184,17 @@ final class AppSettings: ObservableObject {
 struct AppStyle: ViewModifier {
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
-        content.preferredColorScheme(settings.appearance.scheme)
-            .environment(\.colorScheme, settings.appearance.scheme ?? systemScheme)
+        let scheme = settings.appearance.scheme ?? systemScheme
+        let palette = settings.accent.palette(for: scheme, increasedContrast: contrast == .increased)
+        // Tint colors control labels as well as fills, so it takes the readable ink rather than the
+        // raw accent; filled controls pick their own foreground from the palette.
+        return content.preferredColorScheme(settings.appearance.scheme)
+            .environment(\.colorScheme, scheme)
             .environment(\.appLanguage, settings.language)
             .environment(\.locale, settings.language.locale)
-            .tint(settings.accent.color)
+            .environment(\.accentPalette, palette)
+            .tint(palette.ink)
     }
 }
