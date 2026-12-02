@@ -276,42 +276,16 @@ private struct CustomAccentField: View {
 
     var body: some View {
         Group {
-            LabeledContent(language.text("settings.customColor")) {
-                HStack(spacing: 8) {
-                    HStack(spacing: 2) {
-                        Text("#")
-                            .font(.body.monospaced())
-                            .foregroundStyle(.secondary)
-                        TextField("", text: $text, prompt: Text(verbatim: "RRGGBB").monospaced())
-                            .textFieldStyle(.plain)
-                            .font(.body.monospaced())
-                            .multilineTextAlignment(.leading)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.characters)
-                            .keyboardType(.asciiCapable)
-                            #endif
-                            .focused($isFocused)
-                            .onSubmit(apply)
-                            .accessibilityLabel(language.text("settings.customColor"))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .frame(width: 120)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1)
-                    )
-                    Circle()
-                        .fill(candidate?.color ?? settings.accent.color)
-                        .frame(width: 16, height: 16)
-                        .overlay(Circle().strokeBorder(.secondary.opacity(0.35), lineWidth: 1))
-                        .opacity(candidate == nil ? 0.35 : 1)
-                        .accessibilityHidden(true)
-                    Button(language.text("settings.customColorApply"), action: apply)
-                        .disabled(candidate == nil || isActive)
-                }
+            #if os(iOS)
+            // Side by side leaves too little room on a phone: the apply button was squeezed into a
+            // one-character-wide column and wrapped vertically. Stack the label instead.
+            VStack(alignment: .leading, spacing: 8) {
+                Text(language.text("settings.customColor"))
+                editor
             }
+            #else
+            LabeledContent(language.text("settings.customColor")) { editor }
+            #endif
             if showsError {
                 Text(language.text("settings.customColorInvalid"))
                     .font(.caption).foregroundStyle(.red)
@@ -333,6 +307,51 @@ private struct CustomAccentField: View {
         settings.accent = candidate
         text = Self.digits(candidate.hex)
         isFocused = false
+    }
+
+    /// Hex field, swatch and apply button. The field may shrink so the button keeps its label on
+    /// one line instead of wrapping.
+    private var editor: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                Text("#")
+                    .font(.body.monospaced())
+                    .foregroundStyle(.secondary)
+                TextField("", text: $text, prompt: Text(verbatim: "RRGGBB").monospaced())
+                    .textFieldStyle(.plain)
+                    .font(.body.monospaced())
+                    .multilineTextAlignment(.leading)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.characters)
+                    .keyboardType(.asciiCapable)
+                    #endif
+                    .focused($isFocused)
+                    .onSubmit(apply)
+                    .accessibilityLabel(language.text("settings.customColor"))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            #if os(iOS)
+            .frame(minWidth: 78, maxWidth: .infinity)
+            #else
+            .frame(width: 120)
+            #endif
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1)
+            )
+            Circle()
+                .fill(candidate?.color ?? settings.accent.color)
+                .frame(width: 16, height: 16)
+                .overlay(Circle().strokeBorder(.secondary.opacity(0.35), lineWidth: 1))
+                .opacity(candidate == nil ? 0.35 : 1)
+                .accessibilityHidden(true)
+            Button(language.text("settings.customColorApply"), action: apply)
+                .lineLimit(1)
+                .fixedSize()
+                .disabled(candidate == nil || isActive)
+        }
     }
 
     private static func digits(_ hex: String) -> String {
