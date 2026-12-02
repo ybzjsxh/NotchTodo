@@ -39,6 +39,15 @@ private struct TodoRowFrames: PreferenceKey {
     }
 }
 
+/// Both filter tabs carry their own count, so the selection pill follows measured widths
+/// instead of a fixed step. Keyed by the tab's completion state.
+private struct TodoFilterFrames: PreferenceKey {
+    static let defaultValue: [Bool: CGRect] = [:]
+    static func reduce(value: inout [Bool: CGRect], nextValue: () -> [Bool: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
 struct TodoListView: View {
     @EnvironmentObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
@@ -59,6 +68,7 @@ struct TodoListView: View {
     @State private var listSize: CGSize = .zero
     @State private var revealedAction: (id: UUID, action: TodoSwipeAction)?
     @State private var liveSwipe: TodoRowSwipe?
+    @State private var filterFrames: [Bool: CGRect] = [:]
     #if os(iOS)
     /// Last moment a row was dragged sideways. A release right after this is the end of
     /// a swipe, not a tap, even if the gesture was restarted mid-swipe and lost its travel.
@@ -68,16 +78,16 @@ struct TodoListView: View {
     @FocusState private var adding: Bool
     @Namespace private var contentSpace
     private let listSpace = "todo-list"
+    private let filterSpace = "todo-filter"
     private let rowSpacing: CGFloat = 8
     private let reorderHandleWidth: CGFloat = 32
     private var surroundingOpacity: Double { adding ? 0.68 : 1 }
 
-    private var visible: [TodoItem] {
-        store.active.filter { $0.isCompleted == showCompleted &&
+    private func items(completed: Bool) -> [TodoItem] {
+        store.active.filter { $0.isCompleted == completed &&
             (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.notes.localizedCaseInsensitiveContains(query)) }
     }
     var body: some View {
-        let items = visible
         VStack(alignment: .leading, spacing: compact ? 14 : 24) {
             if !compact {
                 HStack(alignment: .top) {
@@ -101,6 +111,36 @@ struct TodoListView: View {
                 Spacer()
                 if compact { Text(language.text("list.today")).font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(2).foregroundStyle(.secondary) }
             }
+            // One pill slides between the tabs, the same way the settings pane switcher does.
+            // The tabs are measured because each carries its own count and therefore its own width.
+            .background(alignment: .topLeading) {
+                Capsule()
+                    .fill(palette.fill.opacity(0.09))
+                    .frame(width: filterFrames[showCompleted]?.width ?? 0,
+                           height: filterFrames[showCompleted]?.height ?? 0)
+                    .offset(x: filterFrames[showCompleted]?.minX ?? 0,
+                            y: filterFrames[showCompleted]?.minY ?? 0)
+                    .animation(slideAnimation, value: showCompleted)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .coordinateSpace(name: filterSpace)
+            .onPreferenceChange(TodoFilterFrames.self) { filterFrames = $0 }
+            #if os(macOS)
+            // The tab bar takes the same swipe as the list's blank space, so the pages can
+            // be turned from either end.
+            .background {
+                TodoSwipeMonitor(
+                    rowAt: { _ in nil },
+                    onSwipe: { _, _ in },
+                    onClick: { _ in },
+                    onVerticalScroll: {},
+                    onPageSwipe: { swipePage($0) }
+                )
+            }
+            #else
+            .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { swipePage($0.translation) })
+            #endif
             .opacity(surroundingOpacity)
             quickAdd
             if !compact {
@@ -110,131 +150,21 @@ struct TodoListView: View {
                 }.font(.callout).padding(.horizontal, 4)
                     .opacity(surroundingOpacity)
             }
-            ScrollView {
-                LazyVStack(spacing: rowSpacing) {
-                    if items.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: showCompleted ? "checkmark.seal" : "leaf").font(.system(size: 30, weight: .light)).foregroundStyle(palette.ink)
-                            Text(emptyTitle).font(.headline)
-                            Text(language.text("list.emptyHint")).font(.caption).foregroundStyle(.secondary)
-                            if store.active.isEmpty {
-                                Button(language.text("list.loadExamples")) { store.addExamples(in: language) }.font(.caption).tint(palette.ink)
-                            }
-                        }.frame(maxWidth: .infinity).padding(.vertical, compact ? 22 : 65)
-                    }
-                    ForEach(items) { item in
-                        let isDragging = drag?.id == item.id
-                        HStack(spacing: 12) {
-                            completionControl(for: item)
-                            titleControl(for: item)
-                            if store.currentTask?.id == item.id {
-                                let paused = store.isCurrentTaskPaused
-                                let status = language.text(paused ? "focus.paused" : "focus.active")
-                                Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(palette.ink)
-                                    .help(status)
-                                    .accessibilityLabel(status)
-                            }
-                            if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(palette.ink) }
-                            Menu {
-                                Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
-                                if !item.isCompleted && (store.currentTask?.id != item.id || store.isCurrentTaskPaused) {
-                                    Button(language.text(store.currentTask?.id == item.id ? "focus.resume" : "focus.start"), systemImage: "play.fill") {
-                                        store.startTask(item.id)
-                                    }
-                                }
-                                Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
-                                Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
-                            } label: { Image(systemName: "ellipsis").frame(width: 20, height: 20) }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
-                            .tint(.primary)
-                            .fixedSize()
-                            .accessibilityLabel(language.text("list.actions"))
-                        }
-                        .frame(minHeight: 24)
-                        .padding([.vertical, .trailing], compact ? 12 : 16)
-                        .padding(.leading, reorderHandleWidth + 8)
-                        .background(Theme.surface(for: colorScheme))
-                        .overlay(alignment: .leading) {
-                            reorderHandle(for: item)
-                        }
-                        #if os(macOS)
-                        .background(Theme.background(for: colorScheme))
-                        #else
-                        .background {
-                            if isDragging {
-                                RoundedRectangle(cornerRadius: 14).fill(Theme.background(for: colorScheme))
-                            }
-                        }
-                        #endif
-                        .modifier(swipeActions(for: item))
-                        #if os(iOS)
-                        .simultaneousGesture(swipeGesture(for: item))
-                        #endif
-                        .compositingGroup()
-                        .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
-                        .opacity(isDragging ? 0.72 : 1)
-                        .offset(isDragging ? drag?.translation ?? .zero : .zero)
-                        .zIndex(isDragging ? 1 : 0)
-                        .background {
-                            GeometryReader { geometry in
-                                Color.clear.preference(key: TodoRowFrames.self, value: [item.id: geometry.frame(in: .named(listSpace))])
-                            }
-                        }
-                    }
+            // Each tab is a page, so switching slides the whole list sideways and the two
+            // lists never share scroll, swipe or reorder state. The pending page always
+            // lives at the leading edge and the completed page at the trailing one, so a
+            // page comes in and leaves on its own side of the pager.
+            ZStack(alignment: .topLeading) {
+                if showCompleted {
+                    listPage(completed: true)
+                        .transition(.move(edge: .trailing))
+                } else {
+                    listPage(completed: false)
+                        .transition(.move(edge: .leading))
                 }
             }
-            .coordinateSpace(name: listSpace)
-            .onGeometryChange(for: CGSize.self, of: \.size) { listSize = $0 }
-            .onPreferenceChange(TodoRowFrames.self) { rowFrames = $0 }
-            .overlay {
-                if let drag, let target = reorderTarget(at: drag.location, from: drag.id, in: items) {
-                    let height: CGFloat = 2
-                    let y = target.edge == .top ? target.frame.minY - rowSpacing / 2 : target.frame.maxY + rowSpacing / 2
-                    Capsule()
-                        .fill(palette.ink)
-                        .frame(width: target.frame.width, height: height)
-                        .position(x: target.frame.midX, y: min(max(y, height / 2), listSize.height - height / 2))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            #if os(macOS)
-            .background {
-                TodoSwipeMonitor(
-                    rowAt: { point in
-                        guard drag == nil else { return nil }
-                        return rowFrames.first(where: { $0.value.contains(point) })?.key
-                    },
-                    onSwipe: { id, action in
-                        if let revealedAction, revealedAction.id == id, revealedAction.action != action {
-                            setRevealedAction(nil)
-                        } else {
-                            setRevealedAction((id, action))
-                        }
-                    },
-                    onClick: { id in
-                        if let revealedAction, id != revealedAction.id { setRevealedAction(nil) }
-                    },
-                    onVerticalScroll: { setRevealedAction(nil) }
-                )
-            }
-            #else
-            .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { value in
-                let width = value.translation.width
-                let height = value.translation.height
-                if abs(height) > abs(width) * 1.2 { setRevealedAction(nil) }
-            })
-            .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named(listSpace)).onEnded { tap in
-                dismissRevealedAction(tapping: tap.location)
-            })
-            #endif
-            .onChange(of: items.map(\.id)) { setRevealedAction(nil) }
-            .onChange(of: selected?.id) { setRevealedAction(nil) }
-            .onChange(of: drag?.id) { setRevealedAction(nil) }
-            .opacity(surroundingOpacity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
             HStack {
                 Circle().fill(palette.fill).frame(width: 5, height: 5)
                 Text(language.text("list.localStorage")).font(.system(size: 10))
@@ -250,6 +180,7 @@ struct TodoListView: View {
             if adding && !quickAddFrame.contains(tap.location) { adding = false }
         })
         .animation(settings.animationsEnabled && !reduceMotion ? .easeOut(duration: 0.18) : nil, value: adding)
+        .onChange(of: showCompleted) { setRevealedAction(nil) }
         .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store).modifier(AppStyle()) }
         .sheet(isPresented: $showingSettings) { SettingsView(store: store, showsDone: true) }
         .alert(language.text("alert.deleteTitle"), isPresented: Binding(
@@ -270,11 +201,11 @@ struct TodoListView: View {
         .onOpenURL { url in
             switch url {
             case TodoLiveActivity.quickAddURL:
-                showCompleted = false
+                selectFilter(false)
                 query = ""
                 adding = true
             case TodoLiveActivity.completedURL:
-                showCompleted = true
+                selectFilter(true)
                 query = ""
                 adding = false
             default:
@@ -282,6 +213,147 @@ struct TodoListView: View {
             }
         }
         #endif
+    }
+
+    /// One tab's page. Taking its own completion state instead of reading `showCompleted`
+    /// lets the pager hold both pages while one slides out and the next slides in.
+    private func listPage(completed: Bool) -> some View {
+        let items = items(completed: completed)
+        return ScrollView {
+            LazyVStack(spacing: rowSpacing) {
+                if items.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: completed ? "checkmark.seal" : "leaf").font(.system(size: 30, weight: .light)).foregroundStyle(palette.ink)
+                        Text(emptyTitle(completed: completed)).font(.headline)
+                        Text(language.text("list.emptyHint")).font(.caption).foregroundStyle(.secondary)
+                        if store.active.isEmpty {
+                            Button(language.text("list.loadExamples")) { store.addExamples(in: language) }.font(.caption).tint(palette.ink)
+                        }
+                    }.frame(maxWidth: .infinity).padding(.vertical, compact ? 22 : 65)
+                }
+                ForEach(items) { item in
+                    let isDragging = drag?.id == item.id
+                    HStack(spacing: 12) {
+                        completionControl(for: item)
+                        titleControl(for: item)
+                        if store.currentTask?.id == item.id {
+                            let paused = store.isCurrentTaskPaused
+                            let status = language.text(paused ? "focus.paused" : "focus.active")
+                            Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(palette.ink)
+                                .help(status)
+                                .accessibilityLabel(status)
+                        }
+                        if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(palette.ink) }
+                        Menu {
+                            Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
+                            if !item.isCompleted && (store.currentTask?.id != item.id || store.isCurrentTaskPaused) {
+                                Button(language.text(store.currentTask?.id == item.id ? "focus.resume" : "focus.start"), systemImage: "play.fill") {
+                                    store.startTask(item.id)
+                                }
+                            }
+                            Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
+                            Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
+                        } label: { Image(systemName: "ellipsis").frame(width: 20, height: 20) }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .tint(.primary)
+                        .fixedSize()
+                        .accessibilityLabel(language.text("list.actions"))
+                    }
+                    .frame(minHeight: 24)
+                    .padding([.vertical, .trailing], compact ? 12 : 16)
+                    .padding(.leading, reorderHandleWidth + 8)
+                    .background(Theme.surface(for: colorScheme))
+                    .overlay(alignment: .leading) {
+                        reorderHandle(for: item, in: items)
+                    }
+                    #if os(macOS)
+                    .background(Theme.background(for: colorScheme))
+                    #else
+                    .background {
+                        if isDragging {
+                            RoundedRectangle(cornerRadius: 14).fill(Theme.background(for: colorScheme))
+                        }
+                    }
+                    #endif
+                    .modifier(swipeActions(for: item))
+                    #if os(iOS)
+                    .simultaneousGesture(swipeGesture(for: item))
+                    #endif
+                    .compositingGroup()
+                    .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
+                    .opacity(isDragging ? 0.72 : 1)
+                    .offset(isDragging ? drag?.translation ?? .zero : .zero)
+                    .zIndex(isDragging ? 1 : 0)
+                    .background {
+                        GeometryReader { geometry in
+                            Color.clear.preference(key: TodoRowFrames.self, value: [item.id: geometry.frame(in: .named(listSpace))])
+                        }
+                    }
+                }
+            }
+        }
+        .coordinateSpace(name: listSpace)
+        .onGeometryChange(for: CGSize.self, of: \.size) { listSize = $0 }
+        .onPreferenceChange(TodoRowFrames.self) { rowFrames = $0 }
+        .overlay {
+            if let drag, let target = reorderTarget(at: drag.location, from: drag.id, in: items) {
+                let height: CGFloat = 2
+                let y = target.edge == .top ? target.frame.minY - rowSpacing / 2 : target.frame.maxY + rowSpacing / 2
+                Capsule()
+                    .fill(palette.ink)
+                    .frame(width: target.frame.width, height: height)
+                    .position(x: target.frame.midX, y: min(max(y, height / 2), listSize.height - height / 2))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        #if os(macOS)
+        .background {
+            TodoSwipeMonitor(
+                rowAt: { point in
+                    guard drag == nil else { return nil }
+                    return rowFrames.first(where: { $0.value.contains(point) })?.key
+                },
+                onSwipe: { id, action in
+                    if let revealedAction, revealedAction.id == id, revealedAction.action != action {
+                        setRevealedAction(nil)
+                    } else {
+                        setRevealedAction((id, action))
+                    }
+                },
+                onClick: { id in
+                    if let revealedAction, id != revealedAction.id { setRevealedAction(nil) }
+                },
+                onVerticalScroll: { setRevealedAction(nil) },
+                // Rows keep the sideways gesture for pin and delete; only empty space pages.
+                onPageSwipe: { swipePage($0) }
+            )
+        }
+        #else
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { value in
+            let width = value.translation.width
+            let height = value.translation.height
+            if abs(height) > abs(width) * 1.2 { setRevealedAction(nil) }
+        })
+        // Only a swipe that starts off the rows turns the page, so a row swipe keeps
+        // belonging to the row's own pin and delete actions.
+        .simultaneousGesture(DragGesture(minimumDistance: 20, coordinateSpace: .named(listSpace)).onEnded { value in
+            guard !rowFrames.contains(where: { $0.value.contains(value.startLocation) }) else { return }
+            swipePage(value.translation)
+        })
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named(listSpace)).onEnded { tap in
+            dismissRevealedAction(tapping: tap.location)
+        })
+        #endif
+        .onChange(of: items.map(\.id)) { setRevealedAction(nil) }
+        .onChange(of: selected?.id) { setRevealedAction(nil) }
+        .onChange(of: drag?.id) { setRevealedAction(nil) }
+        // Pages are opaque while they slide, so one covers the other instead of showing through.
+        .background(Theme.background(for: colorScheme))
+        .opacity(surroundingOpacity)
     }
 
     #if os(iOS)
@@ -336,9 +408,9 @@ struct TodoListView: View {
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(contentSpace)) }) { quickAddFrame = $0 }
     }
 
-    private var emptyTitle: String {
+    private func emptyTitle(completed: Bool) -> String {
         guard query.isEmpty else { return language.text("list.noMatches") }
-        return language.text(showCompleted ? "list.emptyCompleted" : "list.emptyPending")
+        return language.text(completed ? "list.emptyCompleted" : "list.emptyPending")
     }
 
     @ViewBuilder
@@ -403,7 +475,7 @@ struct TodoListView: View {
         .lineLimit(1)
     }
 
-    private func reorderHandle(for item: TodoItem) -> some View {
+    private func reorderHandle(for item: TodoItem, in items: [TodoItem]) -> some View {
         VStack(spacing: 3) {
             ForEach(0..<3) { _ in
                 HStack(spacing: 3) {
@@ -416,7 +488,7 @@ struct TodoListView: View {
         .frame(width: reorderHandleWidth)
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
-        .highPriorityGesture(reorderGesture(for: item))
+        .highPriorityGesture(reorderGesture(for: item, in: items))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(language.text("list.reorder"))
         .help(language.text("list.reorderHint"))
@@ -436,13 +508,12 @@ struct TodoListView: View {
         return nil
     }
 
-    private func reorderGesture(for source: TodoItem) -> some Gesture {
+    private func reorderGesture(for source: TodoItem, in items: [TodoItem]) -> some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .named(listSpace))
             .updating($drag) { value, drag, _ in
                 drag = TodoRowDrag(id: source.id, translation: value.translation, location: value.location)
             }
             .onEnded { value in
-                let items = visible
                 if let target = reorderTarget(at: value.location, from: source.id, in: items) {
                     _ = store.move(source.id, to: target.id, visibleIDs: Set(items.map(\.id)))
                 }
@@ -541,15 +612,42 @@ struct TodoListView: View {
     #endif
 
     private func filterButton(_ title: String, count: Int, completed: Bool) -> some View {
-        Button { showCompleted = completed } label: {
+        Button { selectFilter(completed) } label: {
             HStack(spacing: 8) {
                 Text(title)
                 Text("\(count)").font(.system(size: 10, weight: .semibold, design: .monospaced)).padding(.horizontal, 6).padding(.vertical, 3).background(Color.white.opacity(0.08), in: Capsule())
             }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 8)
                 .foregroundStyle(showCompleted == completed ? palette.ink : Color.gray)
-                .background(showCompleted == completed ? palette.fill.opacity(0.09) : .clear, in: Capsule())
                 .contentShape(Capsule())
+                .background {
+                    GeometryReader { geometry in
+                        Color.clear.preference(key: TodoFilterFrames.self,
+                                               value: [completed: geometry.frame(in: .named(filterSpace))])
+                    }
+                }
         }.buttonStyle(.plain)
+    }
+
+    /// Switching tabs slides the pill and the list together, so both read one animation.
+    private var slideAnimation: Animation? {
+        settings.animationsEnabled && !reduceMotion ? .easeInOut(duration: 0.26) : nil
+    }
+
+    private func selectFilter(_ completed: Bool) {
+        guard showCompleted != completed else { return }
+        withAnimation(slideAnimation) { showCompleted = completed }
+    }
+
+    /// A flick to the left turns to the page on the right, so the two tabs behave like a
+    /// two-page carousel. The tab bar and the list's blank space both feed this.
+    private func swipePage(_ dx: CGFloat) {
+        guard abs(dx) >= 45 else { return }
+        selectFilter(dx < 0)
+    }
+
+    private func swipePage(_ translation: CGSize) {
+        guard abs(translation.width) > abs(translation.height) * 1.5 else { return }
+        swipePage(translation.width)
     }
     private func openSettings() {
         if let onOpenSettings {
@@ -561,7 +659,7 @@ struct TodoListView: View {
     private func add() {
         guard store.add(title: newTitle) != nil else { return }
         newTitle = ""
-        showCompleted = false
+        selectFilter(false)
         adding = false
     }
 }
@@ -650,6 +748,8 @@ private struct TodoSwipeMonitor: NSViewRepresentable {
     let onSwipe: (UUID, TodoSwipeAction) -> Void
     let onClick: (UUID?) -> Void
     let onVerticalScroll: () -> Void
+    /// Sideways travel that started on empty space. Reported once per gesture.
+    var onPageSwipe: ((CGFloat) -> Void)?
 
     func makeNSView(context: Context) -> MonitorView { MonitorView() }
 
@@ -663,6 +763,11 @@ private struct TodoSwipeMonitor: NSViewRepresentable {
         private var swipeRow: UUID?
         private var travel = CGSize.zero
         private var handledSwipe = false
+        /// Paging tracks its own travel and does not wait for scroll phases, so a short
+        /// flick still pages when the system reports the gesture without phase changes.
+        private var pageTravel = CGSize.zero
+        private var pageHandled = false
+        private var pageEventAt = Date.distantPast
         override var isFlipped: Bool { true }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -670,6 +775,7 @@ private struct TodoSwipeMonitor: NSViewRepresentable {
             monitor = nil
             swipeRow = nil
             handledSwipe = false
+            pageHandled = false
             if newWindow != nil {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown, .rightMouseDown]) { [weak self] event in
                     guard let self else { return event }
@@ -689,7 +795,8 @@ private struct TodoSwipeMonitor: NSViewRepresentable {
                 return event
             }
             guard event.hasPreciseScrollingDeltas else { return event }
-            if !event.momentumPhase.isEmpty { return handledSwipe ? nil : event }
+            if !event.momentumPhase.isEmpty { return handledSwipe || pageHandled ? nil : event }
+            if let paged = page(event, at: point, input: input) { return paged }
             if event.phase == .began {
                 swipeRow = visibleRect.contains(point) ? input.rowAt(point) : nil
                 travel = .zero
@@ -715,6 +822,27 @@ private struct TodoSwipeMonitor: NSViewRepresentable {
             }
             handledSwipe = true
             input.onSwipe(swipeRow, travel.width > 0 ? .pin : .delete)
+            return nil
+        }
+
+        /// A sideways drag on empty space turns the page. Returns nil when the event was
+        /// consumed, and the event itself when the row logic should look at it instead.
+        private func page(_ event: NSEvent, at point: CGPoint, input: TodoSwipeMonitor) -> NSEvent? {
+            guard let onPageSwipe = input.onPageSwipe, visibleRect.contains(point) else { return event }
+            if event.phase == .began || event.phase == .ended || event.phase == .cancelled
+                || Date().timeIntervalSince(pageEventAt) > 0.25 {
+                pageTravel = .zero
+                pageHandled = false
+            }
+            pageEventAt = Date()
+            if pageHandled { return nil }
+            guard input.rowAt(point) == nil else { return event }
+            pageTravel.width += event.scrollingDeltaX * (event.isDirectionInvertedFromDevice ? 1 : -1)
+            pageTravel.height += event.scrollingDeltaY
+            let horizontal = abs(pageTravel.width)
+            guard horizontal >= 50, horizontal > abs(pageTravel.height) * 1.5 else { return event }
+            pageHandled = true
+            onPageSwipe(pageTravel.width)
             return nil
         }
     }
