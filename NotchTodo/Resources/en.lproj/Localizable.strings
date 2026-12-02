@@ -1,3 +1,4 @@
+"accent.custom" = "Custom";
 "accent.blue" = "Ocean Blue";
 "accent.leaf" = "Leaf Green";
 "accent.orange" = "Warm Orange";
@@ -109,6 +110,9 @@
 "settings.about" = "About";
 "settings.accentColor" = "Accent Color";
 "settings.accentPreview" = "Keep what matters in sight";
+"settings.customColor" = "Custom Color";
+"settings.customColorApply" = "Apply";
+"settings.customColorInvalid" = "Use 3 or 6 hex digits, for example 4DA3FF.";
 "settings.activity" = "To-Do Activity";
 "settings.animations" = "Animate expansion and collapse";
 "settings.appearance" = "Appearance";

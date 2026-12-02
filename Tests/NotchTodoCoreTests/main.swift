@@ -65,6 +65,17 @@ import UniformTypeIdentifiers
         let reset = AppSettings(defaults: preferences)
         precondition(reset.hoverEnabled && reset.language == .english)
         precondition(reset.noteTypography == NoteTypography())
+        precondition(AccentTheme.normalized(" #f0a ") == "#FF00AA")
+        precondition(AccentTheme.normalized("4DA3FF") == "#4DA3FF")
+        precondition(AccentTheme.normalized("gggggg") == nil)
+        let customAccent = AccentTheme(rawValue: "4da3ff")!
+        precondition(!customAccent.isPreset && customAccent.hex == "#4DA3FF")
+        settings.accent = customAccent
+        precondition(AppSettings(defaults: preferences).accent == customAccent)
+        // Preset names written by earlier builds still resolve to their colors.
+        preferences.set("purple", forKey: "accent")
+        precondition(AppSettings(defaults: preferences).accent == AccentTheme.purple)
+        print("PASS: custom hex accent validation and legacy preset migration")
         preferences.set("invalid", forKey: "language")
         preferences.set("invalid", forKey: "appearance")
         preferences.set(-1, forKey: "collapseDelay")

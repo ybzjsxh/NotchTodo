@@ -144,7 +144,7 @@ final class AppSettings: ObservableObject {
         self.defaults = defaults
         language = defaults.string(forKey: "language").flatMap(AppLanguage.init(rawValue:)) ?? .defaultLanguage
         appearance = AppAppearance(rawValue: defaults.string(forKey: "appearance") ?? "dark") ?? .dark
-        accent = AccentTheme(rawValue: defaults.string(forKey: "accent") ?? "leaf") ?? .leaf
+        accent = AccentTheme.stored(defaults.string(forKey: "accent") ?? AccentTheme.leaf.hex)
         noteTypography = NoteTypography(defaults: defaults)
         hoverEnabled = defaults.object(forKey: "hoverEnabled") as? Bool ?? true
         let delay = defaults.integer(forKey: "collapseDelay")

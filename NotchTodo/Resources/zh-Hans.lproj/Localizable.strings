@@ -1,3 +1,4 @@
+"accent.custom" = "自定义";
 "accent.blue" = "海蓝";
 "accent.leaf" = "叶绿";
 "accent.orange" = "暖橙";
@@ -109,6 +110,9 @@
 "settings.about" = "关于";
 "settings.accentColor" = "主题色";
 "settings.accentPreview" = "把重要的事，留在眼前";
+"settings.customColor" = "自定义颜色";
+"settings.customColorApply" = "应用";
+"settings.customColorInvalid" = "请输入 3 位或 6 位十六进制颜色，例如 4DA3FF。";
 "settings.activity" = "待办活跃度";
 "settings.animations" = "平滑展开与收起动画";
 "settings.appearance" = "外观";

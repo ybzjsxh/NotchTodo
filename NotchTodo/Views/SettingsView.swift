@@ -198,10 +198,13 @@ struct SettingsView: View {
                 ForEach(AppAppearance.allCases) { Text($0.title(in: language)).tag($0) }
             }
             Picker(language.text("settings.accentColor"), selection: $settings.accent) {
-                ForEach(AccentTheme.allCases) { Text($0.title(in: language)).tag($0) }
+                ForEach(AccentTheme.presets) { Text($0.title(in: language)).tag($0) }
+                if !settings.accent.isPreset {
+                    Text(language.text("accent.custom")).tag(settings.accent)
+                }
             }
             HStack(spacing: 14) {
-                ForEach(AccentTheme.allCases) { theme in
+                ForEach(AccentTheme.presets) { theme in
                     Button { settings.accent = theme } label: {
                         Circle().fill(theme.color).frame(width: 30, height: 30)
                             .overlay { if settings.accent == theme { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.black) } }
@@ -209,6 +212,7 @@ struct SettingsView: View {
                         .accessibilityAddTraits(settings.accent == theme ? .isSelected : [])
                 }
             }.padding(.vertical, 6)
+            CustomAccentField(settings: settings, language: language)
             Label(language.text("settings.accentPreview"), systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.primary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(settings.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
@@ -245,6 +249,83 @@ struct SettingsView: View {
             }
         }
         .pickerStyle(.menu)
+    }
+}
+
+/// Hex field for a custom accent color, with a live swatch and inline validation.
+private struct CustomAccentField: View {
+    @ObservedObject var settings: AppSettings
+    let language: AppLanguage
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    private var candidate: AccentTheme? { AccentTheme(rawValue: text) }
+    private var showsError: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty && candidate == nil }
+    private var isActive: Bool { candidate == settings.accent }
+
+    var body: some View {
+        Group {
+            LabeledContent(language.text("settings.customColor")) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 2) {
+                        Text("#")
+                            .font(.body.monospaced())
+                            .foregroundStyle(.secondary)
+                        TextField("", text: $text, prompt: Text(verbatim: "RRGGBB").monospaced())
+                            .textFieldStyle(.plain)
+                            .font(.body.monospaced())
+                            .multilineTextAlignment(.leading)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.characters)
+                            .keyboardType(.asciiCapable)
+                            #endif
+                            .focused($isFocused)
+                            .onSubmit(apply)
+                            .accessibilityLabel(language.text("settings.customColor"))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .frame(width: 120)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1)
+                    )
+                    Circle()
+                        .fill(candidate?.color ?? settings.accent.color)
+                        .frame(width: 16, height: 16)
+                        .overlay(Circle().strokeBorder(.secondary.opacity(0.35), lineWidth: 1))
+                        .opacity(candidate == nil ? 0.35 : 1)
+                        .accessibilityHidden(true)
+                    Button(language.text("settings.customColorApply"), action: apply)
+                        .disabled(candidate == nil || isActive)
+                }
+            }
+            if showsError {
+                Text(language.text("settings.customColorInvalid"))
+                    .font(.caption).foregroundStyle(.red)
+            }
+        }
+        .onAppear { if !settings.accent.isPreset { text = Self.digits(settings.accent.hex) } }
+        .onChange(of: settings.accent) { _, new in
+            text = new.isPreset ? "" : Self.digits(new.hex)
+        }
+        .onChange(of: text) { _, new in
+            // "#" is drawn outside the field, so keep it out of the editable text.
+            let cleaned = new.replacingOccurrences(of: "#", with: "")
+            if cleaned != new { text = cleaned }
+        }
+    }
+
+    private func apply() {
+        guard let candidate else { return }
+        settings.accent = candidate
+        text = Self.digits(candidate.hex)
+        isFocused = false
+    }
+
+    private static func digits(_ hex: String) -> String {
+        hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
     }
 }
 
