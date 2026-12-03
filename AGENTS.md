@@ -8,6 +8,10 @@
 - 笔记默认使用原生 Markdown / LaTeX 预览，WebKit / KaTeX 保留为兼容预览。修改共用的 Markdown 行为时，检查两种预览中公式、表格与可勾选子任务的表现。
 - 修改 Xcode 工程结构时，同步维护 `scripts/generate_project.py`，确保重新生成后仍保留两端 target 和共享 scheme。
 
+## 文档
+
+- 文档以英文为默认：`README.md` 与 `docs/`；简体中文版本放在 `README.zh-CN.md` 与 `docs/zh-CN/`，修改说明时同步两版。
+
 ## 构建与验证
 
 - macOS 用 `./scripts/build.sh mac` 构建，需打开当前工作区的 Mac 演示时用 `./scripts/run.sh`。
@@ -27,6 +31,6 @@
 ## 版本与发布
 
 - macOS、iOS 和 iPadOS 共用 `Config/Version.xcconfig` 中的产品版本与构建号。通过 `scripts/version.py` 改号，小修和体验优化升 PATCH，常规功能升 MINOR，破坏性变更升 MAJOR。更换产品版本时构建号加一，普通本地构建沿用当前版本。
-- 发版时更新 `CHANGELOG.md` 并标明受影响平台，完成构建验证后提交，再创建 `vX.Y.Z` 注释标签。已发布标签保持原位；推送和 GitHub Release 按实际发布请求执行。打包流程见 [版本管理](docs/versioning.md)。
+- 发版时更新 `CHANGELOG.md` 并标明受影响平台，完成构建验证后提交，再创建 `vX.Y.Z` 注释标签。已发布标签保持原位；推送和 GitHub Release 按实际发布请求执行。打包流程见 [版本管理](docs/zh-CN/versioning.md)。
 - 发版提交和标签完成后，如果当前分支不是 `main`，自动把当前分支合并回 `main`（切到 `main` 后 `git merge <分支>`），确认 `main` 上的版本号、构建号与刚创建的 `vX.Y.Z` 标签一致，然后回到原分支继续开发。发版后不留在未合并的功能分支上。
 - 构建产物、个人 Xcode 配置和本地运行数据留在 Git 之外。随应用分发的第三方资源及其许可证随源码管理。

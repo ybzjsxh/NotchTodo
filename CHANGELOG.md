@@ -1,6 +1,6 @@
 # 更新记录
 
-macOS 与 iOS/iPadOS 共用版本号。版本规则见 [版本管理](docs/versioning.md)。
+macOS 与 iOS/iPadOS 共用版本号。版本规则见 [版本管理](docs/zh-CN/versioning.md)。
 
 ## [0.14.0] - 2026-12-02
 

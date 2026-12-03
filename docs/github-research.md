@@ -1,89 +1,89 @@
-# NotchTodo：GitHub 同类项目调研
+# NotchTodo: Research on Similar GitHub Projects
 
-> 本文记录编码前的调研状态。当前 Demo 的功能和运行方式见仓库 README.md。
+> This document records the state of research before coding. For current demo features and how to run them, see README.md in the repository.
 
-调研日期：2026-11-16。范围为公开 README、Package.swift、许可证、部分源码；未安装运行这些应用。以下区分已核实事实与本项目设计建议，不把项目自述的性能或发布状态当作实测结果。
+Research date: 2026-11-16. Scope: public READMEs, Package.swift, licenses, and partial source; these apps were not installed or run. The following separates verified facts from design recommendations for this project, and does not treat projects' self-reported performance or release status as measured results.
 
-## 直接同类
+## Directly comparable projects
 
-| 项目 | 已核实能力 | 与本项目的差距 | 借鉴点 | 许可证 |
+| Project | Verified capabilities | Gaps vs. this project | What to borrow | License |
 | --- | --- | --- | --- | --- |
-| [TodoNotch](https://github.com/IsomerX/TodoNotch) | macOS 刘海待办；快捷键唤起；文本日期解析；通过 Apple Reminders 保存并同步到 iPhone | iPhone 同步依托系统提醒事项，未见独立 iOS 客户端及 Markdown/公式编辑说明 | 快速捕获、键盘路径、提醒事项映射 | MIT |
-| [DailyNotch](https://github.com/lucianodiisouza/daily-notch-tracker) | SwiftUI + AppKit；悬停任务面板、专注计时、独立任务窗口、多显示器、无刘海屏幕胶囊；本地 JSON 保存 | 当前文档描述本地存储，未见自有 iOS 客户端及公式渲染说明 | 面板与完整任务窗口分离、显示器降级、状态驱动窗口尺寸 | MIT |
-| [Boring Notch](https://github.com/TheBoredTeam/boring.notch) | macOS 刘海增强；媒体、日历、文件等功能；持续发布与大量交互问题记录 | 功能重心不同，作为待办跨端底座会引入较大无关范围 | 刘海展开、设置项和真实使用问题清单 | GPL-3.0 |
-| [ILoveNotch](https://github.com/niyamvora/ILoveNotch) | SwiftUI 刘海工具；包含 Reminders、笔记、计时器等模块 | 未核实其能提供我们需要的多端 Markdown/公式任务体验 | 模块组织、按需更新思路 | MIT |
+| [TodoNotch](https://github.com/IsomerX/TodoNotch) | macOS notch to-do; hotkey invocation; natural-language date parsing; saved through Apple Reminders and synced to iPhone | iPhone sync relies on system Reminders; no independent iOS client or Markdown/formula editing described | Quick capture, keyboard path, Reminders mapping | MIT |
+| [DailyNotch](https://github.com/lucianodiisouza/daily-notch-tracker) | SwiftUI + AppKit; hover task panel, focus timer, separate task window, multiple displays, capsule on notch-less screens; local JSON storage | Current docs describe local storage; no own iOS client or formula rendering described | Separation of panel and full task window, display fallback, state-driven window sizing | MIT |
+| [Boring Notch](https://github.com/TheBoredTeam/boring.notch) | macOS notch enhancement; media, calendar, files and more; continuous releases and many interaction issue reports | Different focus; as a cross-platform to-do base it would bring a large unrelated scope | Notch expansion, settings items and a list of real-world issues | GPL-3.0 |
+| [ILoveNotch](https://github.com/niyamvora/ILoveNotch) | SwiftUI notch utility; includes Reminders, notes and timer modules | Could not verify it provides the multi-platform Markdown/formula task experience we need | Module organization, on-demand update approach | MIT |
 
-这些仓库覆盖了“刘海待办”或“刘海工具”的部分需求；本次查阅范围内，没有确认一个现成项目完整覆盖 macOS 刘海编辑、独立 iOS 客户端、Markdown、LaTeX 和自有 iCloud 数据模型。
+These repositories cover parts of "notch to-do" or "notch utility"; within the scope reviewed, no existing project was confirmed to fully cover macOS notch editing, an independent iOS client, Markdown, LaTeX and its own iCloud data model.
 
-## 源码核验
+## Source verification
 
-DailyNotch 树快照：`d1353534de341a649535f63bb61e0c6d925c4565`。
-已读取 [NotchWindowController.swift](https://github.com/lucianodiisouza/daily-notch-tracker/blob/d1353534de341a649535f63bb61e0c6d925c4565/DailyNotch/App/NotchWindowController.swift)：
+DailyNotch tree snapshot: `d1353534de341a649535f63bb61e0c6d925c4565`.
+Read [NotchWindowController.swift](https://github.com/lucianodiisouza/daily-notch-tracker/blob/d1353534de341a649535f63bb61e0c6d925c4565/DailyNotch/App/NotchWindowController.swift):
 
-- 使用 NSPanel 和 NSHostingView 承载 SwiftUI。
-- borderless + nonactivatingPanel，canBecomeKey 为 true，canBecomeMain 为 false。
-- collectionBehavior 包含 canJoinAllSpaces、fullScreenAuxiliary、stationary、ignoresCycle。
-- 根据当前屏幕 frame 的顶部居中定位；尺寸及坐标取整，避免边缘亚像素表现变化。
-- 覆盖 constrainFrameRect，允许面板进入菜单栏高度区域。
+- Uses NSPanel and NSHostingView to host SwiftUI.
+- borderless + nonactivatingPanel, canBecomeKey true, canBecomeMain false.
+- collectionBehavior includes canJoinAllSpaces, fullScreenAuxiliary, stationary, ignoresCycle.
+- Positioned top-center based on the current screen frame; size and coordinates are rounded to avoid subpixel edge changes.
+- Overrides constrainFrameRect to allow the panel into the menu bar height area.
 
-这些是实现线索，不等于我们已验证所有全屏应用、输入法和多屏组合的行为。第一轮必须实测中文输入、焦点切换、显示器热插拔和不同 Space。
+These are implementation clues, not verified behavior across all full-screen apps, input methods and multi-display combinations. The first round must test Chinese input, focus switching, display hot-plug and different Spaces in practice.
 
-TodoNotch 树快照：`0683301aa52e981f58917bfe8eb238058e51efe5`。目录已确认拆分 NotchGeometry、NotchPanel、ReminderStoring、ReminderStore，并有几何与存储映射测试；本次窗口源码请求未成功时不据此推断其细节。
+TodoNotch tree snapshot: `0683301aa52e981f58917bfe8eb238058e51efe5`. The directory confirms separate NotchGeometry, NotchPanel, ReminderStoring and ReminderStore modules, with geometry and storage mapping tests; its details are not inferred where this round's window source request failed.
 
-## Markdown 与 LaTeX
+## Markdown and LaTeX
 
-### 首选验证：Textual
+### First choice for verification: Textual
 
-[仓库](https://github.com/gonzalezreal/textual) · [平台声明](https://github.com/gonzalezreal/textual/blob/main/Package.swift) · [许可证](https://github.com/gonzalezreal/textual/blob/main/LICENSE)
+[Repository](https://github.com/gonzalezreal/textual) · [Platform statement](https://github.com/gonzalezreal/textual/blob/main/Package.swift) · [License](https://github.com/gonzalezreal/textual/blob/main/LICENSE)
 
-已核实：MIT；Swift tools 6.0；当前 main 最低 macOS 15 / iOS 18；提供 InlineText、StructuredText 和 `.math` 语法扩展，支持行内及块级数学表达式，依赖 SwiftUIMath。它是渲染组件，编辑能力仍需应用提供。
+Verified: MIT; Swift tools 6.0; current main minimum macOS 15 / iOS 18; provides InlineText, StructuredText and a `.math` syntax extension, supports inline and block math expressions, depends on SwiftUIMath. It is a rendering component; editing still has to be provided by the app.
 
-建议：先以 SwiftUI TextEditor 编辑原文，Textual 预览。用中文混排、矩阵、分式、长公式、代码围栏和表格做验证，再锁定具体 release/commit。不能将“数学表达式支持”等同于完整 LaTeX 文档编译。
+Recommendation: first edit source text with a SwiftUI TextEditor and preview with Textual. Validate with mixed Chinese, matrices, fractions, long formulas, code fences and tables, then pin a specific release/commit. Do not equate "math expression support" with full LaTeX document compilation.
 
-### 不作为新项目默认：MarkdownUI
+### Not a default for a new project: MarkdownUI
 
-[仓库](https://github.com/gonzalezreal/swift-markdown-ui) 已标明维护模式，新开发转至 Textual。[维护者讨论](https://github.com/gonzalezreal/swift-markdown-ui/discussions/208) 指向 Textual 的公式功能。不能沿用“MarkdownUI 本身已支持数学公式”的假设。
+The [repository](https://github.com/gonzalezreal/swift-markdown-ui) states it is in maintenance mode; new development moved to Textual. The [maintainer discussion](https://github.com/gonzalezreal/swift-markdown-ui/discussions/208) points to Textual's formula feature. Don't carry over the assumption that "MarkdownUI itself supports math formulas".
 
-### 后续编辑器候选：SwiftMarkdownEngine
+### Later editor candidate: SwiftMarkdownEngine
 
-[仓库](https://github.com/nodes-app/swift-markdown-engine)：Apache-2.0；原生 AppKit / TextKit 2；有即时样式、LaTeX、代码和任务复选框。适合研究 macOS 深度编辑体验，但不能直接当作共享 iOS 编辑器。
+[Repository](https://github.com/nodes-app/swift-markdown-engine): Apache-2.0; native AppKit / TextKit 2; has live styling, LaTeX, code and task checkboxes. Good for researching a deep macOS editing experience, but not directly usable as a shared iOS editor.
 
-### 兼容性备选：离线 WebKit 渲染
+### Compatibility fallback: offline WebKit rendering
 
-若需要低于 macOS 15 / iOS 18 的部署版本，可评估 WKWebView + Markdown 解析器 + KaTeX。当前工作区仅下载了候选资源及许可证：KaTeX 0.16.22、marked 15.0.12、DOMPurify 3.2.6，尚未接入应用，也未做依赖安全审计。后续选型前需要核对维护版本。原生渲染通过验证后可移除这些备选资源。
+If a deployment target below macOS 15 / iOS 18 is needed, evaluate WKWebView + a Markdown parser + KaTeX. The current workspace only downloaded candidate assets and licenses: KaTeX 0.16.22, marked 15.0.12, DOMPurify 3.2.6; they are not integrated into the app, and no dependency security audit has been done. Verify maintained versions before choosing. Once native rendering is validated, these fallback assets can be removed.
 
-## iCloud 路线
+## iCloud path
 
-用户已选择后续接入 iCloud。
+The user has chosen to adopt iCloud later.
 
-TodoNotch 的路径是 EventKit → Apple Reminders → 用户的 iCloud 提醒事项；这是复用系统任务数据。我们的 Markdown 原文、公式、排序及未来附件需要独立字段，因此建议采用自己的模型 + CloudKit 私有数据库，Reminders 集成留作可选功能。
+TodoNotch's path is EventKit → Apple Reminders → the user's iCloud Reminders; that reuses system task data. Our Markdown source, formulas, ordering and future attachments need independent fields, so we recommend our own model + CloudKit private database, leaving Reminders integration as an optional feature.
 
-[Apple CKSyncEngine 示例](https://github.com/apple/sample-cloudkit-sync-engine)（MIT）展示本地持久化、同步状态保存、拉取/发送、删除、冲突合并与同步测试。[SyncedDatabase.swift](https://github.com/apple/sample-cloudkit-sync-engine/blob/main/SyncEngine/SyncedDatabase.swift) 可作为同步层参考，不应原样继承示例中简化的错误恢复、账户切换和删除策略。
+[Apple's CKSyncEngine sample](https://github.com/apple/sample-cloudkit-sync-engine) (MIT) demonstrates local persistence, saving sync state, fetch/send, deletion, conflict merging and sync testing. [SyncedDatabase.swift](https://github.com/apple/sample-cloudkit-sync-engine/blob/main/SyncEngine/SyncedDatabase.swift) can serve as a reference for the sync layer; the sample's simplified error recovery, account switching and deletion policies should not be inherited as-is.
 
-实现时保留稳定 ID、版本信息、待上传操作以及删除语义。Markdown 同时编辑不能仅凭设备时间直接覆盖：至少保留冲突副本。iCloud 退出/切换时隔离账号数据，并保留未同步修改的恢复路径。实际联调需要开发者团队、CloudKit container 和真机/Mac 测试。
+Keep stable IDs, version information, pending upload operations and deletion semantics in the implementation. Concurrent Markdown edits must not be overwritten purely by device time: at minimum keep a conflict copy. Isolate account data when signing out of or switching iCloud accounts, and keep a recovery path for unsynced changes. Real integration needs a developer team, a CloudKit container and device/Mac testing.
 
-## 建议的产品和技术边界
+## Recommended product and technical boundaries
 
-- macOS：SwiftUI + AppKit；收起态显示任务数量/当前任务；悬停短暂展开；点击或快捷键进入可编辑固定态；编辑中不因鼠标移出收起；Esc 返回。
-- 面板内支持新增、勾选和短备注编辑；长 Markdown/公式可转独立窗口。两者共用数据层。
-- 屏幕几何依据 NSScreen.safeAreaInsets / auxiliaryTopLeftArea / auxiliaryTopRightArea；无刘海显示器降级为顶部胶囊。
-- iOS/iPadOS：独立 SwiftUI 列表和编辑详情。共享模型与渲染组件，窗口管理仅留在 macOS。
-- 当前建议基线为 macOS 15 / iOS 18，以便验证 Textual；该版本范围是技术建议，并非用户已确认的约束。
-- 建独立工程；优先参考 TodoNotch / DailyNotch 的交互与分层。对 Boring Notch 先只研究行为；任何源码引入都需记录来源并核对具体许可证要求。
+- macOS: SwiftUI + AppKit; collapsed state shows task count/current task; hover expands briefly; click or hotkey enters a pinned, editable state; editing doesn't collapse on mouse-out; Esc returns.
+- The panel supports adding, checking and short note editing; long Markdown/formulas can move to a separate window. Both share the data layer.
+- Screen geometry based on NSScreen.safeAreaInsets / auxiliaryTopLeftArea / auxiliaryTopRightArea; notch-less displays fall back to a top capsule.
+- iOS/iPadOS: independent SwiftUI list and edit detail. Share models and rendering components; keep window management on macOS only.
+- The current recommended baseline is macOS 15 / iOS 18 so Textual can be validated; that version range is a technical recommendation, not a user-confirmed constraint.
+- Create a separate project; prefer TodoNotch / DailyNotch for interaction and layering. For Boring Notch, study behavior only at first; any source code brought in must record its origin and check the specific license requirements.
 
-## 后续迭代与验收
+## Next iterations and acceptance
 
-1. 技术验证：可输入中文的刘海面板 + 两端相同的 Markdown/公式样例。测试焦点、Esc、多屏和全屏空间；测量渲染及闲置资源占用。
-2. 本地 MVP：新增、编辑、完成、删除、搜索、重启恢复；保存失败可见且不丢原文；提供完整编辑窗口。
-3. iCloud：同账户 Mac/iPhone 双向增改删；离线再联网；冲突副本；删除后不复活；账户切换隔离。
-4. 体验完善：快捷键自定义、开机启动、排序、无障碍、深浅色、导入导出；按实际需要增加提醒与专注计时。
+1. Technical validation: a notch panel that accepts Chinese input + identical Markdown/formula samples on both platforms. Test focus, Esc, multiple displays and full-screen Spaces; measure rendering and idle resource usage.
+2. Local MVP: add, edit, complete, delete, search, restore after restart; save failures are visible and don't lose source text; provide a full editing window.
+3. iCloud: bidirectional add/edit/delete between Mac/iPhone on the same account; offline then back online; conflict copies; deletions don't resurrect; account-switch isolation.
+4. Experience polish: customizable hotkeys, launch at login, ordering, accessibility, light/dark, import/export; add reminders and focus timer as actually needed.
 
-本轮交付为调研与选型依据，尚无可运行 Swift App。没有直接复制同类 App 源码进工程。
+This round's delivery is the research and technology-selection basis; there is no runnable Swift app yet. No source code from similar apps was copied directly into the project.
 
-## WebDAV 配置与连接验证（2026-11-28）
+## WebDAV configuration and connection verification (2026-11-28)
 
-| 项目 | 已有实现 | NotchTodo 的选择 |
+| Project | Existing implementation | NotchTodo's choice |
 | --- | --- | --- |
-| [Joplin 同步配置](https://github.com/laurent22/joplin/blob/dev/packages/lib/models/settings/builtInMetadata.ts) | WebDAV 同步目标按 URL、用户名、密码配置，密码标记为安全设置。 | 在同步服务选择器中切换 iCloud 和 WebDAV。URL 保留协议和路径，支持内嵌或单独设置端口，凭据按服务地址和用户名保存在系统钥匙串。 |
-| [Zotero 设置说明](https://github.com/zotero/zotero-docs/blob/main/content/preferences/sync.md) | 在用户提供的 URL 下使用专用子目录，提供 Verify Server 按钮。 | 在所选目录下使用 `NotchTodo-v1/`，用「测试连接」反馈本机到服务器的实际结果。 |
-| [Remotely Save WebDAV 实现](https://github.com/remotely-save/remotely-save/blob/master/src/fsWebdav.ts) | 支持自建地址和认证，检查同步目录后测试文件操作。 | 用临时文件测试读写、删除及条件请求。服务器须拒绝过期版本写入，才能保证两个设备不会互相覆盖未合并的修改。 |
+| [Joplin sync settings](https://github.com/laurent22/joplin/blob/dev/packages/lib/models/settings/builtInMetadata.ts) | WebDAV sync target configured by URL, username and password; password marked as a secure setting. | Switch between iCloud and WebDAV in the sync service picker. Keep the protocol and path in the URL, support embedded or separate port, and store credentials in the system keychain keyed by service address and username. |
+| [Zotero settings docs](https://github.com/zotero/zotero-docs/blob/main/content/preferences/sync.md) | Uses a dedicated subdirectory under a user-provided URL and offers a Verify Server button. | Use `NotchTodo-v1/` under the chosen directory, and let "Test Connection" report the actual result from this device to the server. |
+| [Remotely Save WebDAV implementation](https://github.com/remotely-save/remotely-save/blob/master/src/fsWebdav.ts) | Supports self-hosted addresses and authentication; checks the sync directory, then tests file operations. | Use temporary files to test read, write, delete and conditional requests. The server must reject writes of stale versions so two devices can't overwrite each other's unmerged changes. |

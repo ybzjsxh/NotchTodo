@@ -1,22 +1,22 @@
-# 版本管理
+# Version Management
 
-## 两端统一版本
+## One version across platforms
 
-macOS、iOS 和 iPadOS 使用同一产品版本和构建号，统一发布记录；CHANGELOG 按平台注明实际改动。仅 macOS 改动也可以发布新的统一版本，iOS 的功能不必同时变化。
+macOS, iOS and iPadOS share the same product version and build number, with a single release record; the CHANGELOG notes the actual change for each platform. A macOS-only change can still ship as a new unified version; iOS features don't have to change at the same time.
 
-唯一来源是 `Config/Version.xcconfig`，两个 target 的 Debug / Release 配置都引用它。不要在 Xcode target 或工程生成脚本中覆盖版本号。重新生成工程不会重置版本。
+The single source of truth is `Config/Version.xcconfig`, referenced by both targets' Debug and Release configurations. Do not override the version in an Xcode target or in the project generation script. Regenerating the project won't reset the version.
 
-## 版本规则
+## Version rules
 
-| 变更类型 | 递增位置 | 当前版本起的示例 |
+| Change type | Where to increment | Example from the current version |
 | --- | --- | --- |
-| 小修、体验优化、补丁 | 第三位 PATCH | 0.0.2 → 0.0.3 |
-| 常规功能版本 | 第二位 MINOR，第三位归零 | 0.0.2 → 0.1.0 |
-| 破坏性变更 | 第一位 MAJOR，后两位归零 | 0.0.2 → 1.0.0 |
+| Small fixes, UX polish, patches | PATCH, third digit | 0.0.2 → 0.0.3 |
+| Regular feature release | MINOR, second digit, reset PATCH | 0.0.2 → 0.1.0 |
+| Breaking change | MAJOR, first digit, reset the rest | 0.0.2 → 1.0.0 |
 
-破坏性变更包括不兼容的数据格式、无法兼容的导入导出接口、跨设备同步协议或核心使用方式变化。即使第一位是 0，也遵循上述规则，不借用“0.x 可任意破坏兼容”的例外。
+Breaking changes include incompatible data formats, incompatible import/export interfaces, cross-device sync protocols or changes to core usage. Even when the first digit is 0, follow these rules; don't invoke a "0.x may break compatibility freely" exception.
 
-`CURRENT_PROJECT_VERSION` 是两端共用、单调递增的整数构建号，每次版本递增时加一；同一版本重新分发构建时可只递增构建号。普通本地编译不自动改号。
+`CURRENT_PROJECT_VERSION` is the shared, monotonically increasing integer build number, incremented with every version bump; redistributing a build of the same version may increment only the build number. Ordinary local builds don't change it automatically.
 
 ```sh
 python3 scripts/version.py show
@@ -27,27 +27,27 @@ python3 scripts/version.py bump major
 python3 scripts/version.py bump build
 ```
 
-最后三个 bump 命令是不同场景的示例，不要依次运行。版本脚本只修改配置，不自动提交、打标签或发布。
+The last three bump commands are examples for different scenarios; don't run them in sequence. The version script only edits configuration; it doesn't commit, tag or release automatically.
 
-## Git 与发布
+## Git and releases
 
-- 当前从首个真实快照开始建立 `v0.0.2` 注释标签。
-- `0.0.1` 仅记录历史交付；因为没有对应历史提交，不补造该版本的 Git 标签。
-- 后续功能开发使用 `codex/` 前缀分支，按有意义的改动提交。
-- 交付版本时先更新版本和 CHANGELOG，完成构建验证，再提交并创建 `vX.Y.Z` 注释标签。已发布标签不移动、不覆盖。
-- 发版提交和标签完成后，如果当前分支不是 `main`，把该分支合并回 `main`，让 `main` 始终对应最新发布状态，合并后再回到功能分支继续开发。
-- 构建产物、个人 Xcode 配置和运行数据不提交；第三方渲染资源与许可证随源代码管理。
-- 本地 Git 提交和标签不等于远程发布；推送或创建 GitHub Release 另行执行。
+- Annotated tag `v0.0.2` is created from the first real snapshot.
+- `0.0.1` records historical delivery only; no Git tag is fabricated for it because there is no corresponding historical commit.
+- Subsequent feature development uses branches prefixed with `codex/`, committed as meaningful changes.
+- When delivering a version, first update the version and CHANGELOG, complete build verification, then commit and create an annotated `vX.Y.Z` tag. Released tags are never moved or overwritten.
+- After the release commit and tag are done, if the current branch isn't `main`, merge that branch back into `main` so `main` always reflects the latest released state, then return to the feature branch to continue.
+- Build artifacts, personal Xcode configuration and runtime data aren't committed; third-party rendering assets and licenses are version-controlled.
+- Local Git commits and tags are not a remote release; pushing or creating a GitHub Release is done separately.
 
-## 打包
+## Packaging
 
 ```sh
 ./scripts/build-dmg.sh
 ```
 
-脚本构建 macOS Release 通用版，校验 App 的版本、构建号和架构，并生成 `build/dmg/NotchTodo-X.Y.Z-macOS.dmg`。DMG 内的「应用程序」快捷方式支持拖拽安装。默认产物使用临时签名，适合试用。
+The script builds the macOS Release universal version, verifies the app's version, build number and architectures, and produces `build/dmg/NotchTodo-X.Y.Z-macOS.dmg`. The Applications shortcut inside the DMG supports drag-and-drop installation. The default artifact is ad-hoc signed and suitable for trial use.
 
-正式分发需要钥匙串中的 Developer ID Application 签名证书及其私钥，以及通过 `xcrun notarytool store-credentials` 存入钥匙串的公证配置。将下面的值替换为实际的签名身份及配置名称。脚本会签署 App 和 DMG，等待 Apple 公证并附加公证票据。
+Formal distribution requires a Developer ID Application signing certificate and its private key in the keychain, plus notarization credentials stored in the keychain via `xcrun notarytool store-credentials`. Replace the values below with the actual signing identity and profile name. The script signs the app and the DMG, waits for Apple notarization and attaches the notarization ticket.
 
 ```sh
 NOTCHTODO_SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)' \
@@ -55,6 +55,6 @@ NOTCHTODO_NOTARY_PROFILE='notchtodo-notary' \
 ./scripts/build-dmg.sh
 ```
 
-参见 [Apple 的 macOS 打包和分发指南](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)及 [公证凭据配置说明](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
+See [Apple's macOS packaging and distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) and [customizing the notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
 
-`./scripts/package.sh` 生成 `build/demo/NotchTodo-X.Y.Z-macOS.zip` 并同步更新 `NotchTodo-demo.zip`。iOS 用 `./scripts/build.sh ios` 构建模拟器版本，`./scripts/run-ios.sh` 一键构建并在模拟器运行；`./scripts/run-ios-device.sh` 一键构建、安装并在已连接的 iPhone 或 iPad 上启动，所有真机安装仍需工程里配置的开发团队。
+`./scripts/package.sh` produces `build/demo/NotchTodo-X.Y.Z-macOS.zip` and updates `NotchTodo-demo.zip`. For iOS, `./scripts/build.sh ios` builds the simulator version and `./scripts/run-ios.sh` builds and runs it in a simulator in one step; `./scripts/run-ios-device.sh` builds, installs and launches on a connected iPhone or iPad in one step. Installing on any real device still requires a development team configured in the project.

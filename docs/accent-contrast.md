@@ -1,103 +1,103 @@
-# NotchTodo：浅色主题下强调色的可读性
+# NotchTodo: Accent Color Readability in the Light Theme
 
-> 问题定位、方案调研与落地记录。状态：已实现，`test.sh` 与两个平台的构建均通过。
+> Problem diagnosis, solution research and implementation notes. Status: implemented; `test.sh` and both platform builds pass.
 
-调研日期：2026-12-02。以下区分已核实事实（GitHub 仓库内容、本仓库实测数值）与建议。
+Research date: 2026-12-02. The following separates verified facts (GitHub repository content, values measured in this repository) from recommendations.
 
-## 现象
+## Symptom
 
-设置 → 外观里，选中项的图标与文字直接用强调色原色绘制（`SettingsView.swift:105`），背景是同一颜色 14% 透明度的淡底（`:87`）。浅色主题下这两层非常接近，标题几乎糊在底上。
+In Settings → Appearance, the selected item's icon and text are drawn with the raw accent color (`SettingsView.swift:105`), on a 14%-opacity tint of the same color (`:87`). In the light theme these two layers are very close, and the title nearly blends into the background.
 
-同类用法还有几处更严重：已完成待办的勾是白字画在强调色圆底上（`TodoViews.swift:349`），快速添加的发送按钮是白色图标配强调色圆（`:324`），空态叶子图标、专注计时文字、拖拽指示线也都用原色。
+Similar uses are worse elsewhere: the completed to-do check is white on an accent-colored circle (`TodoViews.swift:349`), the quick-add send button is a white icon on an accent circle (`:324`), and the empty-state leaf icon, focus timer text and drag indicator line also use the raw color.
 
-## 实测
+## Measurements
 
-本仓库五个预设，对三种底面计算 WCAG 2.x 对比度：
+The five presets in this repository, with WCAG 2.x contrast calculated against three surfaces:
 
-| 预设 | 色值 | 对浅色背景 `#F7F8F5` | 对纯白 | 对深色背景 `#0E100F` |
+| Preset | Value | On light background `#F7F8F5` | On pure white | On dark background `#0E100F` |
 | --- | --- | --- | --- | --- |
-| 叶绿 | `#BAE87D` | 1.32:1 | 1.41:1 | 13.57:1 |
-| 蓝 | `#73B7FF` | 1.98:1 | 2.11:1 | 9.04:1 |
-| 紫 | `#BB9AFF` | 2.15:1 | 2.29:1 | 8.35:1 |
-| 粉 | `#F797BA` | 1.95:1 | 2.08:1 | 9.18:1 |
-| 橙 | `#FFBE75` | 1.53:1 | 1.63:1 | 11.71:1 |
+| Leaf green | `#BAE87D` | 1.32:1 | 1.41:1 | 13.57:1 |
+| Blue | `#73B7FF` | 1.98:1 | 2.11:1 | 9.04:1 |
+| Purple | `#BB9AFF` | 2.15:1 | 2.29:1 | 8.35:1 |
+| Pink | `#F797BA` | 1.95:1 | 2.08:1 | 9.18:1 |
+| Orange | `#FFBE75` | 1.53:1 | 1.63:1 | 11.71:1 |
 
-macOS 浅色窗口底（`windowBackgroundColor`，约 `#ECECEC`）比 App 自绘背景更暗，对比度还要再低一档（1.19–1.94:1）。WCAG 2.1 AA 要求正文 4.5:1、图形与大字 3:1，五个预设**全部不合格**；深色主题反而是 8.35–13.57:1，完全没问题。
+The macOS light window background (`windowBackgroundColor`, about `#ECECEC`) is darker than the app's own background, dropping contrast another notch (1.19–1.94:1). WCAG 2.1 AA requires 4.5:1 for body text and 3:1 for graphics and large text; **all five presets fail**; the dark theme is 8.35–13.57:1 and entirely fine.
 
-白勾画在叶绿圆底上是 1.41:1，同样不合格；黑勾在同一个圆底上是 14.9:1。
+A white check on a leaf-green circle is 1.41:1, also failing; a black check on the same circle is 14.9:1.
 
-所以根因不是"预设选得太浅"，而是**同一个色值同时承担了填充和文字两种职责**。这两种职责对明度的要求相反：填充要浅、文字要深。
+So the root cause isn't that "the presets are too light", but that **the same color value serves both fill and text roles**. Those two roles have opposite lightness requirements: fills should be light, text dark.
 
-## GitHub 调研
+## GitHub research
 
-### Radix Colors：按用途把一条色阶切成 12 档
+### Radix Colors: splits one scale into 12 steps by purpose
 
-[radix-ui/colors](https://github.com/radix-ui/colors)（MIT，1.8k star）给每个色相 12 个档位，每档对应固定用途：1–2 背景，3–5 组件底色，6–8 边框，9 纯色填充，11 低对比文字，12 高对比文字。文档明确写出 11/12 档在同色阶 2 档背景上保证 APCA Lc 60 / Lc 90 的对比度（[Understanding the scale](https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale)）。
+[radix-ui/colors](https://github.com/radix-ui/colors) (MIT, 1.8k stars) gives each hue 12 steps, each mapped to a fixed purpose: 1–2 backgrounds, 3–5 component backgrounds, 6–8 borders, 9 solid fill, 11 low-contrast text, 12 high-contrast text. The docs explicitly state that steps 11/12 guarantee APCA Lc 60 / Lc 90 contrast on step-2 backgrounds of the same scale ([Understanding the scale](https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale)).
 
-更值得抄的是它自己承认的例外：Sky、Mint、Lime、Yellow、Amber 这几档的第 9 档"纯色填充"需要**深色**前景，其余色相用白色前景。这正好说明浅而艳的色相在同一明度下和白字天然不兼容，必须按用途分色，不能靠"统一亮度"。
+More worth copying is the exception it admits itself: for Sky, Mint, Lime, Yellow and Amber, the step-9 "solid fill" needs a **dark** foreground, while other hues use a white foreground. This precisely shows that light, vivid hues are inherently incompatible with white text at the same lightness, and colors must be split by purpose rather than "unified brightness".
 
-局限：这是一套静态色板，"自定义颜色"填任意 hex 的场景套不进去。
+Limitation: this is a static palette, and can't accommodate a "custom color" field that accepts any hex.
 
-### Material Color Utilities：从一个种子色派生整套角色
+### Material Color Utilities: derives a full set of roles from one seed color
 
-[material-foundation/material-color-utilities](https://github.com/material-foundation/material-color-utilities)（Apache-2.0，2.3k star）是 Material 3 动态取色的官方实现，仓库里带 Swift 版本（`swift/`，官方描述为 Material Color Utilities 的 Swift 移植）。它把颜色拆成 HCT/CAM16 空间下的色调板，再由 `dynamiccolor`、`contrast`、`palettes` 几个模块按"角色"取色：primary 与 onPrimary 分开、容器色与容器上的文字分开，浅色与深色主题各取不同明度（Material 3 约定浅色 primary 取 tone 40、深色取 tone 80）。
+[material-foundation/material-color-utilities](https://github.com/material-foundation/material-color-utilities) (Apache-2.0, 2.3k stars) is the official implementation of Material 3 dynamic color, and the repository includes a Swift version (`swift/`, officially described as a Swift port of Material Color Utilities). It breaks colors into tone palettes in the HCT/CAM16 space, then the `dynamiccolor`, `contrast` and `palettes` modules pick colors by role: primary separate from onPrimary, container colors separate from text on containers, with different lightness for light and dark themes (Material 3 convention: light primary at tone 40, dark at tone 80).
 
-这正是本项目的场景：用户能填任意 hex，就需要从一个种子色**运行时算**出一组角色色，而不是维护几套写死的十六进制。
+This is exactly this project's situation: when users can enter any hex, a set of role colors must be **computed at runtime** from one seed color, not maintained as several hard-coded hex sets.
 
-### SwiftUI 生态的现成库
+### Existing libraries in the SwiftUI ecosystem
 
-- [ColorTokensKit-Swift](https://github.com/metasidd/ColorTokensKit-Swift)：从品牌 hex 生成语义 token，内置 WCAG 对比度与深色模式。功能对口，但体量与维护度需要自己评估。
-- [swift-oklch](https://github.com/nikstar/swift-oklch)：只做 OKLCH 转换，体积很小；仓库未见许可证文件，引入前要确认授权。
+- [ColorTokensKit-Swift](https://github.com/metasidd/ColorTokensKit-Swift): generates semantic tokens from a brand hex, with built-in WCAG contrast and dark mode. Functionally on point, but its size and maintenance need independent evaluation.
+- [swift-oklch](https://github.com/nikstar/swift-oklch): only OKLCH conversion, very small; no license file found in the repository, so confirm authorization before adopting.
 
-结论：本项目的需求只有"给定一个 hex，算出同色相的可读前景"，OKLCH 换算加二分明度约一百行，自己实现比引依赖更可控，还能同时给主 App、iOS 端和 Live Activity 复用。
+Conclusion: this project's need is only "given one hex, compute a readable foreground of the same hue"; OKLCH conversion plus bisection on lightness is about a hundred lines, more controllable than adding a dependency, and can be shared by the main app, iOS and Live Activity at the same time.
 
-### 这类问题不是个例
+### This isn't an isolated problem
 
-- [angular/components#26056](https://github.com/angular/components/issues/26056)：自定义调色板给了浅色主色和白色前景，组件文字直接不可读，80 条反应。
-- [anthropics/claude-code#79305](https://github.com/anthropics/claude-code/issues/79305)：用户要求自定义强调色，同时提到现有主题只有浅/深两档。
+- [angular/components#26056](https://github.com/angular/components/issues/26056): a custom palette provided a light primary with a white foreground, making component text unreadable; 80 reactions.
+- [anthropics/claude-code#79305](https://github.com/anthropics/claude-code/issues/79305): a user asked for a custom accent color and noted that existing themes only have light/dark variants.
 
-## 方案：fill / ink / onFill
+## Solution: fill / ink / onFill
 
-把"强调色"从单个颜色改成三个语义色，按用途取用：
+Turn "accent color" from a single color into three semantic colors, used by purpose:
 
-| 角色 | 定义 | 用途 | 现有调用点 |
+| Role | Definition | Purpose | Existing call sites |
 | --- | --- | --- | --- |
-| `fill` | 用户选的原色，不做改动 | 色块、圆点、低透明度底、大面积填充、色板预览 | `SettingsView:87/218/295`、`TodoViews:196/238/329`、色板、`--accent` 的 `accent-color` |
-| `ink` | 同色相同彩度，明度调整到与当前底面对比度 ≥ 4.5:1 | 文字、SF Symbol、细描边、2px 指示线 | `SettingsView:104`、`TodoViews:116/134/138/292/296/317/548`、`TodoViews:331` 描边 |
-| `onFill` | 黑或白中与 `fill` 对比度更高者 | 填充上的字形、勾、按钮文字 | `SettingsView:210`、`TodoViews:323/348/782` |
+| `fill` | The raw user-selected color, unchanged | Swatches, dots, low-opacity backgrounds, large fills, palette previews | `SettingsView:87/218/295`, `TodoViews:196/238/329`, color palette, `--accent`'s `accent-color` |
+| `ink` | Same hue and chroma, lightness adjusted to reach ≥ 4.5:1 contrast against the current surface | Text, SF Symbols, thin strokes, 2 px indicator lines | `SettingsView:104`, `TodoViews:116/134/138/292/296/317/548`, `TodoViews:331` stroke |
+| `onFill` | Whichever of black or white has higher contrast with `fill` | Glyphs, checks and button text on fills | `SettingsView:210`, `TodoViews:323/348/782` |
 
-深色主题下原色本身就达标（8–13:1），`ink` 会等于原色，行为不变，不需要维护第二套预设。刘海面板只有顶部条带是黑的（`Color.black`），展开区由 `TodoListView` 自己铺 `Theme.background(for: colorScheme)`，浅色主题下是一块浅底，所以它跟其他界面一样要按外观取色。
+In the dark theme the raw colors already pass (8–13:1), so `ink` equals the raw color and behavior is unchanged; no second preset set is needed. Only the top strip of the notch panel is black (`Color.black`); the expanded area is filled by `TodoListView` itself with `Theme.background(for: colorScheme)`, which is a light surface in the light theme, so it must pick colors by appearance like the rest of the UI.
 
-### 算法
+### Algorithm
 
-1. hex → sRGB → 线性 → OKLab → OKLCH，拿到 `L / C / H`。
-2. 判断底面明暗：浅色底向下压 `L`，深色底向上提 `L`；色相 `H` 与彩度 `C` 保持不变。
-3. 在 `L` 上二分，取"刚好达到 4.5:1"的那个明度，保留原有色相，颜色看起来仍是同一个颜色，只是更沉。
-4. 超出 sRGB 色域时按比例收缩彩度，直到落回色域，避免出现脏色。
-5. `onFill` 取 `contrast(white, fill)` 与 `contrast(black, fill)` 中较大者。
-6. `accessibilityContrast == .increased` 时把目标提到 7:1。
+1. hex → sRGB → linear → OKLab → OKLCH, obtaining `L / C / H`.
+2. Determine surface lightness: on a light surface push `L` down, on a dark surface push `L` up; keep hue `H` and chroma `C` unchanged.
+3. Bisect on `L`, taking the lightness that "just reaches 4.5:1", keeping the original hue so the color still looks like the same color, just deeper.
+4. If it falls outside the sRGB gamut, shrink chroma proportionally until it is back in gamut, avoiding muddy colors.
+5. `onFill` takes the larger of `contrast(white, fill)` and `contrast(black, fill)`.
+6. When `accessibilityContrast == .increased`, raise the target to 7:1.
 
-五个预设按此推导（浅色主题，目标 4.5:1）：
+The five presets derived this way (light theme, target 4.5:1):
 
-| 预设 | `fill` | `ink` | 应用底 | 窗口灰底 | 9–18% 强调色底片 |
+| Preset | `fill` | `ink` | App background | Window gray | 9–18% accent tints |
 | --- | --- | --- | --- | --- | --- |
-| 叶绿 | `#BAE87D` | `#4F7302` | 5.23:1 | 4.70:1 | 5.09 / 5.02 / 4.96 |
-| 蓝 | `#73B7FF` | `#276BAE` | 5.21:1 | 4.68:1 | 4.91 / 4.75 / 4.63 |
-| 紫 | `#BB9AFF` | `#7856B5` | 5.21:1 | 4.68:1 | 4.89 / 4.72 / 4.59 |
-| 粉 | `#F797BA` | `#A34B6E` | 5.22:1 | 4.69:1 | 4.93 / 4.77 / 4.64 |
-| 橙 | `#FFBE75` | `#945C08` | 5.22:1 | 4.69:1 | 5.02 / 4.91 / 4.83 |
+| Leaf green | `#BAE87D` | `#4F7302` | 5.23:1 | 4.70:1 | 5.09 / 5.02 / 4.96 |
+| Blue | `#73B7FF` | `#276BAE` | 5.21:1 | 4.68:1 | 4.91 / 4.75 / 4.63 |
+| Purple | `#BB9AFF` | `#7856B5` | 5.21:1 | 4.68:1 | 4.89 / 4.72 / 4.59 |
+| Pink | `#F797BA` | `#A34B6E` | 5.22:1 | 4.69:1 | 4.93 / 4.77 / 4.64 |
+| Orange | `#FFBE75` | `#945C08` | 5.22:1 | 4.69:1 | 5.02 / 4.91 / 4.83 |
 
-文字不只落在 App 自绘的浅底上。设置窗口用的是系统窗口灰（`#ECECEC`），选中态标签则会把这个强调色以 9–18% 叠在浅底上。只按 App 背景推导，这些位置会掉到 4.0–4.4:1，所以推导时取「这块颜色文字实际会遇到的最暗底面」：窗口灰，或它自己 18% 的底片，两者取更暗的那个。正灰 `#808080` 这类中明度自定义色，自己 18% 的底片比窗口灰更暗，必须按它算。
+Text doesn't only land on the app's own light background. The settings window uses the system window gray (`#ECECEC`), and selected labels overlay this accent at 9–18% on a light background. Deriving only against the app background would drop these spots to 4.0–4.4:1, so derivation takes "the darkest surface this color's text will actually meet": window gray, or its own 18% tint, whichever is darker. For mid-lightness custom colors like neutral gray `#808080`, its own 18% tint is darker than window gray, so it must be used.
 
-### 实现
+### Implementation
 
-已落地为 `NotchTodo/Core/AccentPalette.swift`（约 240 行，纯计算，可单测）：
+Implemented as `NotchTodo/Core/AccentPalette.swift` (about 240 lines, pure computation, unit-testable):
 
-- `AccentTheme.palette(for:increasedContrast:)` 返回 `fill / ink / onFill / inkHex`；
-- `RGB` 负责 sRGB ↔ OKLCH、WCAG 相对亮度与对比度；
-- `AccentResolver` 按「hex + 外观 + 目标」缓存结果，视图每次求值不再重算，加锁以防将来跨线程调用。
+- `AccentTheme.palette(for:increasedContrast:)` returns `fill / ink / onFill / inkHex`;
+- `RGB` handles sRGB ↔ OKLCH, WCAG relative luminance and contrast;
+- `AccentResolver` caches results by "hex + appearance + target" so views don't recompute on every evaluation, with a lock for future cross-thread calls.
 
-核心是明度搜索：
+The core is the lightness search:
 
 ```swift
 func adjusted(to surface: RGB, target: Double) -> RGB {
@@ -123,24 +123,24 @@ func adjusted(to surface: RGB, target: Double) -> RGB {
 }
 ```
 
-两个踩到过的细节：
+Two details encountered:
 
-- **先取整再比较**。未取整的 4.50:1 落到屏幕上可能变成 4.47:1：叶绿推导出 `#577E0B` 时，取整前的颜色是 4.50:1，取整后只有 4.47:1。搜索时直接比较 8 bit 后的颜色，测试断言才对得上实际显示。
-- **彩度收缩让对比度对明度不再严格单调**，二分取的是近似解，最后兜底到纯黑/纯白，避免极端自定义色（纯白、纯黄）打破断言。
+- **Round before comparing.** An unrounded 4.50:1 may become 4.47:1 on screen: leaf green derived `#577E0B`, which was 4.50:1 before rounding but only 4.47:1 after. Compare the 8-bit color directly during the search so test assertions match the actual display.
+- **Chroma shrinkage makes contrast no longer strictly monotonic in lightness**; bisection gives an approximate solution, falling back to pure black/white to prevent extreme custom colors (pure white, pure yellow) from breaking assertions.
 
-## 接入
+## Integration
 
-`AppStyle` 注入一次，视图读环境即可：
+`AppStyle` injects once; views just read the environment:
 
 ```swift
 let scheme = settings.appearance.scheme ?? systemScheme
 let palette = settings.accent.palette(for: scheme, increasedContrast: contrast == .increased)
 return content
     .environment(\.accentPalette, palette)
-    .tint(palette.ink)   // tint 同时给控件文字上色，必须用可读的 ink
+    .tint(palette.ink)   // tint also colors control text, so it must use readable ink
 ```
 
-设置页是唯一的例外：它把 `AppStyle` 应用在自己的 body 上，而 modifier 注入的环境只作用于它包住的子视图，**不会回流到该结构体自己的 `@Environment`**。照抄环境读法会让设置页一直拿到默认的叶绿浅色调，表现为「换主题色时预览不变」。所以设置页改为从 `settings` 直接求值：
+The settings page is the only exception: it applies `AppStyle` to its own body, but the environment injected by the modifier only affects the child views it wraps, and **doesn't flow back to that struct's own `@Environment`**. Copying the environment read would make the settings page always get the default leaf-green light palette, showing as "the preview doesn't change when switching accent colors". So the settings page computes directly from `settings`:
 
 ```swift
 private var palette: AccentPalette {
@@ -149,35 +149,36 @@ private var palette: AccentPalette {
 }
 ```
 
-刘海面板不需要单独覆盖：顶部条带是黑的，但展开区被 `TodoListView` 铺成 `Theme.background(for: colorScheme)`，浅色主题下就是浅底。第一版按「恒黑底」强行注入 `palette(for: .dark)`，结果浅色主题下深色 `ink` 退化成原色，选中标签又变回一片淡绿。改回跟随 `AppStyle` 注入即可。Live Activity 用 `.activityBackgroundTint(.black)` 且固定 `.environment(\.colorScheme, .dark)`，本来就达标，保持原样。
+The notch panel needs no separate override: the top strip is black, but the expanded area is filled by `TodoListView` with `Theme.background(for: colorScheme)`, which is a light surface in the light theme. The first version force-injected `palette(for: .dark)` assuming a black background, and in the light theme the dark `ink` degraded to the raw color and selected labels became pale green again. Reverting to injection through `AppStyle` fixes it. Live Activity uses `.activityBackgroundTint(.black)` with a fixed `.environment(\.colorScheme, .dark)`, which already passes; leave it as is.
 
-### 改动清单
+### Change list
 
-| 文件:行 | 现状 | 改为 |
+| File:line | Current | Change to |
 | --- | --- | --- |
-| `AppSettings.swift:186` | `.tint(settings.accent.color)` | 注入 `accentPalette`，tint 用 `ink` |
-| `SettingsView.swift:105` | 选中项 `.foregroundStyle(settings.accent.color)` | `ink` |
-| `SettingsView.swift:210` | 色板勾 `.black` | `theme.onFill` |
-| `SettingsView.swift:87/183/218/296` | 药丸底色、热力图、预览底、色点 | `fill` |
-| `TodoViews.swift:117/121/135/139` | 空态图标、示例按钮、专注图标、置顶图钉 | `ink` |
-| `TodoViews.swift:197` | 拖拽指示线（2px） | `ink` |
-| `TodoViews.swift:293/297` | 专注计时（iOS） | `ink` |
-| `TodoViews.swift:318` | 快速添加的加号 | `ink` |
-| `TodoViews.swift:324` | 发送按钮白色图标 | `onFill` + `fill` |
-| `TodoViews.swift:330/332` | 添加态底色与描边 | 底色 `fill`，描边 `ink`（控件边界需 3:1） |
-| `TodoViews.swift:349` | 已完成白勾 | `onFill` |
-| `TodoViews.swift:549` | 筛选标签文字 | `ink`（去掉原来浅色下退回 `.primary` 的特例） |
-| `TodoViews.swift:784` | `.borderedProminent` 的 `.black` | `fill` + `onFill` |
-| `MarkdownPreview.swift:75/81/101/107` | 原色写入 `--accent` | `ink` 的 hex |
-| `NotchController.swift` | 刘海展开区铺的是跟随外观的浅/深底 | 不覆盖，跟随 `AppStyle` 注入（第一版误按黑底覆盖，已回退） |
-| `TodoLiveActivityWidget.swift` | 恒黑底 | 不改 |
+| `AppSettings.swift:186` | `.tint(settings.accent.color)` | Inject `accentPalette`, tint with `ink` |
+| `SettingsView.swift:105` | Selected item `.foregroundStyle(settings.accent.color)` | `ink` |
+| `SettingsView.swift:210` | Palette check `.black` | `theme.onFill` |
+| `SettingsView.swift:87/183/218/296` | Pill background, heatmap, preview background, color dots | `fill` |
+| `TodoViews.swift:117/121/135/139` | Empty-state icon, sample button, focus icon, pin | `ink` |
+| `TodoViews.swift:197` | Drag indicator line (2 px) | `ink` |
+| `TodoViews.swift:293/297` | Focus timer (iOS) | `ink` |
+| `TodoViews.swift:318` | Quick-add plus | `ink` |
+| `TodoViews.swift:324` | Send button white icon | `onFill` + `fill` |
+| `TodoViews.swift:330/332` | Adding-state background and stroke | Background `fill`, stroke `ink` (control boundaries need 3:1) |
+| `TodoViews.swift:349` | Completed white check | `onFill` |
+| `TodoViews.swift:549` | Filter label text | `ink` (removes the old light-theme fallback to `.primary`) |
+| `TodoViews.swift:784` | `.borderedProminent`'s `.black` | `fill` + `onFill` |
+| `MarkdownPreview.swift:75/81/101/107` | Raw color written to `--accent` | `ink` hex |
+| `NotchController.swift` | Notch expanded area is a light/dark surface following appearance | No override; follows `AppStyle` injection (the first version wrongly overrode with black and was reverted) |
+| `TodoLiveActivityWidget.swift` | Always black background | Unchanged |
 
-### 验收
+### Acceptance
 
-1. 单测 `checkAccentContrast()`：五个预设 + 纯白/纯黑/正灰/纯黄/深蓝等极值 + 固定种子随机 24 色，覆盖浅色与深色、AA 与 AAA。断言 `ink` 在推导基准、系统窗口灰、App 背景、9/14/18% 三档强调色底片上均 ≥ 4.5，`onFill` 在填充上 ≥ 4.5，增强对比 ≥ 7。已通过。
-2. `./scripts/test.sh`、`./scripts/build.sh mac`、`./scripts/build.sh ios` 均通过。
-3. 目视待做：浅色/深色 × 正常/增强对比 × macOS 与 iOS，重点看设置页选中项、已完成勾、快速添加、Live Activity。
-4. 回归：自定义颜色输入框的预览点仍显示用户填的原色，不被派生色替换。
-## 附：现状与方案预览
+1. Unit test `checkAccentContrast()`: five presets + extreme values pure white/pure black/neutral gray/pure yellow/dark blue + 24 random colors with a fixed seed, covering light and dark, AA and AAA. Asserts `ink` is ≥ 4.5 on the derivation baseline, system window gray, app background, and 9/14/18% accent tints; `onFill` ≥ 4.5 on fill; increased contrast ≥ 7. Passed.
+2. `./scripts/test.sh`, `./scripts/build.sh mac`, `./scripts/build.sh ios` all pass.
+3. Visual check pending: light/dark × normal/increased contrast × macOS and iOS, focusing on the settings selected item, completed check, quick add and Live Activity.
+4. Regression: the custom color input's preview dot still shows the user's raw color, not replaced by a derived one.
 
-![浅色主题强调色对比度](accent-contrast-preview.png)
+## Appendix: current state and proposal preview
+
+![Accent color contrast in the light theme](accent-contrast-preview.png)

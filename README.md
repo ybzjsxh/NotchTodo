@@ -1,157 +1,159 @@
 # NotchTodo · 0.13.1
 
-Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭配浅绿色点缀，支持离线 Markdown / LaTeX 预览。
+English | [简体中文](README.zh-CN.md)
 
-## 版本
+A Mac notch to-do app and an iPhone/iPad to-do app, written in Swift. A black panel with light green accents, with offline Markdown / LaTeX preview.
 
-macOS / iOS / iPadOS 统一版本 **0.13.1**，构建号 **26**。版本唯一来源为 `Config/Version.xcconfig`。
+## Version
 
-查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
+macOS / iOS / iPadOS share version **0.13.1**, build **26**. The single source of truth for the version is `Config/Version.xcconfig`.
 
-## macOS 安装包
+See the [changelog](CHANGELOG.md) (in Chinese) and [version management](docs/versioning.md). Bump the version with `python3 scripts/version.py bump patch|minor|major`.
+
+## macOS installer
 
 ```sh
 ./scripts/build-dmg.sh
 ```
 
-产物为 `build/dmg/NotchTodo-<版本号>-macOS.dmg`，包含 Apple Silicon 和 Intel 两种架构，适用于 macOS 14 及以上。打开 DMG 后，将 `NotchTodo.app` 拖到「应用程序」再启动。
+The artifact is `build/dmg/NotchTodo-<version>-macOS.dmg`, containing both Apple Silicon and Intel architectures, for macOS 14 and later. Open the DMG, drag `NotchTodo.app` into Applications, then launch it.
 
-默认使用临时签名。如果 macOS 拦截首次启动，可在确认安装包来源后前往「系统设置 → 隐私与安全性」选择「仍要打开」。[Apple 的首次打开说明](https://support.apple.com/zh-cn/102445)
+Ad-hoc signing is used by default. If macOS blocks the first launch, after confirming where the installer came from, go to System Settings → Privacy & Security and choose "Open Anyway". [Apple's first-launch guide](https://support.apple.com/en-us/102445)
 
-正式分发可为同一脚本配置 Developer ID 签名和 Apple 公证。详见 [打包说明](docs/versioning.md#打包)。
+For formal distribution, the same script can be configured with Developer ID signing and Apple notarization. See [packaging](docs/versioning.md#packaging).
 
-## 运行 Mac demo
+## Running the Mac demo
 
-已构建的应用：`build/mac/Build/Products/Debug/NotchTodo.app`。
+Built app: `build/mac/Build/Products/Debug/NotchTodo.app`.
 
 ```sh
 open -n build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 ```
 
-`--demo` 会展开面板并打开完整窗口；仅在没有活动待办时添加示例。正常启动不自动添加示例。当前本机构建为 Apple Silicon 开发版。
+`--demo` expands the panel and opens the full window; it only adds sample items when there are no active to-dos. A normal launch doesn't add samples automatically. The current local build is an Apple Silicon development build.
 
-重复打开同一版本和构建号时，macOS 会唤起正在运行的 NotchTodo 并显示完整窗口。启动不同版本或构建号的应用时，会等待原实例正常退出，再启动刚打开的版本。
+Opening the same version and build again makes macOS bring the running NotchTodo forward and show the full window. Launching a different version or build waits for the original instance to quit normally, then starts the newly opened one.
 
-从源码构建和运行：
+Build and run from source:
 
 ```sh
 ./scripts/run.sh
 ```
 
-要求 Xcode（本轮验证版本 26.3），macOS 14+。原生预览依赖 Swift 6.2 工具链，首次构建需下载 Swift 包，运行时离线可用。默认使用 SwiftUI、MarkdownView 和 SwiftMath 原生显示正文、表格、公式和可勾选的子任务。复杂公式可在详情的「预览选项」中手动切换到随应用打包的 WebKit / KaTeX 兼容预览。
+Requires Xcode (verified with 26.3 this round) and macOS 14+. Native preview depends on the Swift 6.2 toolchain; the first build downloads Swift packages, then it works offline. By default, SwiftUI, MarkdownView and SwiftMath natively render body text, tables, formulas and checkable subtasks. For complex formulas, the detail view's "Preview Options" can switch manually to the WebKit / KaTeX compatibility preview bundled with the app.
 
-## 使用
+## Usage
 
-- 鼠标移入屏幕刘海区域平滑展开；移出后等待 260ms 再平滑收起。中途移回可连续反向，内容淡入淡出且保留输入和滚动位置。点击固定后可编辑，鼠标移出不会收起。系统启用「减少动态效果」时直接切换状态。
-- `⌘⇧Space` 展开或收起刘海面板。菜单栏图标默认显示，可在「设置 → 通用」隐藏。隐藏后可在设置窗口退出应用。
-- 点击顶部新增栏开始输入，回车添加。输入栏聚焦时会高亮，筛选和列表仍可点击。点击待办行的圆圈可标记完成，点击标题可打开详情。
-- 按住待办行最左侧的拖拽手柄列即可移动卡片。同组的有效落点会显示插入线，松开即可保存顺序。搜索时只调整匹配项的位置。
-- 详情右上角切换编辑/预览，点击「完成」保存标题、笔记和完成状态。
-- 在笔记中用 `- [ ] 重画图 2` 添加子任务，可与表格和公式混排。预览中可直接勾选或取消勾选，保存后主列表显示已勾选数和总数，例如 `2/5`。
-- 在 macOS 待办行菜单中选择「开始任务」即可正计时。刘海收起时显示当前任务和用时，展开后可暂停、继续、完成或切换到下一项。暂停期间用时冻结，切换任务时从零开始。重开应用会恢复当前计时，退出前仍在运行的计时会计入离开期间。
-- 行内公式 `$E=mc^2$`，独立公式使用 `$$` 包围；支持标题、列表、代码和表格。
-- 行末三点菜单可置顶或删除。Mac 触控板双指左滑露出红色「删除」，右滑露出蓝色「置顶」或「取消置顶」。反向滑动收起当前按钮。
-- 点击列表里的「删除」后，需要确认待办标题再删除。当前 demo 没有垃圾箱恢复界面，数据层保留删除标记。
-- 面板右上角展开按钮或菜单栏的「打开待办窗口」提供搜索与宽屏编辑。
-- `Esc` 或收起按钮折叠面板；退出使用菜单栏 NotchTodo 图标 → 退出 NotchTodo。
-- 有刘海时优先放置在有刘海的屏幕；无刘海显示器使用顶部胶囊。
+- Hovering over the notch area expands the panel smoothly; after the pointer leaves, it waits 260 ms and then collapses smoothly. Moving back mid-way reverses continuously; content fades in and out while input and scroll position are preserved. Click to pin, then edit; moving the pointer away won't collapse it. When Reduce Motion is enabled, states switch instantly.
+- `⌘⇧Space` expands or collapses the notch panel. The menu bar icon shows by default and can be hidden in Settings → General. Once hidden, quit the app from the settings window.
+- Click the add bar at the top to start typing; press Return to add. The input bar highlights when focused, and filters and the list remain clickable. Click the circle on a to-do row to mark it complete, or click the title to open details.
+- Hold the drag handle column at the far left of a to-do row to move the card. Valid drop targets within the same group show an insertion line; release to save the order. While searching, only matching items are reordered.
+- Toggle edit/preview at the top right of the detail; click "Done" to save the title, notes and completion state.
+- Add subtasks in notes with `- [ ] Redraw diagram 2`, mixed with tables and formulas. In preview you can check or uncheck them directly; after saving, the main list shows checked/total, e.g. `2/5`.
+- Choose "Start Task" from a macOS to-do row's menu to start counting up. While the notch is collapsed it shows the current task and elapsed time; expand to pause, resume, complete or switch to the next item. Elapsed time freezes while paused, and switching tasks starts from zero. Reopening the app restores the current timer; a timer still running at quit counts the time spent away.
+- Inline formulas use `$E=mc^2$`; display formulas are wrapped in `$$`. Headings, lists, code and tables are supported.
+- The three-dot menu at the end of a row pins or deletes. On a Mac trackpad, swipe left with two fingers to reveal the red "Delete", or swipe right to reveal the blue "Pin" / "Unpin". Swiping back hides the current button.
+- After clicking "Delete" in the list, confirm the to-do title before deleting. The current demo has no trash restore UI; the data layer keeps the deletion marker.
+- The expand button at the top right of the panel, or "Open To-Do Window" in the menu bar, provides search and wide-screen editing.
+- `Esc` or the collapse button folds the panel; quit via the menu bar NotchTodo icon → Quit NotchTodo.
+- On a display with a notch the panel prefers that screen; displays without a notch use a top capsule.
 
-## 设置
+## Settings
 
-点击 Mac 刘海面板或完整窗口的齿轮按钮，或菜单栏「设置…」打开设置；iOS/iPadOS 使用列表右上角齿轮。Mac 也支持 `⌘,`。
+Click the gear button in the Mac notch panel or full window, or "Settings…" in the menu bar; on iOS/iPadOS use the gear at the top right of the list. Mac also supports `⌘,`.
 
-- 界面默认使用 English，可在 **Settings → General → Language** 切换为简体中文。切换即时生效，重启后保留选择。
-- 待办活跃度：按创建日期显示最近 12 周的待办数量。Mac 上悬停或点击日期格查看，iOS/iPadOS 上点按查看。
-- 主题色：叶绿、海蓝、鸢紫、玫红、暖橙。
-- 外观：跟随系统、浅色、深色。默认保持深色；刘海顶部始终黑色，内容区域与笔记预览跟随模式。
-- Mac 刘海：悬停展开开关、移出后的收起延迟（260/500/800ms）、平滑动画开关。
-- Mac「设置 → 外观」可调整刘海齿轮、窗口阴影、圆角缩放、收起动画以及收起和展开宽度。
-- 设置即时生效，自动保存到当前设备的 UserDefaults；恢复默认不影响待办。
-- 当前设置不进行跨设备同步。
+- The UI is in English by default; switch to Simplified Chinese in **Settings → General → Language**. Changes apply immediately and persist across launches.
+- To-do activity: shows the number of to-dos over the last 12 weeks by creation date. Hover or click a day cell on Mac; tap on iOS/iPadOS.
+- Accent color: leaf green, ocean blue, iris purple, rose pink, warm orange.
+- Appearance: follow system, light, dark. Dark by default; the top of the notch is always black, while the content area and note preview follow the mode.
+- Mac notch: hover-to-expand toggle, collapse delay after leaving (260/500/800 ms), smooth animation toggle.
+- Mac Settings → Appearance adjusts the notch gear, window shadow, corner scaling, collapse animation, and collapsed and expanded widths.
+- Settings apply immediately and are saved to the current device's UserDefaults; restoring defaults doesn't affect to-dos.
+- Settings are not synced across devices.
 
-## 应用图标
+## App icon
 
-应用图标将刘海轮廓与待办勾号合在一起，提供浅绿底和墨绿底两种外观。Mac 菜单栏使用同一图形的单色版，系统会根据菜单栏背景调整颜色。
+The app icon combines the notch outline with a to-do checkmark, in light green and ink green variants. The Mac menu bar uses a monochrome version of the same mark, with its color adjusted by the system for the menu bar background.
 
-- macOS 26 及以上可在「系统设置 → 外观」中将图标与小组件样式设为「深色」，并选择「自动」，让应用图标跟随系统外观。macOS 14 和 15 使用默认应用图标。
-- iPhone 和 iPad 的主屏幕图标由系统的主屏幕自定义外观控制。
+- On macOS 26 and later, set the icon and widget style to "Dark" in System Settings → Appearance and choose "Auto", so the app icon follows the system appearance. macOS 14 and 15 use the default app icon.
+- iPhone and iPad Home Screen icons are controlled by the system's Home Screen customization.
 
 ## iOS / iPadOS
 
-打开 `NotchTodo.xcodeproj`，选择 `NotchTodo-iOS` scheme 和目标模拟器，Run。最低 iOS / iPadOS 17。
+Open `NotchTodo.xcodeproj`, select the `NotchTodo-iOS` scheme and a target simulator, then Run. Minimum iOS / iPadOS 17.
 
-一键构建并在模拟器运行，默认复用已启动的模拟器，也可传入模拟器名称或 UDID：
+Build and run in a simulator with one command; it reuses a booted simulator by default, and you can also pass a simulator name or UDID:
 
 ```sh
 ./scripts/run-ios.sh
 ./scripts/run-ios.sh "iPhone 17 Pro"
 ```
 
-仅构建模拟器版本：
+Build the simulator version only:
 
 ```sh
 ./scripts/build.sh ios
 ```
 
-有未完成待办时，退到后台即可在支持灵动岛的 iPhone 上查看待办数量或当前任务用时。长按灵动岛可查看待办、勾选完成，以及暂停、继续或切换专注任务。要启动专注，先在待办行的「更多」菜单中选择「开始任务」。实时活动也会显示在锁定屏幕，可在应用设置中关闭。
+With unfinished to-dos, backgrounding the app lets you see the to-do count or the current task's time on iPhone models that support Dynamic Island. Long-press the Dynamic Island to view to-dos, check them off, and pause, resume or switch the focus task. To start focus, first choose "Start Task" from the to-do row's "More" menu. Live Activity also appears on the Lock Screen and can be disabled in app settings.
 
-真机运行需在 Signing & Capabilities 中为 iOS App 和实时活动扩展选择同一个开发团队，并让扩展的 bundle ID 以 App 的 bundle ID 加一个句点开头。仓库没有预置开发者账号。
+Running on a real device requires selecting the same development team for the iOS app and the Live Activity extension in Signing & Capabilities, and the extension's bundle ID must begin with the app's bundle ID plus a period. The repository has no developer account preconfigured.
 
-## 当前范围
+## Current scope
 
-已实现：新增、编辑、完成/取消完成、置顶、删除、完整窗口搜索、本地持久化、Markdown/公式离线预览、macOS 面板、共享 iOS/iPadOS 界面。
+Implemented: add, edit, complete/uncomplete, pin, delete, full-window search, local persistence, offline Markdown/formula preview, macOS panel, and the shared iOS/iPadOS UI.
 
-0.13.0 起可在设置的「同步」中选择 iCloud 或自建 WebDAV，跨设备同步说明见下文。LaTeX 指数学表达式，不是完整 TeX 文档编译。默认原生引擎与 KaTeX 的命令覆盖有差异，复杂公式可切换「兼容预览」。当前预览禁用外部图片请求和链接跳转。编辑采用原文/预览切换。
+Since 0.13.0 you can choose iCloud or self-hosted WebDAV under Settings → Sync; see below for cross-device sync. LaTeX means mathematical expressions, not full TeX document compilation. The default native engine and KaTeX differ in command coverage; switch to "Compatibility Preview" for complex formulas. The current preview disables external image requests and link navigation. Editing uses a source/preview toggle.
 
-待办详情可从文件中批量插入图片，图片与文字一起显示在笔记正文中。编辑时可以在光标处直接粘贴剪贴板图片，应用会插入 Markdown 图片链接。移动图片行可以调整位置，点击图片可查看大图或移除图片。点击「完成」保存变更。图片最长边缩至 2560 像素以内，透明图片保留 PNG，其余保存为 JPEG。多帧图片保存为静态图。
+To-do details support batch image insertion from files; images and text appear together in the note body. While editing you can paste a clipboard image at the cursor, and the app inserts a Markdown image link. Move an image line to reposition it; click an image to view it larger or remove it. Click "Done" to save changes. Images are scaled so the longest edge is at most 2560 pixels; transparent images remain PNG, others are saved as JPEG. Multi-frame images are saved as still images.
 
-macOS 数据库位于 `~/Library/Application Support/NotchTodo/tasks.sqlite`，iOS 和 iPadOS 位于应用私有的 Application Support/NotchTodo 目录。待办和图片共同保存在 SQLite 中，一次保存使用一个事务。删除最后一处图片引用或删除待办时会回收相应图片占用的空间。备份时在 App 退出后复制 `tasks.sqlite`。旧版 `tasks.json` 保留在原处，本版从新的 SQLite 数据库读取待办。
+The macOS database is at `~/Library/Application Support/NotchTodo/tasks.sqlite`; on iOS and iPadOS it is in the app's private Application Support/NotchTodo directory. To-dos and images are both stored in SQLite, and one save is one transaction. Removing the last reference to an image, or deleting a to-do, reclaims the space used by the corresponding images. To back up, copy `tasks.sqlite` after the app quits. The old `tasks.json` stays in place; this version reads to-dos from the new SQLite database.
 
-## 跨设备同步
+## Cross-device sync
 
-Mac、iPhone 和 iPad 均可在设置的「同步」中选择 iCloud 或自建 WebDAV。两台设备选择同一服务，再开启「同步待办」。首次开启会合并本机和该服务上的待办。切换服务后需重新打开同步开关；切回旧服务时会恢复它自己的同步进度。关闭同步保留本机数据。
+Mac, iPhone and iPad can each choose iCloud or self-hosted WebDAV under Settings → Sync. Select the same service on both devices, then turn on "Sync To-Dos". The first time you enable it, local and service to-dos are merged. After switching services, re-enable the sync toggle; switching back to an old service restores that service's own sync progress. Turning sync off keeps local data.
 
-笔记原文、图片、置顶、完成状态、删除和手动排序随待办同步。偏好设置和专注计时保存在本机。应用运行时会在修改后同步，并定期检查其他设备的更新。也可按「立即同步」。待办详情关闭后恢复同步，同时编辑的笔记会保留冲突副本。
+Note source, images, pins, completion state, deletions and manual order sync with the to-do. Preferences and focus timers stay on the device. While the app runs it syncs after changes and periodically checks for updates from other devices. You can also tap "Sync Now". Sync resumes after a to-do detail closes; concurrently edited notes keep a conflict copy.
 
 ### WebDAV
 
-1. 填写服务器提供的完整 WebDAV **目录** URL，例如 `https://nas.example.com:8443/dav/todos/`。也可单独填写端口。用户名及密码按服务器要求填写，启用双重验证的服务通常使用应用专用密码。通过 HTTPS 保护传输中的凭据和笔记。
-2. 点击「测试连接」。应用会在已有目录内创建或复用 `NotchTodo-v1/`，用临时文件检查列举、写入、读回、条件更新和删除。需要支持强 ETag、`If-Match` 和 `If-None-Match` 的 WebDAV 服务。
-3. 测试通过后点击「保存配置」，再开启「同步待办」。密码保存在当前设备的钥匙串中。每台设备分别配置，连接测试只操作临时文件。
+1. Enter the full WebDAV **directory** URL provided by the server, e.g. `https://nas.example.com:8443/dav/todos/`. You can also enter the port separately. Fill in the username and password as required by the server; services with two-factor authentication usually use an app-specific password. Use HTTPS to protect credentials and notes in transit.
+2. Click "Test Connection". The app creates or reuses `NotchTodo-v1/` inside the given directory and uses temporary files to check listing, writing, reading back, conditional updates and deletion. The WebDAV service must support strong ETags, `If-Match` and `If-None-Match`.
+3. After the test passes, click "Save Configuration", then turn on "Sync To-Dos". The password is stored in the current device's keychain. Configure each device separately; the connection test only touches temporary files.
 
-在 macOS 上运行 `python3 scripts/test-webdav.py` 会启动只监听回环地址的临时 Apache WebDAV 服务，使用两份独立 SQLite 数据库验证实际 HTTP 同步。服务器和测试目录在结束后清理。WebDAV 使用普通应用签名，真机可用 `./scripts/run-ios-device.sh` 运行。
+Running `python3 scripts/test-webdav.py` on macOS starts a temporary Apache WebDAV service listening only on the loopback address and verifies real HTTP sync with two separate SQLite databases. The server and test directory are cleaned up afterwards. WebDAV uses ordinary app signing; on a real device run with `./scripts/run-ios-device.sh`.
 
-`python3 scripts/test-webdav-cross.py` 进一步验证两端界面：脚本把当前源码复制到 `build/webdav-cross/`，只加一个测试探针，构建 macOS 版和 iOS 模拟器版两个 App，让它们连同一个本地 WebDAV 目录，依次在两个方向各做一次新增、编辑和删除，并核对对端的数据、完成态和删除状态。每个动作通常要等一个同步轮询周期，首次运行需构建两个 target，整体约 8 分钟。结束后会关闭 App、卸载 QA 版本并清理临时目录；`--device` 可指定模拟器，`--keep` 保留构建副本以便排查。
+`python3 scripts/test-webdav-cross.py` goes further and verifies both UIs: the script copies the current source to `build/webdav-cross/`, adds only a test probe, builds a macOS app and an iOS simulator app, points them at the same local WebDAV directory, and performs one add, edit and delete in each direction, then checks the peer's data, completion state and deletion state. Each action usually waits one sync polling cycle; the first run builds both targets and takes about 8 minutes. It shuts down the apps, uninstalls the QA builds and cleans the temporary directory; `--device` selects a simulator, and `--keep` keeps the build copy for investigation.
 
 ### iCloud
 
-使用同一 iCloud 账户登录测试设备。设备切换 iCloud 账户会暂停该列表同步，重新登录原账户后可继续。`./scripts/test.sh` 可在本机模拟分页、并发写入和账户切换，无需开发者会员。
+Sign test devices in to the same iCloud account. Switching a device's iCloud account pauses sync for that list; signing back in to the original account resumes it. `./scripts/test.sh` can simulate paging, concurrent writes and account switching locally, with no developer membership needed.
 
-连接真实 iCloud 时，两个 App target 使用同一开发团队与 CloudKit 容器 `iCloud.com.example.notchtodo`。在 Xcode 工程的 Build Settings 将 `NOTCHTODO_CLOUD_ENTITLEMENTS` 设为 `Config/NotchTodo.entitlements`（默认为空，便于免费本地测试），在 Signing & Capabilities 为两个 App 勾选该容器，并用同一 iCloud 账户登录两台测试设备。已配置团队的真机也可用 `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh` 构建。实时活动扩展沿用原签名。模拟器使用本地签名访问钥匙串，可直接测试 WebDAV。开发环境首次写入会使用 `TodoV1` 记录类型和 `payload` 资产字段，正式发版前需在 CloudKit Console 将验证过的 schema 部署到 Production。
+For real iCloud, both app targets use the same development team and CloudKit container `iCloud.com.example.notchtodo`. In the Xcode project's Build Settings, set `NOTCHTODO_CLOUD_ENTITLEMENTS` to `Config/NotchTodo.entitlements` (empty by default for free local testing), check that container for both apps in Signing & Capabilities, and sign both test devices in to the same iCloud account. A real device with a configured team can also build with `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh`. The Live Activity extension keeps its original signing. The simulator uses local signing for keychain access and can test WebDAV directly. The development environment writes with the `TodoV1` record type and `payload` asset field on first write; before a public release, deploy the validated schema to Production in CloudKit Console.
 
-## 结构
+## Structure
 
-- `NotchTodo/Core/`：模型、SQLite 持久化、主线程状态管理。
-- `NotchTodo/Platform/`：Mac 面板、屏幕定位、菜单栏和全局快捷键。
-- `NotchTodo/Views/`：共享列表、编辑界面、原生预览和 WebKit 兼容预览。
-- `NotchTodo/Resources/Renderer/`：离线渲染器、字体与第三方许可证。
-- `scripts/generate_project.py`：可重复生成包含两个 target 和共享 scheme 的 Xcode 工程。
-- `docs/github-research.md`：同类项目调研及后续 iCloud 方案。
+- `NotchTodo/Core/`: models, SQLite persistence, main-thread state management.
+- `NotchTodo/Platform/`: Mac panel, screen positioning, menu bar and global hotkey.
+- `NotchTodo/Views/`: shared list, editor, native preview and WebKit compatibility preview.
+- `NotchTodo/Resources/Renderer/`: offline renderer, fonts and third-party licenses.
+- `scripts/generate_project.py`: reproducibly generates the Xcode project with both targets and a shared scheme.
+- `docs/github-research.md`: research on similar projects and the later iCloud plan (Chinese version in `docs/zh-CN/github-research.md`).
 
-## 验证
+## Verification
 
 ```sh
 ./scripts/test.sh
 ```
 
-历史 Demo 验证：macOS Debug 与 iOS Simulator Debug 构建成功；Mac 实际启动，完成快速添加、状态切换、中文编辑保存和 Markdown/公式预览；iPhone 16 Pro / iOS 18.3 模拟器实际启动，确认列表与公式预览布局。持久化测试覆盖空标题、增改、完成与置顶、重启恢复、软删除、损坏文件保护、失败写入不更新内存。
+Historical demo verification: macOS Debug and iOS Simulator Debug builds succeeded; the Mac app actually launched, verifying quick add, state toggle, Chinese edit saving and Markdown/formula preview; the iPhone 16 Pro / iOS 18.3 simulator actually launched, confirming the list and formula preview layout. Persistence tests cover empty titles, add/edit, complete and pin, restore after restart, soft delete, corrupted-file protection, and failed writes not updating memory.
 
-2026-11-18 原生预览改动：macOS Debug 构建、核心测试和 WebKit 兼容回归通过；Mac 实机检查了原生中文、行内/块级公式、任务列表、表格及兼容模式切换。当前 Xcode 缺少 iOS 26.2 平台组件，本轮 iOS 构建未完成。原生与旧实现的端到端首帧性能尚未进行同条件量化对比。
+2026-11-18 native preview change: macOS Debug build, core tests and WebKit compatibility regression passed; on a real Mac, native Chinese text, inline/block formulas, task lists, tables and compatibility mode switching were checked. The current Xcode lacks the iOS 26.2 platform components, so this round's iOS build wasn't completed. End-to-end first-frame performance of the native and old implementations hasn't been quantitatively compared under identical conditions.
 
-尚未实测 iPad 真机、多屏热插拔、所有全屏应用及 Intel Mac。没有 Apple Developer 签名、公证或 App Store 发布。
+Not yet tested on a real iPad, multi-display hot-plug, all full-screen apps, or Intel Macs. There is no Apple Developer signing, notarization or App Store release.
 
-## 第三方资源
+## Third-party assets
 
-原生预览：MarkdownView（MIT，固定提交 `bc8f5fb`）、SwiftMath 1.7.3（MIT）、RichText 1.0.0（MIT）、Highlightr 2.3.0（MIT）、swift-markdown / swift-cmark 0.8.0。依赖锁定文件为 `NotchTodo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`，许可证随 Renderer 资源打包。
+Native preview: MarkdownView (MIT, pinned commit `bc8f5fb`), SwiftMath 1.7.3 (MIT), RichText 1.0.0 (MIT), Highlightr 2.3.0 (MIT), swift-markdown / swift-cmark 0.8.0. The dependency lock file is `NotchTodo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`; licenses ship with the Renderer resources.
 
-兼容预览：KaTeX 0.16.22（MIT）、marked 15.0.12（MIT）、DOMPurify 3.4.18（Apache-2.0 或 MPL-2.0）。原许可证随资源保留并打包进应用。应用未复制同类 App 的源码。渲染器限制外部资源、清理生成的 HTML，并关闭 KaTeX trust；发布前需再次审查依赖版本与安全更新。
+Compatibility preview: KaTeX 0.16.22 (MIT), marked 15.0.12 (MIT), DOMPurify 3.4.18 (Apache-2.0 or MPL-2.0). The original licenses are kept with the assets and bundled into the app. The app does not copy source code from similar apps. The renderer restricts external resources, sanitizes generated HTML and disables KaTeX trust; dependency versions and security updates must be reviewed again before release.
