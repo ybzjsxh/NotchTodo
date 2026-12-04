@@ -10,6 +10,17 @@ macOS / iOS / iPadOS share version **0.13.1**, build **26**. The single source o
 
 See the [changelog](CHANGELOG.md) (in Chinese) and [version management](docs/versioning.md). Bump the version with `python3 scripts/version.py bump patch|minor|major`.
 
+## Identifiers and signing
+
+The repository ships only placeholder identifiers. Before you sign with your own Apple Developer account, enable iCloud, run the Live Activity extension on a device, or distribute through the App Store, set your own values:
+
+1. Copy the template and fill in your bundle ID, ten-character team ID and CloudKit container: `cp .env.example .env`. `.env` is ignored by Git.
+2. Run `python3 scripts/local_config.py write`, or any build script, to render `Config/Local.xcconfig`, which is also ignored and is read by the Xcode project.
+
+The Live Activity extension uses `<your-bundle-id>.liveactivity` and the CloudKit container defaults to `iCloud.<your-bundle-id>`; both can be overridden in `.env`.
+
+App Store distribution, iCloud sync and real-device installs need your own developer team, bundle identifier and CloudKit container; nothing is preconfigured. No device names or UDIDs are stored in the repository.
+
 ## macOS installer
 
 ```sh
@@ -97,7 +108,7 @@ Build the simulator version only:
 
 With unfinished to-dos, backgrounding the app lets you see the to-do count or the current task's time on iPhone models that support Dynamic Island. Long-press the Dynamic Island to view to-dos, check them off, and pause, resume or switch the focus task. To start focus, first choose "Start Task" from the to-do row's "More" menu. Live Activity also appears on the Lock Screen and can be disabled in app settings.
 
-Running on a real device requires selecting the same development team for the iOS app and the Live Activity extension in Signing & Capabilities, and the extension's bundle ID must begin with the app's bundle ID plus a period. The repository has no developer account preconfigured.
+Running on a real device requires your own development team, selected for both the iOS app and the Live Activity extension in Signing & Capabilities, and the extension's bundle ID must begin with the app's bundle ID plus a period (see Identifiers and signing). The repository has no developer account preconfigured.
 
 ## Current scope
 
@@ -129,7 +140,7 @@ Running `python3 scripts/test-webdav.py` on macOS starts a temporary Apache WebD
 
 Sign test devices in to the same iCloud account. Switching a device's iCloud account pauses sync for that list; signing back in to the original account resumes it. `./scripts/test.sh` can simulate paging, concurrent writes and account switching locally, with no developer membership needed.
 
-For real iCloud, both app targets use the same development team and CloudKit container `iCloud.com.example.notchtodo`. In the Xcode project's Build Settings, set `NOTCHTODO_CLOUD_ENTITLEMENTS` to `Config/NotchTodo.entitlements` (empty by default for free local testing), check that container for both apps in Signing & Capabilities, and sign both test devices in to the same iCloud account. A real device with a configured team can also build with `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh`. The Live Activity extension keeps its original signing. The simulator uses local signing for keychain access and can test WebDAV directly. The development environment writes with the `TodoV1` record type and `payload` asset field on first write; before a public release, deploy the validated schema to Production in CloudKit Console.
+For real iCloud, configure your development team and a CloudKit container named `iCloud.<your-bundle-id>` in `.env` (see Identifiers and signing), then run a build script so `Config/Local.xcconfig` is refreshed. In the Xcode project's Build Settings, set `NOTCHTODO_CLOUD_ENTITLEMENTS` to `Config/NotchTodo.entitlements` (empty by default for free local testing), check that container for both apps in Signing & Capabilities, and sign both test devices in to the same iCloud account. A real device with a configured team can also build with `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh`. The Live Activity extension keeps its original signing. The simulator uses local signing for keychain access and can test WebDAV directly. The development environment writes with the `TodoV1` record type and `payload` asset field on first write; before a public release, deploy the validated schema to Production in CloudKit Console.
 
 ## Structure
 
@@ -146,7 +157,7 @@ For real iCloud, both app targets use the same development team and CloudKit con
 ./scripts/test.sh
 ```
 
-Historical demo verification: macOS Debug and iOS Simulator Debug builds succeeded; the Mac app actually launched, verifying quick add, state toggle, Chinese edit saving and Markdown/formula preview; the iPhone 16 Pro / iOS 18.3 simulator actually launched, confirming the list and formula preview layout. Persistence tests cover empty titles, add/edit, complete and pin, restore after restart, soft delete, corrupted-file protection, and failed writes not updating memory.
+Historical demo verification: macOS Debug and iOS Simulator Debug builds succeeded; the Mac app actually launched, verifying quick add, state toggle, Chinese edit saving and Markdown/formula preview; an iPhone simulator actually launched, confirming the list and formula preview layout. Persistence tests cover empty titles, add/edit, complete and pin, restore after restart, soft delete, corrupted-file protection, and failed writes not updating memory.
 
 2026-11-18 native preview change: macOS Debug build, core tests and WebKit compatibility regression passed; on a real Mac, native Chinese text, inline/block formulas, task lists, tables and compatibility mode switching were checked. The current Xcode lacks the iOS 26.2 platform components, so this round's iOS build wasn't completed. End-to-end first-frame performance of the native and old implementations hasn't been quantitatively compared under identical conditions.
 

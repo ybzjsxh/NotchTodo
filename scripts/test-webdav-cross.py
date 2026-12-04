@@ -22,8 +22,12 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import local_config  # noqa: E402 - helper beside this script
+
 WORK = ROOT / "build/webdav-cross"
-BUNDLE_ID = "com.example.notchtodo.crossqa"
+# A separate bundle identifier keeps QA data out of the real app container.
+BUNDLE_ID = local_config.resolve()["NOTCHTODO_BUNDLE_ID"] + ".crossqa"
 CASE_TIMEOUT = 210
 
 PROBE = '''import Foundation
@@ -120,9 +124,14 @@ def prepare():
         text = text.replace(old, new, 1)
     store.write_text(text)
     (work / "NotchTodo/Core/QAProbe.swift").write_text(PROBE)
+    (work / "Config/Local.xcconfig").write_text(
+        "// QA identifiers for the cross-client WebDAV test.\n"
+        f"NOTCHTODO_BUNDLE_ID = {BUNDLE_ID}\n"
+        f"NOTCHTODO_LIVE_ACTIVITY_BUNDLE_ID = {BUNDLE_ID}.liveactivity\n"
+        "NOTCHTODO_TEAM_ID =\n"
+        f"NOTCHTODO_ICLOUD_CONTAINER = iCloud.{BUNDLE_ID}\n")
     subprocess.run([sys.executable, str(work / "scripts/generate_project.py")],
-                   env={**os.environ, "NOTCHTODO_BUNDLE_ID": BUNDLE_ID}, check=True,
-                   stdout=subprocess.DEVNULL)
+                   check=True, stdout=subprocess.DEVNULL)
 
 
 def pick_device(name):

@@ -10,6 +10,17 @@ macOS / iOS / iPadOS 统一版本 **0.13.1**，构建号 **26**。版本唯一�
 
 查看 [更新记录](CHANGELOG.md) 与 [版本管理说明](docs/zh-CN/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
+## 标识符与签名
+
+仓库只包含占位标识符。要用自己的 Apple Developer 账号签名、启用 iCloud、在真机运行实时活动或上架 App Store，需要先配置自己的值：
+
+1. 复制模板并填写 bundle ID、十位开发团队 ID 和 CloudKit 容器：`cp .env.example .env`。`.env` 已被 Git 忽略。
+2. 运行 `python3 scripts/local_config.py write`（或任意构建脚本）生成 `Config/Local.xcconfig`。该文件同样不提交，由 Xcode 工程读取。
+
+实时活动扩展默认使用 `<bundle-id>.liveactivity`，CloudKit 容器默认使用 `iCloud.<bundle-id>`，两者都可以在 `.env` 中覆盖。
+
+上架 App Store、iCloud 同步和真机安装都需要你自己的开发团队、bundle ID 和 CloudKit 容器，仓库不做预置。仓库中不保存设备名称或 UDID。
+
 ## macOS 安装包
 
 ```sh
@@ -97,7 +108,7 @@ open -n build/mac/Build/Products/Debug/NotchTodo.app --args --demo
 
 有未完成待办时，退到后台即可在支持灵动岛的 iPhone 上查看待办数量或当前任务用时。长按灵动岛可查看待办、勾选完成，以及暂停、继续或切换专注任务。要启动专注，先在待办行的「更多」菜单中选择「开始任务」。实时活动也会显示在锁定屏幕，可在应用设置中关闭。
 
-真机运行需在 Signing & Capabilities 中为 iOS App 和实时活动扩展选择同一个开发团队，并让扩展的 bundle ID 以 App 的 bundle ID 加一个句点开头。仓库没有预置开发者账号。
+真机运行需要自己的开发团队（在 Signing & Capabilities 中为 iOS App 和实时活动扩展选择同一个团队），并让扩展的 bundle ID 以 App 的 bundle ID 加一个句点开头（见「标识符与签名」）。仓库没有预置开发者账号。
 
 ## 当前范围
 
@@ -129,7 +140,7 @@ Mac、iPhone 和 iPad 均可在设置的「同步」中选择 iCloud 或自建 W
 
 使用同一 iCloud 账户登录测试设备。设备切换 iCloud 账户会暂停该列表同步，重新登录原账户后可继续。`./scripts/test.sh` 可在本机模拟分页、并发写入和账户切换，无需开发者会员。
 
-连接真实 iCloud 时，两个 App target 使用同一开发团队与 CloudKit 容器 `iCloud.com.example.notchtodo`。在 Xcode 工程的 Build Settings 将 `NOTCHTODO_CLOUD_ENTITLEMENTS` 设为 `Config/NotchTodo.entitlements`（默认为空，便于免费本地测试），在 Signing & Capabilities 为两个 App 勾选该容器，并用同一 iCloud 账户登录两台测试设备。已配置团队的真机也可用 `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh` 构建。实时活动扩展沿用原签名。模拟器使用本地签名访问钥匙串，可直接测试 WebDAV。开发环境首次写入会使用 `TodoV1` 记录类型和 `payload` 资产字段，正式发版前需在 CloudKit Console 将验证过的 schema 部署到 Production。
+连接真实 iCloud 时，先在 `.env` 中配置自己的开发团队和名为 `iCloud.<bundle-id>` 的 CloudKit 容器（见「标识符与签名」），并运行一次构建脚本刷新 `Config/Local.xcconfig`。在 Xcode 工程的 Build Settings 将 `NOTCHTODO_CLOUD_ENTITLEMENTS` 设为 `Config/NotchTodo.entitlements`（默认为空，便于免费本地测试），在 Signing & Capabilities 为两个 App 勾选该容器，并用同一 iCloud 账户登录两台测试设备。已配置团队的真机也可用 `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh` 构建。实时活动扩展沿用原签名。模拟器使用本地签名访问钥匙串，可直接测试 WebDAV。开发环境首次写入会使用 `TodoV1` 记录类型和 `payload` 资产字段，正式发版前需在 CloudKit Console 将验证过的 schema 部署到 Production。
 
 ## 结构
 
@@ -146,7 +157,7 @@ Mac、iPhone 和 iPad 均可在设置的「同步」中选择 iCloud 或自建 W
 ./scripts/test.sh
 ```
 
-历史 Demo 验证：macOS Debug 与 iOS Simulator Debug 构建成功；Mac 实际启动，完成快速添加、状态切换、中文编辑保存和 Markdown/公式预览；iPhone 16 Pro / iOS 18.3 模拟器实际启动，确认列表与公式预览布局。持久化测试覆盖空标题、增改、完成与置顶、重启恢复、软删除、损坏文件保护、失败写入不更新内存。
+历史 Demo 验证：macOS Debug 与 iOS Simulator Debug 构建成功；Mac 实际启动，完成快速添加、状态切换、中文编辑保存和 Markdown/公式预览；iPhone 模拟器实际启动，确认列表与公式预览布局。持久化测试覆盖空标题、增改、完成与置顶、重启恢复、软删除、损坏文件保护、失败写入不更新内存。
 
 2026-11-18 原生预览改动：macOS Debug 构建、核心测试和 WebKit 兼容回归通过；Mac 实机检查了原生中文、行内/块级公式、任务列表、表格及兼容模式切换。当前 Xcode 缺少 iOS 26.2 平台组件，本轮 iOS 构建未完成。原生与旧实现的端到端首帧性能尚未进行同条件量化对比。
 

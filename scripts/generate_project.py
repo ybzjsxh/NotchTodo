@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import hashlib
-import os
 root = Path(__file__).resolve().parent.parent
-BUNDLE_ID = os.environ.get('NOTCHTODO_BUNDLE_ID', 'com.example.notchtodo')
-TEAM_ID = os.environ.get('NOTCHTODO_TEAM_ID', 'ABCDE12345')
-TEAM_SETTING = f' DEVELOPMENT_TEAM = {TEAM_ID};' if TEAM_ID else ''
+# Identifiers come from Config/Project.xcconfig and the generated, uncommitted
+# Config/Local.xcconfig so no bundle ID or team ends up in this file.
+TEAM_SETTING = ' DEVELOPMENT_TEAM = "$(NOTCHTODO_TEAM_ID)";'
 objects = []
 def uid(s): return hashlib.sha1(s.encode()).hexdigest()[:24].upper()
 def obj(key, content):
@@ -27,6 +26,7 @@ localized_files = [obj(f'localization-{region}', f'isa = PBXFileReference; lastK
                    for region, path in zip(regions, localizations)]
 strings = obj('localizable-strings', f'isa = PBXVariantGroup; children = {refs(localized_files)}; name = Localizable.strings; sourceTree = "<group>";')
 version_config = obj('version-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>";')
+project_config = obj('project-config', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Project.xcconfig; sourceTree = "<group>";')
 plists = [obj(name, f'isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/{name}; sourceTree = "<group>";')
           for name in ['macOS-Info.plist', 'iOS-Info.plist', 'LiveActivity-Info.plist', 'NotchTodo.entitlements']]
 info_translations = [obj(f'info-localization-{region}', f'isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "{region}"; path = "NotchTodo/Resources/{region}.lproj/InfoPlist.strings"; sourceTree = "<group>";') for region in regions]
@@ -43,14 +43,14 @@ widget_rp = obj(widget+'resources', f'isa = PBXResourcesBuildPhase; buildActionM
 widget_configs = []
 for mode in ['Debug', 'Release']:
     optimization = '-Onone' if mode == 'Debug' else '-O'
-    settings = (f'PRODUCT_NAME = "{widget}"; PRODUCT_BUNDLE_IDENTIFIER = "{BUNDLE_ID}.liveactivity"; '
+    settings = (f'PRODUCT_NAME = "{widget}"; PRODUCT_BUNDLE_IDENTIFIER = "$(NOTCHTODO_LIVE_ACTIVITY_BUNDLE_ID)"; '
                 f'SDKROOT = iphoneos; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Config/LiveActivity-Info.plist"; '
                 f'SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "{optimization}"; CODE_SIGN_STYLE = Automatic;{TEAM_SETTING} '
                 'APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; '
                 'LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); '
                 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) NOTCHTODO_LIVE_ACTIVITY_EXTENSION";'
                 + ios_platform_settings)
-    widget_configs.append(obj(widget+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {version_config}; buildSettings = {{ {settings} }};'))
+    widget_configs.append(obj(widget+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {project_config}; buildSettings = {{ {settings} }};'))
 widget_cl = obj(widget+'config', f'isa = XCConfigurationList; buildConfigurations = {refs(widget_configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 widget_target = obj(widget+'target', f'isa = PBXNativeTarget; name = "{widget}"; productName = "{widget}"; productReference = {widget_product}; productType = "com.apple.product-type.app-extension"; buildConfigurationList = {widget_cl}; buildPhases = ({widget_sp},{widget_rp},); buildRules = (); dependencies = ();')
 widget_dependency = obj('ios-live-activity-dependency', f'isa = PBXTargetDependency; target = {widget_target};')
@@ -78,13 +78,13 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     fp=obj(name+'frameworks',f'isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ({markdown_build},); runOnlyForDeploymentPostprocessing = 0;')
     configs=[]
     for mode in ['Debug','Release']:
-        settings=f'PRODUCT_NAME = "{name}"; PRODUCT_BUNDLE_IDENTIFIER = "{BUNDLE_ID}"; SDKROOT = {platform}; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic;{TEAM_SETTING} ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "'+('-Onone' if mode=='Debug' else '-O')+'";'
+        settings=f'PRODUCT_NAME = "{name}"; PRODUCT_BUNDLE_IDENTIFIER = "$(NOTCHTODO_BUNDLE_ID)"; SDKROOT = {platform}; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic;{TEAM_SETTING} ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "'+('-Onone' if mode=='Debug' else '-O')+'";'
         settings += ' CODE_SIGN_ENTITLEMENTS = "$(NOTCHTODO_CLOUD_ENTITLEMENTS)";'
         settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
         if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_FILE = "Config/macOS-Info.plist"; INFOPLIST_KEY_LSUIElement = YES;'
         else: settings+=ios_platform_settings+' INFOPLIST_FILE = "Config/iOS-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "NotchTodo"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
-        configs.append(obj(name+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {version_config}; buildSettings = {{ {settings} }};'))
+        configs.append(obj(name+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {project_config}; buildSettings = {{ {settings} }};'))
     cl=obj(name+'config',f'isa = XCConfigurationList; buildConfigurations = {refs(configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
     phases = [sp, fp, rp]
     dependencies = '()'
@@ -95,7 +95,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
 products.append(widget_product)
 targets.append(widget_target)
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
-mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,strings,info_strings,version_config,*plists,pg])}; sourceTree = "<group>";')
+mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,strings,info_strings,version_config,project_config,*plists,pg])}; sourceTree = "<group>";')
 pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; NOTCHTODO_CLOUD_ENTITLEMENTS = ""; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 known_regions = refs([f'"{region}"' for region in regions] + ['Base'])

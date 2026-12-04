@@ -1,0 +1,11 @@
+// Default identifiers used when no local configuration is present.
+// Copy .env.example to .env with your own values, then run any build script
+// (or `python3 scripts/local_config.py write`). That renders Config/Local.xcconfig,
+// which is ignored by Git and overrides the placeholders below.
+NOTCHTODO_BUNDLE_ID = com.example.notchtodo
+NOTCHTODO_LIVE_ACTIVITY_BUNDLE_ID = $(NOTCHTODO_BUNDLE_ID).liveactivity
+NOTCHTODO_TEAM_ID =
+NOTCHTODO_ICLOUD_CONTAINER = iCloud.$(NOTCHTODO_BUNDLE_ID)
+
+#include? "Version.xcconfig"
+#include? "Local.xcconfig"

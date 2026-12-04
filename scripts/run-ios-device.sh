@@ -4,6 +4,8 @@ set -euo pipefail
 # Usage: ./scripts/run-ios-device.sh [device name or UDID]
 # With no argument, uses the only connected device, otherwise prints the connected list.
 cd -- "$(dirname -- "$0")/.."
+# Refresh Config/Local.xcconfig from the uncommitted .env.
+python3 scripts/local_config.py write --quiet
 
 derived_data="build/ios-device"
 log_path="build/ios-device-run.log"

@@ -4,3 +4,9 @@ build/
 DerivedData/
 *.xcuserstate
 xcuserdata/
+
+# Local identifiers and signing configuration; see .env.example.
+.env
+.env.*
+!.env.example
+Config/Local.xcconfig

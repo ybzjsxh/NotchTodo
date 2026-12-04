@@ -1,6 +1,8 @@
 #!/bin/zsh
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
+# Refresh Config/Local.xcconfig from the uncommitted .env.
+python3 scripts/local_config.py write --quiet
 
 sign_identity=${NOTCHTODO_SIGN_IDENTITY:-}
 notary_profile=${NOTCHTODO_NOTARY_PROFILE:-}

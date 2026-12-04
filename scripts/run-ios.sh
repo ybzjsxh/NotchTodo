@@ -3,6 +3,8 @@ set -euo pipefail
 # Build the iOS app and run it on a Simulator. Usage: ./scripts/run-ios.sh [device name or UDID]
 # With no argument, reuses the booted simulator, otherwise boots the first available iPhone.
 cd -- "$(dirname -- "$0")/.."
+# Refresh Config/Local.xcconfig from the uncommitted .env.
+python3 scripts/local_config.py write --quiet
 
 derived_data="build/ios"
 log_path="build/ios-run.log"

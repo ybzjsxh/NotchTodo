@@ -17,6 +17,7 @@
 - macOS 用 `./scripts/build.sh mac` 构建，需打开当前工作区的 Mac 演示时用 `./scripts/run.sh`。
 - iOS 只构建时用 `./scripts/build.sh ios`。需要查看效果时用 `./scripts/run-ios.sh [模拟器名称或 UDID]` 从当前工作区构建、安装并启动 App。未指定设备时优先复用已启动的模拟器。排查失败时查看 `build/ios-run.log` 和本机可用的模拟器运行时，并在交付时区分构建成功与实际启动成功。
 - 装到 iPhone 或 iPad 上用 `./scripts/run-ios-device.sh [设备名或 UDID]`，未指定时使用唯一已连接的设备。脚本用工程里的开发团队自动签名，构建日志在 `build/ios-device-run.log`。
+- bundle ID、开发团队 ID 和 CloudKit 容器只放在本地 `.env`（模板 `.env.example`），由 `scripts/local_config.py` 生成不提交的 `Config/Local.xcconfig`。不要在源码、工程文件或文档里写死这些值、设备名称或 UDID。
 - 修改模型、状态或持久化后运行 `./scripts/test.sh`。修改预览时按影响范围运行 `zsh scripts/test-preview.sh`，并在受影响的平台检查界面。共享代码改动按影响范围验证两个 target。
 - 改动跨端同步后在 macOS 上运行 `python3 scripts/test-webdav-cross.py`，它会构建两端真实 App 连入同一个本地 WebDAV 目录，双向验证新增、编辑和删除；首次构建两个 target 约需 8 分钟。只验证同步逻辑时用更快的 `python3 scripts/test-webdav.py`。
 
