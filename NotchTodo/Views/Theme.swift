@@ -18,6 +18,8 @@ enum Theme {
     static func surface(for scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.045) : Color.black.opacity(0.045)
     }
+    /// The macOS window close red, used by the editor's window-style close dot.
+    static let closeDot = Color(red: 1.0, green: 0.37, blue: 0.34)
 }
 
 extension NoteFont {

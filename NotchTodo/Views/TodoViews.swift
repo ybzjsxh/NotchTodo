@@ -869,6 +869,18 @@ struct TodoEditor: View {
     @State private var imageDrafts: [TodoImageImport] = []
     @State private var selectedImage: TodoImageAttachment?
     private let original: TodoItem
+    /// One square frame for every header control keeps the close dot and the two symbols
+    /// on the same optical line instead of letting each glyph size itself.
+    private static let controlSize: CGFloat = 22
+    /// macOS window headers pair 12 pt traffic lights with toolbar-sized symbols; iOS keeps
+    /// the standard inline size for sheet actions.
+    private static var headerIconFont: Font {
+        #if os(macOS)
+        .title2
+        #else
+        .body
+        #endif
+    }
 
     init(item: TodoItem) {
         original = item
@@ -898,23 +910,31 @@ struct TodoEditor: View {
             renderedNote.checklist = renderedNote.checklist.setting(index, checked: checked)
             item.notes = renderedNote.checklist.source
         }
+        let canSave = !imagesInProgress && !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Text(preview ? language.text("editor.details") : language.text("editor.edit")).font(.headline)
+            HStack(spacing: 12) {
+                EditorCloseButton(isEnabled: canSave, action: saveAndDismiss)
                 Spacer()
                 Menu {
                     Toggle(language.text("editor.compatibility"), isOn: $compatibilityPreview)
-                } label: { Image(systemName: "ellipsis.circle") }
+                } label: { Image(systemName: "ellipsis.circle").font(Self.headerIconFont).frame(width: Self.controlSize, height: Self.controlSize) }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .tint(.primary)
                 .fixedSize()
                 .accessibilityLabel(language.text("editor.previewOptions"))
-                Button(action: switchMode) { Label(preview ? language.text("action.edit") : language.text("editor.preview"), systemImage: preview ? "square.and.pencil" : "eye") }
+                Button(action: switchMode) { Text(language.text(preview ? "action.edit" : "editor.preview")).foregroundStyle(palette.ink) }
+                    .help(language.text(preview ? "action.edit" : "editor.preview"))
+                    .opacity(pendingImagePastes > 0 ? 0.35 : 1)
                     .disabled(pendingImagePastes > 0)
-                Button(language.text("action.done")) { saveAndDismiss() }.buttonStyle(.borderedProminent).tint(palette.fill).foregroundStyle(palette.onFill)
-                    .disabled(imagesInProgress || item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    #if os(macOS)
+                    .buttonStyle(.plain)
+                    #endif
             }
             TextField(language.text("editor.placeholder"), text: $item.title)
                 .font(titleFont(typography))
                 .textFieldStyle(.plain)
+                .foregroundStyle(item.isCompleted ? .secondary : .primary)
             Divider()
             ZStack(alignment: .topLeading) {
                 Group {
@@ -961,8 +981,6 @@ struct TodoEditor: View {
                 }
             }
             HStack {
-                Toggle(language.text("list.completed"), isOn: $item.isCompleted).toggleStyle(.checkboxCompat)
-                Spacer()
                 if imagesInProgress {
                     ProgressView().controlSize(.small).accessibilityLabel(language.text("editor.importingImages"))
                 } else {
@@ -970,6 +988,7 @@ struct TodoEditor: View {
                         showingImagePicker = true
                     }
                 }
+                Spacer()
                 Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }.accessibilityLabel(language.text("editor.delete"))
                     .disabled(imagesInProgress)
             }.font(.caption)
@@ -1096,11 +1115,54 @@ struct TodoEditor: View {
         var updated = store.items.first { $0.id == item.id } ?? item
         if item.title != original.title { updated.title = item.title }
         if !item.notes.utf8.elementsEqual(original.notes.utf8) { updated.notes = item.notes }
-        if item.isCompleted != original.isCompleted { updated.isCompleted = item.isCompleted }
         let imageIDs = NoteMarkdownImages(updated.notes).ids
         let imports = imageDrafts.filter { imageIDs.contains($0.attachment.id) }
         let removed = Set(updated.images.map(\.id)).subtracting(imageIDs)
         if store.update(updated, adding: imports, removing: removed) { dismiss() }
+    }
+}
+
+/// The editor's close control. macOS mirrors the traffic-light close button: a solid red
+/// dot that reveals a small cross on hover. iOS has no hover and no window chrome, so it
+/// uses an outlined cross-circle in the accent color instead.
+private struct EditorCloseButton: View {
+    @Environment(\.appLanguage) private var language
+    @Environment(\.accentPalette) private var palette
+    let isEnabled: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.35)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(language.text("action.done"))
+        .help(language.text("action.done"))
+        .disabled(!isEnabled)
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        #if os(macOS)
+        Circle()
+            .fill(Theme.closeDot)
+            .frame(width: 12, height: 12)
+            .overlay {
+                Image(systemName: "xmark")
+                    .font(.system(size: 6, weight: .bold))
+                    .foregroundStyle(.black.opacity(0.55))
+                    .opacity(hovering ? 1 : 0)
+            }
+        #else
+        Image(systemName: "xmark.circle")
+            .font(.system(size: 20))
+            .foregroundStyle(palette.ink)
+        #endif
     }
 }
 
@@ -1115,10 +1177,6 @@ private struct EditorNotePreview {
         source = checklist.previewSource(anchorPrefix: anchorPrefix)
         titles = checklist.titles
     }
-}
-
-extension ToggleStyle where Self == SwitchToggleStyle {
-    static var checkboxCompat: SwitchToggleStyle { SwitchToggleStyle() }
 }
 
 struct FocusElapsedText: View {
