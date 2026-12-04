@@ -87,3 +87,13 @@ TodoNotch 的路径是 EventKit → Apple Reminders → 用户的 iCloud 提醒�
 | [Joplin 同步配置](https://github.com/laurent22/joplin/blob/dev/packages/lib/models/settings/builtInMetadata.ts) | WebDAV 同步目标按 URL、用户名、密码配置，密码标记为安全设置。 | 在同步服务选择器中切换 iCloud 和 WebDAV。URL 保留协议和路径，支持内嵌或单独设置端口，凭据按服务地址和用户名保存在系统钥匙串。 |
 | [Zotero 设置说明](https://github.com/zotero/zotero-docs/blob/main/content/preferences/sync.md) | 在用户提供的 URL 下使用专用子目录，提供 Verify Server 按钮。 | 在所选目录下使用 `NotchTodo-v1/`，用「测试连接」反馈本机到服务器的实际结果。 |
 | [Remotely Save WebDAV 实现](https://github.com/remotely-save/remotely-save/blob/master/src/fsWebdav.ts) | 支持自建地址和认证，检查同步目录后测试文件操作。 | 用临时文件测试读写、删除及条件请求。服务器须拒绝过期版本写入，才能保证两个设备不会互相覆盖未合并的修改。 |
+
+## Atoll 的刘海高度与悬停行为（2026-12-04）
+
+阅读了 [Ebullioscopic/Atoll](https://github.com/Ebullioscopic/Atoll) 的 `cc0477f`（GPL-3.0；README 说明其基础来自 Boring Notch）。本轮只研究行为和几何，没有复制源码。
+
+- 收起高度：`DynamicIsland/sizing/matters.swift` 的 `getClosedNotchSize`。`notchHeightMode` 可选 `matchRealNotchSize`（默认）、`matchMenuBar`、`custom`（15–45 pt）。菜单栏模式取 `screen.frame.maxY - screen.visibleFrame.maxY`，实体刘海模式取 `screen.safeAreaInsets.top`；本机实测分别为 38 pt 和 32 pt。
+- 悬停序列：`DynamicIsland/ContentView.swift` 的 `handleHover` 在指针进入时立即把 `isHovering` 设为真，用 `.bouncy` 动画把收起态整体放大；等待 `minimumHoverDuration`（`Defaults.Keys.minimumHoverDuration`，默认 0.3 秒，设置中为 0–1 秒、步进 0.1）后再调用 `open()`。`isHovering` 期间收起态宽高各增加 8 pt，展开时这部分增量随之淡出。
+- `openNotchOnHover`（默认开）决定悬停是否完全展开。设置里的「Open the full notch when hovered」对应 `openFullNotchFromHidden`，只用于非刘海显示器的「隐藏直到悬停」模式，并不是放大提示的开关。
+- NotchTodo 的取舍：收起高度默认与菜单栏一致，并提供实体刘海选项；悬停放大 8 pt；延迟默认 0.3 秒，范围 0–1 秒；开关独立。关闭悬停展开时仍保留放大提示，便于点击前获得反馈。
+
