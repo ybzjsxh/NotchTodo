@@ -1,210 +1,212 @@
-# 更新记录
+# Changelog
 
-macOS 与 iOS/iPadOS 共用版本号。版本规则见 [版本管理](docs/zh-CN/versioning.md)。
+English | [简体中文](CHANGELOG.zh-CN.md)
+
+macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
 ## [0.16.0] - 2026-12-04
 
-- macOS 刘海的收起高度默认与菜单栏一致，可在「设置 → 通用 → 刘海交互」改为与实体刘海一致；收起态不再比菜单栏多出一截，展开时顶部高度平滑回落到摄像头区域。
-- macOS 悬停交互新增「展开前先略微放大」：指针移入后刘海整体放大 8pt，停留到设定时长后再完全展开。延时可在 0–1 秒间以 0.1 秒调整，默认 0.3 秒；放大提示与「鼠标悬停时展开」独立，关闭后者时仍会放大并等待点击。
-- 修复指针停在屏幕最上沿时，面板反复放大收回、无法展开的问题。AppKit 在窗口改变尺寸时会重建悬停区域，现在以指针实际位置判断是否离开，并保持同一个延时任务。
-- macOS、iOS 和 iPadOS 的构建标识改由本地 `.env` 生成，仓库只保留占位 bundle ID、开发团队和 CloudKit 容器，首次构建需按 README 配置本地标识。
-- 文档：新增 Atoll 刘海高度与悬停行为调研，补充中英文 README 的刘海交互说明。
+- The macOS notch now closes at menu bar height by default; Settings → General → Notch Interaction can switch it to the physical notch height. The closed surface no longer extends below the menu bar, and the header settles back to the camera housing as the panel opens.
+- New macOS hover behavior, "Grow slightly before expanding": the closed notch grows by 8 pt when the pointer enters, then expands fully after the configured delay. The delay is adjustable from 0 to 1 second in 0.1-second steps, defaulting to 0.3 seconds. The grow hint is independent of "Expand on hover"; with the latter off, the notch still grows and waits for a click.
+- Fixed the panel oscillating and failing to open when the pointer sits on the screen's top edge. AppKit rebuilds hover areas when the window resizes; the app now checks the actual pointer position and keeps a single pending delay task.
+- Bundle identifiers for macOS, iOS and iPadOS now come from the local `.env`; the repository keeps placeholder bundle IDs, development team and CloudKit container. First builds need the local identifiers from the README.
+- Docs: added research on Atoll's notch height and hover behavior, and updated the notch interaction notes in both READMEs.
 
 ## [0.15.0] - 2026-12-03
 
-- macOS 和 iOS/iPadOS 的待办列表在「待办」与「已完成」之间改为整页滑动切换：页签下的选中胶囊随当前页移动，两个列表作为相邻页面左右滑入滑出，不再原地重绘。可在页签栏或列表空白处横向滑动翻页，待办行上的横滑仍用于置顶和删除；切换遵循应用的动画开关和系统「减少动态效果」。
-- 文档：README 与 docs 改为中英双语结构，英文为默认版本，简体中文对应 `README.zh-CN.md` 与 `docs/zh-CN/`。
+- The macOS and iOS/iPadOS to-do lists now switch between Pending and Completed with a full-page slide: the selected capsule under the tabs follows the current page, and the two lists slide in and out as adjacent pages instead of redrawing in place. Swipe horizontally on the tab bar or an empty area of the list to page; horizontal swipes on a to-do row still pin and delete. Paging follows the app's animation setting and the system Reduce Motion setting.
+- Docs: README and docs now use a bilingual structure, with English as the default and Simplified Chinese in `README.zh-CN.md` and `docs/zh-CN/`.
 
 ## [0.14.0] - 2026-12-02
 
-- macOS、iOS 和 iPadOS 的主题色新增自定义十六进制颜色：在外观设置里输入 3 位或 6 位色值即可，`#` 固定在输入框前，输入或粘贴时不用手动补；输入过程中实时预览色块，应用后同步到待办列表、刘海面板、活跃度热力图、笔记预览和实时活动。
-- 自定义颜色随设置保存并在重启后保留，旧版本保存的预设色名会自动迁移为对应色值。
-- 两端按浅色和深色主题分别解析强调色：色块、圆底和选中底色保持用户选择的原色，文字、图标与描边改用同色相中满足对比度的深浅版本。浅色主题下设置页的选中标签、待办完成勾、空态图标、专注计时和笔记中的强调色文字不再发灰难辨；开启系统「提高对比度」时按更严格的标准计算。
-- iOS 和 iPadOS 的自定义颜色行改为标签与输入控件分行排列，「应用」按钮不再被输入框挤成竖排。
+- macOS, iOS and iPadOS add custom hex accent colors: enter a 3- or 6-digit value in Appearance; the leading `#` is fixed and does not need to be typed or pasted. The swatch previews live while editing and applies to the to-do lists, notch panel, activity heat map, note previews and Live Activities.
+- Custom colors are saved with settings and survive relaunch; preset names saved by older versions migrate to their color values.
+- Both platforms resolve accent colors separately for light and dark themes: swatches, filled circles and selected backgrounds keep the user's original color, while text, icons and strokes use a darker or lighter version of the same hue that meets contrast requirements. In light mode, selected settings labels, completion checks, empty-state icons, focus timers and accent text in notes no longer fade into the background; the system Increase Contrast setting uses a stricter target.
+- On iOS and iPadOS, the custom color row places the label and input on separate lines so the Apply button is no longer squeezed into a vertical stack.
 
 ## [0.13.1] - 2026-11-30
 
-- macOS 设置页的分页切换改为带图标的标签栏：图标在上、文字在下，选中项用主题色文字和主题色底标识，切换时高亮块滑动到目标页，不再使用只显示文字的系统分段选择器。
-- macOS 设置「外观」的「使用更简单的收起动画」在不可用时于该开关行内说明原因：系统开启「减少动态效果」时提示系统设置优先生效，关闭「平滑展开与收起动画」时提示需先开启。
+- The macOS settings pages now use a tab bar with icons: icon above, label below, with the selected tab in accent-colored text and background; the highlight slides to the target page instead of using a text-only segmented control.
+- In macOS Settings → Appearance, "Use a simpler collapse animation" explains within the row why it is unavailable: when Reduce Motion is on, the system setting takes precedence; when "Smooth expand and collapse animation" is off, that switch must be enabled first.
 
 ## [0.13.0] - 2026-11-28
 
-- macOS、iOS 和 iPadOS 新增可选的跨设备同步。在设置的「同步」中选择 iCloud 或自建 WebDAV，两台设备选择同一服务后开启「同步待办」即可。首次开启会合并本机和该服务上的待办，待办正文、图片、置顶、完成状态、删除和手动排序随同步更新，同时编辑的笔记保留冲突副本。
-- 自建 WebDAV 可先「测试连接」再保存配置：应用在目标目录创建或复用 `NotchTodo-v1/`，验证列举、写入、读回、条件更新和删除。测试通过显示绿色勾选，失败显示红色叉号，改动地址或凭据后需要重新测试。密码保存在当前设备的钥匙串。
-- 关闭同步保留本机数据，偏好设置和专注计时仍只保存在本机。
-- macOS 设置「关于」把「恢复默认设置」放回「退出 NotchTodo」上方。重置确认改为普通按钮并可用 Return 确认，弹窗说明语言、外观、排版等偏好会恢复默认、待办内容保留。
-- macOS 通用页把待办活跃度移到顶部；两端把同步设置放到偏好分组末尾，分组说明改为小字样式。
+- macOS, iOS and iPadOS add optional cross-device sync. Choose iCloud or a self-hosted WebDAV server in Settings → Sync; select the same service on two devices and turn on "Sync to-dos". The first enable merges local and remote to-dos; note body, images, pin state, completion, deletion and manual order sync, and concurrently edited notes keep conflict copies.
+- Self-hosted WebDAV can be tested before saving: the app creates or reuses `NotchTodo-v1/` in the target directory and verifies listing, writing, reading back, conditional updates and deletion. A green check means success, a red cross means failure, and changing the address or credentials requires another test. The password is stored in the current device's keychain.
+- Turning sync off keeps local data; preferences and the focus timer remain local only.
+- macOS Settings → About moves "Restore Default Settings" back above "Quit NotchTodo". The reset confirmation is now a regular button and accepts Return; the dialog explains that language, appearance and typography preferences reset while to-dos are kept.
+- The macOS General page moves Activity to the top; both platforms move sync settings to the end of the preferences group and use caption styling for the group description.
 
 ## [0.12.2] - 2026-11-28
 
-- macOS 可在设置中隐藏菜单栏图标。隐藏后仍可点击刘海或按 ⌘⇧Space 展开面板，也可从设置窗口退出应用。
+- macOS can hide the menu bar icon in Settings. When hidden, click the notch or press ⌘⇧Space to open the panel, or quit from the Settings window.
 
 ## [0.12.1] - 2026-11-27
 
-- macOS 仅保留一个 NotchTodo 实例。重复打开相同版本和构建号时，会唤起现有实例并显示待办窗口。打开不同版本或构建号时，会等待原实例正常退出，再启动刚打开的版本。
+- macOS keeps a single NotchTodo instance. Opening the same version and build activates the existing instance and shows the to-do window. Opening a different version or build waits for the current instance to quit normally, then launches the requested version.
 
 ## [0.12.0] - 2026-11-27
 
-- macOS、iOS 和 iPadOS 的待办详情支持插入图片。可从文件批量导入，或将剪贴板里的图片直接粘贴到正文光标处。编辑器显示 Markdown 图片链接，原生与兼容预览都在正文中显示图片，点击可查看大图。
-- macOS、iOS 和 iPadOS 将待办和图片保存在本机 `tasks.sqlite` 中。图片最长边限制为 2560 像素，删除最后一处图片引用或删除待办后会回收图片占用的空间。从仅使用 `tasks.json` 的版本升级后，旧文件留在原处，新版从空列表开始。
-- iOS 和 iPadOS 真机运行脚本支持按设备名称或硬件 UDID 查找设备，并在连接状态异常时核实设备是否可达。
+- macOS, iOS and iPadOS to-do details support images. Import several files at once or paste an image from the clipboard at the cursor. The editor shows Markdown image links, and both native and compatibility previews render images inline; click to view full size.
+- macOS, iOS and iPadOS store to-dos and images in local `tasks.sqlite`. Image long edges are capped at 2560 pixels, and space is reclaimed when the last reference or the to-do is deleted. Upgrading from a `tasks.json`-only version leaves the old file in place and starts with an empty list.
+- The iOS/iPadOS device run script can find a device by name or hardware UDID and verifies reachability when the connection state is abnormal.
 
 ## [0.11.0] - 2026-11-24
 
-- macOS、iOS 和 iPadOS 新增笔记排版设置。可分别选择正文、标题和代码块字体，将字号设为 10–32 pt，并恢复默认排版。设置保存在本机，应用于笔记编辑器、原生预览和 WebKit 兼容预览。
-- macOS 设置新增独立的「排版」页。
-- iOS 和 iPadOS 设置将待办活跃度放在顶部，下方依次排列通用、外观、笔记排版、实时活动和关于。
+- macOS, iOS and iPadOS add note typography settings. Body, heading and code fonts can be chosen separately, size set from 10–32 pt, and defaults restored. Settings are stored locally and apply to the note editor, native preview and WebKit compatibility preview.
+- macOS Settings adds a separate Typography page.
+- On iOS/iPadOS, Settings puts Activity at the top, followed by General, Appearance, Note Typography, Live Activities and About.
 
 ## [0.10.1] - 2026-11-23
 
-- 修复 iOS 和 iPadOS 锁屏通知界面的实时活动裁切。待办与已完成计数合并到标题栏，卡片按可用高度显示完整的待办行，优先保留专注计时和操作按钮。
+- Fixed Live Activity clipping on the iOS/iPadOS lock screen. Pending and completed counts merge into the title bar, cards show complete rows at the available height, and the focus timer and action buttons are kept first.
 
 ## [0.10.0] - 2026-11-21
 
-- iOS 和 iPadOS 的待办行支持横向滑动：右滑置顶、左滑删除，滑动 48pt 才提交，不足则回弹。已露出某项操作时反向滑动会先收回，与 macOS 触控板横滑一致。
-- 回弹与收回时，待办行滑回原位、操作按钮随位移让出空间后消失，不再原地淡出。macOS 时间线同步调整。
-- 修复 iOS 横滑松手被当成点击、直接打开待办详情的问题：点击按位移判定，只有位移不超过 10pt 才算点击；刚滑动过的松手在 0.3 秒内一律忽略。macOS 不受影响。
-- macOS、iOS 和 iPadOS 的待办详情页把预览选项菜单移到 Edit 左侧，两个文字按钮不再被纯图标隔开。
-- 新增 `./scripts/run-ios-device.sh`，一键构建并安装到已连接的 iPhone 或 iPad，自动签名并重启到新版本。
-- 应用标识符统一，实时活动扩展同步调整。bundle ID、开发团队和 CloudKit 容器改由本地 `.env` 提供，仓库只保留占位值。iOS 侧换标识符后首次安装视为新应用。
+- iOS/iPadOS to-do rows support horizontal swipes: swipe right to pin, left to delete; 48 pt commits the action, otherwise the row springs back. When an action is already revealed, swiping the other way first closes it, matching trackpad swipes on macOS.
+- On spring-back and close, the row returns to its position and the action buttons give way and disappear instead of fading in place. The macOS timeline follows the same behavior.
+- Fixed iOS horizontal swipes being treated as taps and opening details: a tap is judged by displacement, and only 10 pt or less counts; a release within 0.3 seconds of a swipe is ignored. macOS is unaffected.
+- The macOS, iOS and iPadOS detail views move the preview options menu to the left of Edit so the two text buttons are no longer separated by icon-only controls.
+- Added `./scripts/run-ios-device.sh` to build, install and relaunch on a connected iPhone or iPad with automatic signing.
+- App identifiers are unified and the Live Activity extension follows. Bundle ID, development team and CloudKit container now come from the local `.env`; the repository keeps placeholders. On iOS, the first install after the identifier change is treated as a new app.
 
 ## [0.9.0] - 2026-11-21
 
-- iOS 和 iPadOS 新增实时活动：有未完成待办时，锁定屏幕和灵动岛显示待办数量；有进行中的专注任务时，同时显示当前任务和计时。
-- 长按灵动岛可查看待办并勾选完成，以及暂停、继续或切换专注任务；顶部按钮可直接打开新增栏或已完成列表。
-- iOS 待办列表新增当前任务栏，显示任务标题、用时和完成、暂停、切换操作；设置中可关闭实时活动。
-- macOS、iOS 和 iPadOS 的待办完成按钮改为主题色圆底白色勾号，Markdown 笔记内的子任务改用方形复选框，两种列表保持一致。
-- 新增 `./scripts/run-ios.sh`，一键构建并在模拟器运行 iOS 版本，默认复用已启动的模拟器和本地依赖缓存。
+- iOS/iPadOS add Live Activities: with pending to-dos, the lock screen and Dynamic Island show the count; with an active focus task, they also show the task and timer.
+- Long-press the Dynamic Island to view and complete to-dos and to pause, resume or switch the focus task; top buttons open the add bar or completed list.
+- The iOS to-do list adds a current task bar with title, elapsed time and complete, pause and switch actions; Live Activities can be turned off in Settings.
+- The to-do completion button on macOS, iOS and iPadOS is now an accent-filled circle with a white check, and Markdown subtasks use square checkboxes, keeping both lists consistent.
+- Added `./scripts/run-ios.sh` to build and run the iOS version in a simulator, reusing a running simulator and local dependency cache by default.
 
 ## [0.8.1] - 2026-11-20
 
-- macOS、iOS 和 iPadOS 的待办行将拖拽手柄移到最左侧，整列从行顶到行底都可按住拖动。
-- 待办行右侧的「更多」按钮使用系统默认前景色，随浅色和深色外观调整。
+- The to-do row drag handle on macOS, iOS and iPadOS moves to the far left, and the whole column from top to bottom can be dragged.
+- The More button at the end of a to-do row uses the system default foreground color and follows light and dark appearance.
 
 ## [0.8.0] - 2026-11-20
 
-- macOS 设置新增「外观」页，可控制刘海内的设置图标、窗口阴影、圆角缩放和简化收起动画。
-- 可分别调整刘海或胶囊的收起宽度和面板展开宽度，支持按屏幕限制可调范围并一键重置。
-- 优化「通用」与「外观」切换。切换时保留两页的滚动位置，宽度滑块仍可逐点调整。
+- macOS Settings adds an Appearance page controlling the settings icon in the notch, window shadow, corner scaling and simplified collapse animation.
+- Closed width for the notch or capsule and expanded panel width can be adjusted separately, limited by screen size, with one-click reset.
+- Improved switching between General and Appearance: each page keeps its scroll position, and width sliders remain adjustable step by step.
 
 ## [0.7.0] - 2026-11-20
 
-- macOS 新增任务专注正计时。从待办菜单选择「开始任务」后，刘海收起时显示任务标题和用时，展开后可暂停、继续、完成或切换到下一项。
-- 暂停期间用时冻结，切换任务时从零开始。重开应用会恢复计时和暂停状态，仍在运行的计时会计入应用退出期间。
+- macOS adds a task focus stopwatch. Choose Start Task from a to-do menu; when the notch is closed it shows the task title and elapsed time, and when expanded you can pause, resume, complete or switch to the next task.
+- Elapsed time freezes while paused and restarts from zero when switching tasks. Relaunching restores the timer and pause state, and time that ran while the app was closed is included.
 
 ## [0.6.1] - 2026-11-20
 
-- macOS、iOS 和 iPadOS 默认使用原生预览显示 Markdown 子任务、表格和公式，打开含检查清单的笔记更快。勾选子任务时复用文档解析结果。
-- 可在详情的「预览选项」中手动切换 WebKit / KaTeX，兼容复杂公式。
+- macOS, iOS and iPadOS now use native preview by default for Markdown subtasks, tables and formulas, making checklist notes open faster. Checking a subtask reuses the parsed document.
+- Preview Options in the detail view can switch to WebKit / KaTeX for complex formulas.
 
 ## [0.6.0] - 2026-11-20
 
-- macOS、iOS 和 iPadOS 的待办详情支持直接勾选 Markdown 子任务。清单可与公式和表格混排，保存后主列表显示已完成数和总数，例如 `2/5`。
-- macOS 可从待办行菜单开始任务。收起刘海面板时显示当前任务标题，展开后可暂停、继续、完成或切换到下一项。退出应用后保留当前任务和暂停状态。
-- 离线预览的 HTML 清理组件 DOMPurify 更新至 3.4.18。
+- macOS, iOS and iPadOS to-do details support checking Markdown subtasks directly. Checklists can mix with formulas and tables, and the main list shows completed and total counts, such as `2/5`.
+- macOS can start a task from the row menu. The closed notch shows the current task title; when expanded you can pause, resume, complete or switch to the next task. The current task and pause state survive relaunch.
+- The offline preview sanitizer DOMPurify is updated to 3.4.18.
 
 ## [0.5.1] - 2026-11-20
 
-- 新增待办栏默认不聚焦。输入时显示主题色描边和底色，筛选栏和待办列表轻微淡化，仍可直接操作。点击输入栏外或成功提交后退出聚焦，macOS 刘海面板重新展开时也会清除焦点。
-- 拖动待办排序时，同组的有效落点会显示主题色插入线。
+- The add-to-do bar is no longer focused by default. While typing it shows an accent border and background, and the filter bar and list dim slightly but remain usable. Clicking outside the bar or submitting clears focus; reopening the macOS notch panel also clears it.
+- When dragging to reorder, valid drop targets in the same group show an accent insertion line.
 
 ## [0.5.0] - 2026-11-20
 
-- macOS、iOS 和 iPadOS 支持英语和简体中文，默认使用英语。可在 **Settings → General → Language** 即时切换，退出应用后保留所选语言。
-- 语言设置应用到待办列表、编辑器、设置、提示及 macOS 刘海面板和菜单栏。新载入的示例使用所选语言，已有待办保留原文。
+- macOS, iOS and iPadOS support English and Simplified Chinese, defaulting to English. Switch instantly in **Settings → General → Language**; the choice persists after quitting.
+- The language setting applies to lists, the editor, settings, messages, and the macOS notch panel and menu bar. Newly loaded examples use the chosen language; existing to-dos keep their original text.
 
 ## [0.4.2] - 2026-11-19
 
-- macOS 新增 DMG 安装包，支持将 NotchTodo 拖入「应用程序」。安装包同时包含 Apple Silicon 和 Intel 版本，要求 macOS 14 或更高版本。
-- 新增 `scripts/build-dmg.sh` 一键构建入口。试用包使用临时签名，脚本也支持 Developer ID 签名和 Apple 公证。
+- macOS adds a DMG installer that supports dragging NotchTodo into Applications. The package contains both Apple Silicon and Intel versions and requires macOS 14 or later.
+- Added `scripts/build-dmg.sh` as a one-step build entry. Trial packages use ad hoc signing; the script also supports Developer ID signing and Apple notarization.
 
 ## [0.4.1] - 2026-11-19
 
-- 应用启用由刘海轮廓和勾号组成的新图标，提供浅绿底和墨绿底两种外观。
-- macOS 菜单栏使用同一图形的单色图标，颜色随菜单栏背景自动调整。macOS 26 及以上可跟随系统图标外观切换应用图标，macOS 14 和 15 使用默认图标。
-- iOS 和 iPadOS 接入浅色与深色图标资源。两款图标均已渲染验证，本机缺少 iOS 26.2 平台组件，完整 iOS 构建未完成。
+- The app adopts a new icon built from the notch outline and a check mark, in light green and dark green variants.
+- The macOS menu bar uses a monochrome version of the same shape and adjusts to the menu bar background. macOS 26 and later can follow the system icon appearance; macOS 14 and 15 use the default icon.
+- iOS/iPadOS add light and dark icon assets. Both icons were rendered and checked; this machine lacks the iOS 26.2 platform component, so a full iOS build was not completed.
 
 ## [0.4.0] - 2026-11-19
 
-- macOS 和 iOS/iPadOS 的设置页新增「待办活跃度」热力图。热力图按本地日期显示最近 12 周创建的待办数量，已完成项计入，删除后从统计中移除。
-- macOS 悬停或点击日期格即可查看日期和数量，iOS/iPadOS 可点按查看。热力图跟随应用主题色。
+- The macOS and iOS/iPadOS Settings pages add a To-do Activity heat map. It shows to-dos created in the last 12 weeks by local date; completed items count and deleted items are removed.
+- On macOS, hover over or click a day for the date and count; on iOS/iPadOS, tap. The heat map follows the accent color.
 
 ## [0.3.0] - 2026-11-19
 
-- macOS 刘海面板和完整窗口支持双指滑动待办。左滑露出红色「删除」，右滑露出蓝色「置顶」或「取消置顶」。按钮露出后，反向滑动会把待办行收回原位。
-- macOS 和 iOS/iPadOS 的待办列表在删除前显示待办标题和确认提示。
-- macOS 待办行的操作菜单只显示三点图标。
+- The macOS notch panel and main window support two-finger swipes on to-dos. Swipe left for red Delete, right for blue Pin or Unpin. Once a button is revealed, swiping back returns the row.
+- macOS and iOS/iPadOS show the to-do title and a confirmation before deleting.
+- The macOS row action menu shows only a three-dot icon.
 
 ## [0.2.0] - 2026-11-19
 
-- macOS 刘海面板、完整窗口和 iOS/iPadOS 列表新增拖动排序。拖动行末手柄时，半透明待办卡片跟随移动，松手后保存顺序。
-- 置顶项和普通项可分别排序。搜索时调整匹配项，隐藏项保留原位。
-- 待办存档升级到 v2。升级时会保留旧版列表的显示顺序，首次保存后写入新格式。如需回退到 0.1.2，请在升级前备份 `tasks.json`，回退时使用该备份。
+- macOS notch panel, main window and iOS/iPadOS lists add drag reordering. Dragging the handle at the row end moves a translucent card, and the order is saved on release.
+- Pinned and regular items sort separately. Search reorders matches while hidden items keep their positions.
+- The to-do archive is upgraded to v2. The upgrade preserves the old list order and writes the new format on first save. To downgrade to 0.1.2, back up `tasks.json` before upgrading and use that backup.
 
 ## [0.1.2] - 2026-11-19
 
-- macOS 完整窗口的齿轮入口改为复用刘海面板的独立设置窗口，统一尺寸、标题栏和关闭方式；iOS 继续使用设置 sheet。
-- macOS 和 iOS/iPadOS 待办详情的「编辑」按钮改用方框铅笔图标。
-- macOS 构建、安装包校验、核心测试及 WebKit 预览测试通过。本机 Xcode 缺少 iOS 26.2 平台组件，iOS 模拟器构建未完成。
+- The gear entry in the macOS main window now reuses the notch panel's separate Settings window with consistent size, title bar and close behavior; iOS continues to use a settings sheet.
+- The Edit button in macOS, iOS and iPadOS to-do details now uses a square pencil icon.
+- macOS build, package validation, core tests and WebKit preview tests pass. This machine's Xcode lacks the iOS 26.2 platform component, so the iOS simulator build was not completed.
 
 ## [0.1.1] - 2026-11-18
 
-- 默认详情使用 MarkdownView + SwiftMath 原生渲染，保留「兼容预览（复杂公式）」入口。
-- 原生预览缓存当前解析结果，编辑时暂停更新；继续禁用远程图片和链接跳转。
-- 固定原生库提交与传递依赖版本，工程生成脚本保留包配置，Debug 使用当前架构。
-- 2026-11-18：Mac 构建与原生/兼容预览实机检查通过；当前 Xcode 缺少 iOS 26.2 平台，本轮 iOS 构建未完成。
+- Details use MarkdownView + SwiftMath native rendering by default, with a Compatibility Preview (complex formulas) entry.
+- Native preview caches the current parse and pauses updates while editing; remote images and link navigation remain disabled.
+- Pins native library commits and transitive dependency versions; the project generator keeps the package configuration, and Debug uses the current architecture.
+- 2026-11-18: Mac build and native/compatibility preview checks on device pass; this Xcode lacks the iOS 26.2 platform, so this round's iOS build was not completed.
 
-- 优化待办详情预览：首帧应用主题，网页背景跟随原生容器，正文及公式字体就绪后再显示。
-- 编辑与预览切换保留 WebView，编辑期间暂停渲染；防止异步旧结果提前显示。
-- 补充预览失败提示与 WebKit 回归测试（`zsh scripts/test-preview.sh`，需 macOS 图形会话）。
-- 验证：macOS / iOS 模拟器构建、核心测试、WebKit 回归测试通过；已启动 macOS 新构建，检查刘海与完整窗口详情、编辑/预览切换、浅色背景及 Markdown/公式显示。
+- Improved detail preview: the first frame applies the theme, the web background follows the native container, and content appears after body and formula fonts are ready.
+- Switching between edit and preview keeps the WebView and pauses rendering during editing; stale asynchronous results are kept from appearing early.
+- Added preview failure messages and WebKit regression tests (`zsh scripts/test-preview.sh`, requires a macOS graphical session).
+- Verification: macOS/iOS simulator builds, core tests and WebKit regression tests pass; launched the new macOS build and checked notch and main-window details, edit/preview switching, light backgrounds and Markdown/formula rendering.
 
 ## [0.1.0] - 2026-11-17
 
-### 共用功能
+### Shared features
 
-- 新增设置界面：叶绿、海蓝、鸢紫、玫红、暖橙五种主题色。
-- 支持跟随系统、浅色、深色模式；列表、编辑器与 Markdown/LaTeX 预览随外观更新。
-- 设置即时生效并在本机持久保存；提供恢复默认设置和版本信息。
-- 保留原有默认深色、叶绿外观；两端统一版本 0.1.0，构建号 3。
+- New Settings interface with five accent colors: Leaf, Ocean, Iris, Rose and Amber.
+- Follow System, Light and Dark modes; lists, editor and Markdown/LaTeX previews update with appearance.
+- Settings apply immediately and persist locally; Restore Defaults and version information are available.
+- Keeps the original dark, leaf-green look; both platforms share version 0.1.0, build 3.
 
 ### macOS
 
-- 刘海面板齿轮按钮、菜单栏「设置…」及完整窗口设置入口。
-- 支持悬停展开开关、260/500/800 毫秒收起延迟、平滑动画开关。
-- 刘海顶部保持黑色，展开内容支持浅色模式；尊重系统减少动态效果设置。
-- 保留此前用户调整的字体、按钮点击区域与点击固定行为。
+- Settings entry from the notch gear button, the menu bar Settings… item and the main window.
+- Hover-to-expand switch, 260/500/800 ms collapse delay and smooth animation switch.
+- The top of the notch stays black while expanded content supports light mode; respects Reduce Motion.
+- Keeps the user's earlier adjustments to fonts, button hit areas and click-to-pin behavior.
 
-### 验证
+### Verification
 
-- macOS / iOS 模拟器目标构建通过。
-- Mac 实际验证主题色及深浅色切换；设置持久化、恢复默认、无效值回退测试通过。
+- macOS/iOS simulator targets build.
+- Verified accent and light/dark switching on a Mac; settings persistence, restore defaults and invalid-value fallback tests pass.
 
 ## [0.0.2] - 2026-11-16
 
 ### macOS
 
-- 刘海展开、收起改为无回弹的连续过渡；反向时保留当前位置和运动速度。
-- 内容淡入淡出，固定文字布局，避免动画过程中换行抖动。
-- 移出后等待 260ms 再收起；保留输入草稿及滚动位置。
-- 遵循系统「减少动态效果」设置。
+- Notch expand/collapse uses a continuous transition without bounce; reversing keeps the current position and velocity.
+- Content fades in and out with a fixed text layout, avoiding line-wrap jitter during animation.
+- Waits 260 ms after the pointer leaves before collapsing; keeps the draft and scroll position.
+- Respects the system Reduce Motion setting.
 
-### 共用工程
+### Shared project
 
-- 通过单一 xcconfig 管理两端的版本号 `0.0.2` 和构建号 `2`。
-- 添加版本递增工具、带版本号的打包脚本、更新记录及 Git 发布规则。
+- Manages both platforms' version `0.0.2` and build `2` from a single xcconfig.
+- Adds the version bump tool, versioned packaging scripts, changelog and Git release rules.
 
 ### iOS / iPadOS
 
-- 与本次统一发布版本对齐，功能与 0.0.1 相同。
+- Aligned with this unified release; functionality matches 0.0.1.
 
 ## [0.0.1] - 2026-11-16
 
-初始 Demo。此版本记录依据首次交付整理，当时未创建 Git 提交或标签；此前工程内的 `0.1.0` 是尚未规范的占位版本，现统一将首次交付命名为 `0.0.1`。
+Initial demo. This entry is reconstructed from the first delivery; no Git commit or tag was created at the time. The earlier in-project `0.1.0` was an informal placeholder, and the first delivery is now named `0.0.1`.
 
-- Swift 多端待办列表与编辑页面。
-- macOS 刘海面板、菜单栏入口、全局快捷键和独立任务窗口。
-- 新增、编辑、完成、置顶、删除、搜索和本地持久化。
-- 随应用打包的 Markdown / KaTeX 离线预览。
-- macOS 运行验证、iPhone 模拟器验证及持久化测试。
-- iCloud 同步留待后续版本接入。
+- Swift to-do list and editor across platforms.
+- macOS notch panel, menu bar entry, global shortcut and standalone task window.
+- Add, edit, complete, pin, delete, search and local persistence.
+- Bundled offline Markdown / KaTeX preview.
+- macOS run checks, iPhone simulator checks and persistence tests.
+- iCloud sync left for a later version.

@@ -34,7 +34,7 @@ The last three bump commands are examples for different scenarios; don't run the
 - Annotated tag `v0.0.2` is created from the first real snapshot.
 - `0.0.1` records historical delivery only; no Git tag is fabricated for it because there is no corresponding historical commit.
 - Subsequent feature development uses branches prefixed with `codex/`, committed as meaningful changes.
-- When delivering a version, first update the version and CHANGELOG, complete build verification, then commit and create an annotated `vX.Y.Z` tag. Released tags are never moved or overwritten.
+- When delivering a version, first update the version and both changelogs (`CHANGELOG.md` and `CHANGELOG.zh-CN.md`), complete build verification, then commit and create an annotated `vX.Y.Z` tag. Released tags are never moved or overwritten.
 - After the release commit and tag are done, if the current branch isn't `main`, merge that branch back into `main` so `main` always reflects the latest released state, then return to the feature branch to continue.
 - Build artifacts, personal Xcode configuration and runtime data aren't committed; third-party rendering assets and licenses are version-controlled.
 - Local Git commits and tags are not a remote release; pushing or creating a GitHub Release is done separately.

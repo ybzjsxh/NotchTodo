@@ -43,7 +43,7 @@ def main():
     temporary = CONFIG.with_suffix(".xcconfig.tmp")
     temporary.write_text(text)
     temporary.replace(CONFIG)
-    print("Updated both app targets. Update CHANGELOG.md before committing and tagging the release.")
+    print("Updated both app targets. Update CHANGELOG.md and CHANGELOG.zh-CN.md before committing and tagging the release.")
 
 
 if __name__ == "__main__":

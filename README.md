@@ -8,7 +8,7 @@ A Mac notch to-do app and an iPhone/iPad to-do app, written in Swift. A black pa
 
 macOS / iOS / iPadOS share version **0.16.0**, build **29**. The single source of truth for the version is `Config/Version.xcconfig`.
 
-See the [changelog](CHANGELOG.md) (in Chinese) and [version management](docs/versioning.md). Bump the version with `python3 scripts/version.py bump patch|minor|major`.
+See the [changelog](CHANGELOG.md) (also in [Simplified Chinese](CHANGELOG.zh-CN.md)) and [version management](docs/versioning.md). Bump the version with `python3 scripts/version.py bump patch|minor|major`.
 
 ## Identifiers and signing
 
