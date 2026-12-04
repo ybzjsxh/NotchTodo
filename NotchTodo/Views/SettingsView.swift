@@ -158,7 +158,31 @@ struct SettingsView: View {
                 Text(language.text("settings.menuBar"))
             }
             Section(language.text("settings.notch")) {
+                Picker(language.text("settings.notchHeight"), selection: $settings.notchClosedHeightMode) {
+                    ForEach(NotchClosedHeightMode.allCases) { mode in
+                        Text(mode.title(in: language)).tag(mode)
+                    }
+                }
                 Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
+                Toggle(isOn: $settings.hoverRevealEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(language.text("settings.hoverReveal"))
+                        Text(language.text("settings.hoverRevealHelp"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if settings.hoverEnabled && settings.hoverRevealEnabled {
+                    VStack(alignment: .leading, spacing: 6) {
+                        LabeledContent(language.text("settings.hoverOpenDelay"),
+                                       value: language.text("settings.seconds", settings.hoverOpenDelay))
+                            .monospacedDigit()
+                        Slider(value: $settings.hoverOpenDelay, in: 0...1, step: 0.1) {
+                            Text(language.text("settings.hoverOpenDelay"))
+                        }
+                        .labelsHidden()
+                        .accessibilityValue(language.text("settings.seconds", settings.hoverOpenDelay))
+                    }
+                }
                 Picker(language.text("settings.collapseDelay"), selection: $settings.collapseDelay) {
                     Text(language.text("settings.delayFast")).tag(260)
                     Text(language.text("settings.delayMedium")).tag(500)

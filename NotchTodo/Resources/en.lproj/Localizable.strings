@@ -147,6 +147,13 @@
 "settings.liveActivities" = "Live Activities";
 "settings.liveActivitiesHelp" = "Show pending to-dos on the Lock Screen and in the Dynamic Island. Press and hold to see the list and task controls.";
 "settings.notch" = "Notch Interaction";
+"settings.notchHeight" = "Closed notch height";
+"settings.notchHeightMenuBar" = "Match the menu bar height";
+"settings.notchHeightReal" = "Match the physical notch";
+"settings.hoverReveal" = "Grow slightly before expanding";
+"settings.hoverRevealHelp" = "The closed notch grows a little when the pointer enters; with hover expansion on, it opens after the hover delay.";
+"settings.hoverOpenDelay" = "Hover delay before expanding";
+"settings.seconds" = "%.1f s";
 "settings.notchHelp" = "Click the notch or press ⌘⇧Space to expand it when hover is off. The system Reduce Motion setting takes precedence.";
 "settings.reset" = "Restore Defaults";
 "settings.resetMessage" = "Language, appearance, typography, and other preferences return to their defaults. Your to-dos are kept.";

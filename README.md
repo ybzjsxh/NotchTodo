@@ -77,7 +77,7 @@ Click the gear button in the Mac notch panel or full window, or "Settings…" in
 - To-do activity: shows the number of to-dos over the last 12 weeks by creation date. Hover or click a day cell on Mac; tap on iOS/iPadOS.
 - Accent color: leaf green, ocean blue, iris purple, rose pink, warm orange.
 - Appearance: follow system, light, dark. Dark by default; the top of the notch is always black, while the content area and note preview follow the mode.
-- Mac notch: hover-to-expand toggle, collapse delay after leaving (260/500/800 ms), smooth animation toggle.
+- Mac notch: closed height matches the menu bar or the physical notch; hover can grow the closed notch slightly and then expand it after a 0.1–1.0 s delay; hover-to-expand toggle, collapse delay after leaving (260/500/800 ms), smooth animation toggle.
 - Mac Settings → Appearance adjusts the notch gear, window shadow, corner scaling, collapse animation, and collapsed and expanded widths.
 - Settings apply immediately and are saved to the current device's UserDefaults; restoring defaults doesn't affect to-dos.
 - Settings are not synced across devices.

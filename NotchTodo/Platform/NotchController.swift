@@ -109,17 +109,24 @@ extension NotchWidthLimits {
 final class NotchState: ObservableObject {
     @Published var expanded = false
     @Published var pinned = false
+    @Published var revealed = false
     @Published var cutoutHeight: CGFloat = 32
+    @Published var closedHeight: CGFloat = 42
     @Published var cutoutWidth: CGFloat = 130
     @Published var closedWidth: CGFloat = 210
     @Published var expandedWidth: CGFloat = 420
     @Published var expandedHeight: CGFloat = 490
     @Published var progress: CGFloat = 0
+    @Published var revealProgress: CGFloat = 0
     @Published var showsCurrentTask = false
     var titleExtension: CGFloat { showsCurrentTask ? 120 * (1 - progress) : 0 }
     var centeredWidth: CGFloat { closedWidth + (expandedWidth - closedWidth) * progress }
-    var panelWidth: CGFloat { centeredWidth + titleExtension }
-    var panelHeight: CGFloat { cutoutHeight + 10 + (expandedHeight - cutoutHeight - 10) * progress }
+    /// The hover hint grows the whole surface and fades away as the panel opens.
+    var revealGrowth: CGFloat { 8 * revealProgress * (1 - progress) }
+    var panelWidth: CGFloat { centeredWidth + titleExtension + revealGrowth }
+    /// The header keeps the closed height until the panel is open, then settles at the physical notch.
+    var headerHeight: CGFloat { closedHeight + (cutoutHeight - closedHeight) * progress + revealGrowth }
+    var panelHeight: CGFloat { closedHeight + (expandedHeight - closedHeight) * progress + revealGrowth }
 }
 
 @MainActor
@@ -132,12 +139,15 @@ final class NotchController: NSObject {
     private var menuBarIconSubscription: AnyCancellable?
     private var focusSubscription: AnyCancellable?
     private var widthSubscription: AnyCancellable?
+    private var heightModeSubscription: AnyCancellable?
     private var shadowSubscription: AnyCancellable?
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var collapseTask: Task<Void, Never>?
+    private var hoverOpenTask: Task<Void, Never>?
     private var animationTimer: Timer?
     private var animationVelocity: CGFloat = 0
+    private var revealVelocity: CGFloat = 0
     private var lastAnimationTime: CFTimeInterval = 0
     private var screenFrame = NSRect.zero
     private var widthLimits = NotchWidthLimits(physicalCutout: nil, displayWidth: 1440)
@@ -160,6 +170,9 @@ final class NotchController: NSObject {
         position()
         widthSubscription = AppSettings.shared.$notchWidths.dropFirst().sink { [weak self] widths in
             self?.updateWidths(widths)
+        }
+        heightModeSubscription = AppSettings.shared.$notchClosedHeightMode.removeDuplicates().sink { [weak self] _ in
+            self?.position()
         }
         shadowSubscription = AppSettings.shared.$notchShadowEnabled.removeDuplicates().sink { [weak self] enabled in
             self?.panel.hasShadow = enabled
@@ -224,19 +237,77 @@ final class NotchController: NSObject {
     }
     func hover(_ inside: Bool) {
         collapseTask?.cancel()
-        if inside { if AppSettings.shared.hoverEnabled && !state.expanded { expand(pinned: false) } }
-        else if !state.pinned {
+        if inside {
+            guard !state.expanded else { return }
+            let reveals = AppSettings.shared.hoverRevealEnabled
+            // The reveal is an affordance for the closed notch, so it also shows
+            // when hover-to-expand is off and the notch is opened by a click.
+            if reveals { setRevealed(true) }
+            guard AppSettings.shared.hoverEnabled else { return }
+            if reveals {
+                scheduleHoverOpen()
+            } else {
+                expand(pinned: false)
+            }
+        } else {
+            // Resizing the panel makes AppKit re-evaluate its tracking areas. With the
+            // pointer parked on the screen's top edge that can synthesize an exit even
+            // though the pointer never left the notch, which used to flip the reveal
+            // animation back and forth. Trust the pointer position over the event.
+            guard !pointerIsOverPanel() else { return }
+            hoverOpenTask?.cancel()
+            hoverOpenTask = nil
+            if !state.expanded { setRevealed(false) }
+            guard !state.pinned else { return }
             collapseTask = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(AppSettings.shared.collapseDelay))
                 guard !Task.isCancelled else { return }
                 guard let self, !self.state.pinned,
-                      !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
+                      !self.pointerIsOverPanel() else { return }
                 self.collapse()
             }
         }
     }
+    /// Whether the pointer is on the panel, counting the outer edge as inside.
+    /// `CGRect.contains` excludes the maximum edges, and the pointer can sit exactly
+    /// on the screen's top edge while still visually over the notch.
+    private func pointerIsOverPanel(margin: CGFloat = 2) -> Bool {
+        let frame = panel.frame
+        let point = NSEvent.mouseLocation
+        return point.x >= frame.minX - margin && point.x <= frame.maxX + margin
+            && point.y >= frame.minY - margin && point.y <= frame.maxY + margin
+    }
+    private func scheduleHoverOpen() {
+        // Keep the original deadline while the pointer stays over the panel. Restarting
+        // it on every hover event would postpone the open indefinitely during the
+        // reveal animation.
+        guard hoverOpenTask == nil else { return }
+        let delay = AppSettings.shared.hoverOpenDelay
+        hoverOpenTask = Task { [weak self] in
+            if delay > 0 {
+                try? await Task.sleep(for: .milliseconds(Int(delay * 1000)))
+            }
+            guard !Task.isCancelled else { return }
+            guard let self else { return }
+            guard !self.state.expanded, !self.state.pinned,
+                  AppSettings.shared.hoverEnabled,
+                  self.pointerIsOverPanel() else {
+                self.hoverOpenTask = nil
+                return
+            }
+            self.expand(pinned: false)
+        }
+    }
+    private func setRevealed(_ revealed: Bool) {
+        guard state.revealed != revealed else { return }
+        state.revealed = revealed
+        animateExpansion()
+    }
     func expand(pinned: Bool) {
         collapseTask?.cancel()
+        hoverOpenTask?.cancel()
+        hoverOpenTask = nil
+        state.revealed = false
         state.pinned = pinned
         state.expanded = true
         animateExpansion()
@@ -245,6 +316,9 @@ final class NotchController: NSObject {
     func collapse() {
         guard panel.attachedSheet == nil else { return }
         collapseTask?.cancel()
+        hoverOpenTask?.cancel()
+        hoverOpenTask = nil
+        state.revealed = false
         state.expanded = false
         state.pinned = false
         panel.makeFirstResponder(nil)
@@ -255,10 +329,24 @@ final class NotchController: NSObject {
         guard let screen = NotchWidthLimits.preferredScreen else { return }
         widthLimits = NotchWidthLimits(screen: screen)
         state.cutoutHeight = max(28, screen.safeAreaInsets.top)
+        state.closedHeight = closedHeight(on: screen)
         state.cutoutWidth = widthLimits.cutout
         state.expandedHeight = min(490, screen.visibleFrame.height - 20)
         screenFrame = screen.frame
         updateWidths(AppSettings.shared.notchWidths)
+    }
+    /// Height of the closed surface. Matching the menu bar lets its bottom edge line up
+    /// with the menu bar in the same way as Atoll's menu-bar height mode; matching the
+    /// physical notch keeps the black surface as small as the camera housing.
+    private func closedHeight(on screen: NSScreen) -> CGFloat {
+        switch AppSettings.shared.notchClosedHeightMode {
+        case .matchMenuBar:
+            let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+            // Never expose the camera housing below the panel on an unusual display.
+            return max(state.cutoutHeight, menuBar > 0 ? menuBar : state.cutoutHeight + 10)
+        case .matchRealNotch:
+            return state.cutoutHeight
+        }
     }
     private func updateWidths(_ widths: NotchWidthPreferences) {
         state.closedWidth = widthLimits.collapsedWidth(for: widths)
@@ -267,7 +355,9 @@ final class NotchController: NSObject {
     }
     private func applyFrame() {
         // The title extends to the right without shifting the chrome around the camera.
-        panel.setFrame(NSRect(x: screenFrame.midX - state.centeredWidth / 2,
+        // The hover reveal grows symmetrically, so the same centre stays on the camera.
+        let centerWidth = state.centeredWidth + state.revealGrowth
+        panel.setFrame(NSRect(x: screenFrame.midX - centerWidth / 2,
                               y: screenFrame.maxY - state.panelHeight,
                               width: state.panelWidth, height: state.panelHeight), display: true)
     }
@@ -276,7 +366,9 @@ final class NotchController: NSObject {
             animationTimer?.invalidate()
             animationTimer = nil
             animationVelocity = 0
+            revealVelocity = 0
             state.progress = state.expanded ? 1 : 0
+            state.revealProgress = state.revealed ? 1 : 0
             applyFrame()
             return
         }
@@ -294,32 +386,48 @@ final class NotchController: NSObject {
         let dt = now - lastAnimationTime
         lastAnimationTime = now
         let target: CGFloat = state.expanded ? 1 : 0
+        let revealTarget: CGFloat = state.revealed ? 1 : 0
         // Exact critically damped spring: no bounce, frame-rate independent,
         // and continuous velocity when the pointer reverses direction.
         let frequency: CGFloat = state.expanded ? 16 : 19
-        let displacement = state.progress - target
+        let revealFrequency: CGFloat = 26
         let next: CGFloat
         if !state.expanded && AppSettings.shared.usesSimpleNotchClose {
             next = state.progress * exp(-24 * dt)
             animationVelocity = -24 * next
         } else {
-            let coefficient = animationVelocity + frequency * displacement
-            let decay = exp(-frequency * dt)
-            next = target + (displacement + coefficient * dt) * decay
-            animationVelocity = (animationVelocity - frequency * coefficient * dt) * decay
+            next = springStep(state.progress, velocity: &animationVelocity,
+                              target: target, frequency: frequency, dt: dt)
         }
+        let nextReveal = springStep(state.revealProgress, velocity: &revealVelocity,
+                                    target: revealTarget, frequency: revealFrequency, dt: dt)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             state.progress = min(1, max(0, next))
-            if abs(state.progress - target) < 0.0005 && abs(animationVelocity) < 0.008 {
+            state.revealProgress = min(1, max(0, nextReveal))
+            let progressSettled = abs(state.progress - target) < 0.0005 && abs(animationVelocity) < 0.008
+            let revealSettled = abs(state.revealProgress - revealTarget) < 0.002 && abs(revealVelocity) < 0.04
+            if progressSettled && revealSettled {
                 state.progress = target
+                state.revealProgress = revealTarget
                 animationVelocity = 0
+                revealVelocity = 0
                 animationTimer?.invalidate()
                 animationTimer = nil
             }
             applyFrame()
         }
+    }
+    /// One step of a critically damped spring, evaluated in closed form so the
+    /// result does not depend on the timer's frame rate.
+    private func springStep(_ value: CGFloat, velocity: inout CGFloat,
+                            target: CGFloat, frequency: CGFloat, dt: CGFloat) -> CGFloat {
+        let displacement = value - target
+        let coefficient = velocity + frequency * displacement
+        let decay = exp(-frequency * dt)
+        velocity = (velocity - frequency * coefficient * dt) * decay
+        return target + (displacement + coefficient * dt) * decay
     }
     @objc func openWindow() {
         if mainWindow == nil {
@@ -447,7 +555,7 @@ struct NotchView: View {
                 }
             }
             .padding(.trailing, 18)
-            .frame(width: state.panelWidth, height: state.cutoutHeight + 10 * (1 - state.progress))
+            .frame(width: state.panelWidth, height: state.headerHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

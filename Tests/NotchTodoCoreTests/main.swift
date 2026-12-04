@@ -99,6 +99,9 @@ import UniformTypeIdentifiers
         settings.scalesNotchCorners = true
         settings.usesSimpleNotchClose = true
         settings.showsMenuBarIcon = false
+        settings.hoverRevealEnabled = false
+        settings.hoverOpenDelay = 0.8
+        settings.notchClosedHeightMode = .matchRealNotch
         settings.notchWidths.collapsed = 350
         settings.notchWidths.expanded = 800
 
@@ -106,6 +109,8 @@ import UniformTypeIdentifiers
         precondition(!restored.showsNotchSettings)
         precondition(restored.notchShadowEnabled && restored.scalesNotchCorners && restored.usesSimpleNotchClose)
         precondition(!restored.showsMenuBarIcon)
+        precondition(!restored.hoverRevealEnabled && restored.hoverOpenDelay == 0.8)
+        precondition(restored.notchClosedHeightMode == .matchRealNotch)
 
         let physical = NotchWidthLimits(physicalCutout: 174.5, displayWidth: 1440)
         let capsule = NotchWidthLimits(physicalCutout: nil, displayWidth: 640)
@@ -127,13 +132,25 @@ import UniformTypeIdentifiers
         let resetAll = AppSettings(defaults: defaults)
         precondition(resetAll.showsNotchSettings)
         precondition(resetAll.showsMenuBarIcon)
+        precondition(resetAll.hoverRevealEnabled && resetAll.hoverOpenDelay == 0.3)
+        precondition(resetAll.notchClosedHeightMode == .matchMenuBar)
         precondition(!resetAll.notchShadowEnabled && !resetAll.scalesNotchCorners && !resetAll.usesSimpleNotchClose)
+        // Older builds have no stored values; oversized or unknown values fall back safely.
+        defaults.set(4.5, forKey: "hoverOpenDelay")
+        defaults.set("diagonal", forKey: "notchClosedHeightMode")
+        let invalidNotch = AppSettings(defaults: defaults)
+        precondition(invalidNotch.hoverOpenDelay == 1 && invalidNotch.notchClosedHeightMode == .matchMenuBar)
+        defaults.set(-3.0, forKey: "hoverOpenDelay")
+        precondition(AppSettings(defaults: defaults).hoverOpenDelay == 0)
         print("PASS: notch appearance persistence, width limits across screens, and resets")
     }
 
     @MainActor static func checkLocalization(at url: URL) {
         precondition(AppLanguage.english.text("settings.title") == "Settings")
         precondition(AppLanguage.simplifiedChinese.text("settings.title") == "设置")
+        precondition(AppLanguage.simplifiedChinese.text("settings.hoverOpenDelay") == "悬停多久后展开")
+        precondition(AppLanguage.english.text("settings.seconds", 0.3) == "0.3 s")
+        precondition(AppLanguage.simplifiedChinese.text("settings.seconds", 0.3) == "0.3 秒")
         precondition(AppLanguage.english.text("activity.summary", "Nov 20, 2026", 2) == "Nov 20, 2026 · To-dos created: 2")
         precondition(AppLanguage.simplifiedChinese.text("activity.summary", "2026年11月20日", 2) == "2026年11月20日 · 新建 2 条待办")
         let store = TodoStore(url: url)

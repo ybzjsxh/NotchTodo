@@ -69,6 +69,20 @@ struct NoteTypography: Equatable {
 }
 
 #if os(macOS)
+enum NotchClosedHeightMode: String, CaseIterable, Identifiable {
+    case matchMenuBar
+    case matchRealNotch
+
+    var id: String { rawValue }
+
+    func title(in language: AppLanguage) -> String {
+        switch self {
+        case .matchMenuBar: language.text("settings.notchHeightMenuBar")
+        case .matchRealNotch: language.text("settings.notchHeightReal")
+        }
+    }
+}
+
 struct NotchWidthPreferences {
     var customPhysicalWidth = false
     var collapsed: Double?
@@ -133,6 +147,9 @@ final class AppSettings: ObservableObject {
     @Published var liveActivitiesEnabled: Bool { didSet { defaults.set(liveActivitiesEnabled, forKey: "liveActivitiesEnabled") } }
     #endif
     #if os(macOS)
+    @Published var hoverRevealEnabled: Bool { didSet { defaults.set(hoverRevealEnabled, forKey: "hoverRevealEnabled") } }
+    @Published var hoverOpenDelay: Double { didSet { defaults.set(hoverOpenDelay, forKey: "hoverOpenDelay") } }
+    @Published var notchClosedHeightMode: NotchClosedHeightMode { didSet { defaults.set(notchClosedHeightMode.rawValue, forKey: "notchClosedHeightMode") } }
     @Published var showsNotchSettings: Bool { didSet { defaults.set(showsNotchSettings, forKey: "showsNotchSettings") } }
     @Published var notchShadowEnabled: Bool { didSet { defaults.set(notchShadowEnabled, forKey: "notchShadowEnabled") } }
     @Published var scalesNotchCorners: Bool { didSet { defaults.set(scalesNotchCorners, forKey: "scalesNotchCorners") } }
@@ -154,6 +171,11 @@ final class AppSettings: ObservableObject {
         liveActivitiesEnabled = defaults.object(forKey: "liveActivitiesEnabled") as? Bool ?? true
         #endif
         #if os(macOS)
+        hoverRevealEnabled = defaults.object(forKey: "hoverRevealEnabled") as? Bool ?? true
+        let openDelay = defaults.object(forKey: "hoverOpenDelay") as? Double ?? 0.3
+        hoverOpenDelay = (min(max(openDelay, 0), 1) * 10).rounded() / 10
+        notchClosedHeightMode = defaults.string(forKey: "notchClosedHeightMode")
+            .flatMap(NotchClosedHeightMode.init(rawValue:)) ?? .matchMenuBar
         showsNotchSettings = defaults.object(forKey: "showsNotchSettings") as? Bool ?? true
         notchShadowEnabled = defaults.bool(forKey: "notchShadowEnabled")
         scalesNotchCorners = defaults.bool(forKey: "scalesNotchCorners")
@@ -171,6 +193,9 @@ final class AppSettings: ObservableObject {
         liveActivitiesEnabled = true
         #endif
         #if os(macOS)
+        hoverRevealEnabled = true
+        hoverOpenDelay = 0.3
+        notchClosedHeightMode = .matchMenuBar
         showsNotchSettings = true
         notchShadowEnabled = false
         scalesNotchCorners = false
