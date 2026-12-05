@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
         try checkCompletions(at: root.appendingPathComponent("completions.sqlite"))
         try checkCurrentTask(at: root.appendingPathComponent("focus.sqlite"))
         try checkImages(at: root.appendingPathComponent("images.sqlite"))
+        try checkClearedImageReclamation(at: root.appendingPathComponent("cleared-images.sqlite"))
         try await checkCloudSync(in: root)
         try await checkWebDAV(in: root)
         checkActivity()
@@ -468,5 +469,57 @@ import UniformTypeIdentifiers
         precondition(deleted == nil && TodoStore(url: url).items[0].images.isEmpty)
         precondition(sizeWithoutImage < sizeWithImage)
         print("PASS: SQLite image persistence, downsampling, transparency, transactional rollback, stale writes and storage reclamation")
+    }
+
+    @MainActor static func checkClearedImageReclamation(at url: URL) throws {
+        let source = url.deletingLastPathComponent().appendingPathComponent("cleared.png")
+        try FileManager.default.createDirectory(at: source.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        let context = CGContext(data: nil, width: 160, height: 120, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(red: 0.2, green: 0.6, blue: 0.4, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
+        let destination = CGImageDestinationCreateWithURL(source as CFURL,
+                                                          UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        precondition(CGImageDestinationFinalize(destination))
+
+        let store = TodoStore(url: url)
+        _ = store.add(title: "Cleared with image")
+        let id = store.active[0].id
+        let image = try TodoImageImport(data: Data(contentsOf: source), name: "cleared.png")
+        precondition(store.update(store.active[0], adding: [image]))
+        store.toggle(store.active[0])
+        precondition(store.clearCompleted().count == 1)
+        // The undo window keeps the blob; an older batch must not release a newer tombstone.
+        let kept = try store.repository.imageData(for: image.attachment.id)
+        precondition(kept != nil)
+        precondition(!store.discardImages(of: Set([id]), deletedAt: .distantPast))
+        let stillKept = try store.repository.imageData(for: image.attachment.id)
+        precondition(stillKept != nil)
+        precondition(store.discardImages(of: Set([id])))
+        let dropped = try store.repository.imageData(for: image.attachment.id)
+        precondition(dropped == nil)
+        let archived = try TodoRepository(url: url).load().archive
+        let tombstone = archived.items.first { $0.id == id }
+        precondition(tombstone?.deletedAt != nil && tombstone?.images.isEmpty == true)
+
+        // A relaunch sweeps blobs left behind by a quit during the undo window.
+        let relaunchURL = url.deletingLastPathComponent().appendingPathComponent("cleared-relaunch.sqlite")
+        let first = TodoStore(url: relaunchURL)
+        _ = first.add(title: "Quit during undo")
+        let second = try TodoImageImport(data: Data(contentsOf: source), name: "cleared.png")
+        precondition(first.update(first.active[0], adding: [second]))
+        first.toggle(first.active[0])
+        precondition(first.clearCompleted().count == 1)
+        let pending = try first.repository.imageData(for: second.attachment.id)
+        precondition(pending != nil)
+        let relaunched = TodoStore(url: relaunchURL)
+        let swept = try relaunched.repository.imageData(for: second.attachment.id)
+        precondition(swept == nil)
+        precondition(relaunched.items.first?.images.isEmpty == true)
+        try? FileManager.default.removeItem(at: source)
+        print("PASS: cleared tombstones release image blobs after undo while keeping text for sync")
     }
 }

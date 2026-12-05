@@ -50,6 +50,8 @@ final class TodoStore: ObservableObject {
         repository = TodoRepository(url: url ?? root.appendingPathComponent("NotchTodo/tasks.sqlite"))
         do {
             try reload()
+            // A quit during the undo window leaves blobs behind; the next launch drops them.
+            discardImagesFromTombstones()
             if url == nil, archive.cloudEnabled == true { cloudSync.schedule() }
         }
         catch {
@@ -178,9 +180,50 @@ final class TodoStore: ObservableObject {
             next[index].deletedAt = date
             next[index].updatedAt = date
         }
-        // Images stay with the tombstone so an undo restores the note intact. They are
-        // reclaimed once the cleared item is permanently removed.
-        return commit(next) ? victims : []
+        // Images stay with the tombstone through the undo window, then the scheduled
+        // cleanup drops them; the text tombstone remains so the deletion still syncs.
+        guard commit(next) else { return [] }
+        scheduleImageRelease(for: ids, deletedAt: date)
+        return victims
+    }
+    /// Drops image blobs from cleared tombstones after the undo window. The text tombstone
+    /// stays in place so the deletion still reaches other devices. `deletionDate` scopes a
+    /// scheduled release to the batch that scheduled it, so a later clear or undo is untouched.
+    @discardableResult
+    func discardImages(of ids: Set<UUID>, deletedAt deletionDate: Date? = nil) -> Bool {
+        let (next, removed) = archiveWithoutImages(of: ids, deletedAt: deletionDate)
+        guard !removed.isEmpty else { return false }
+        return commitArchive(next, removing: removed)
+    }
+    /// Runs on launch for blobs left behind by a quit during the undo window. Maintenance
+    /// failures stay quiet; the next launch tries again.
+    private func discardImagesFromTombstones() {
+        let ids = Set(archive.items.filter { $0.deletedAt != nil && !$0.images.isEmpty }.map(\.id))
+        let (next, removed) = archiveWithoutImages(of: ids, deletedAt: nil)
+        guard !removed.isEmpty else { return }
+        guard let saved = try? repository.save(next, revision: revision, removing: removed) else { return }
+        revision = saved
+        archive = next
+    }
+    private func archiveWithoutImages(of ids: Set<UUID>,
+                                      deletedAt deletionDate: Date?) -> (TodoArchive, [TodoImageAttachment]) {
+        var next = archive
+        var removed: [TodoImageAttachment] = []
+        for index in next.items.indices {
+            guard ids.contains(next.items[index].id), let tombstoneDate = next.items[index].deletedAt,
+                  deletionDate == nil || tombstoneDate == deletionDate else { continue }
+            removed.append(contentsOf: next.items[index].images)
+            next.items[index].images = []
+        }
+        return (next, removed)
+    }
+    private func scheduleImageRelease(for ids: Set<UUID>, deletedAt date: Date) {
+        Task { [weak self] in
+            // Outlast the eight-second undo row before reclaiming the blobs.
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            self?.discardImages(of: ids, deletedAt: date)
+        }
     }
     /// Puts a cleared batch back in place, keeping it completed.
     func restore(_ restored: [TodoItem]) {
