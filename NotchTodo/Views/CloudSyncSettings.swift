@@ -7,25 +7,26 @@ struct CloudSyncSettings: View {
 
     var body: some View {
         Section {
-            Picker(language.text("sync.provider"), selection: Binding(
-                get: { store.archive.provider },
-                set: { _ = store.configureSync(provider: $0, endpoint: store.archive.webDAV) }
-            )) {
-                Text(verbatim: "iCloud").tag(TodoSyncProvider.iCloud)
-                Text(verbatim: "WebDAV").tag(TodoSyncProvider.webDAV)
-            }
-            if store.archive.provider == .webDAV {
-                WebDAVForm(store: store, language: language)
-            }
             Toggle(language.text("sync.enable"), isOn: Binding(
                 get: { store.archive.cloudEnabled == true },
                 set: { store.setCloudEnabled($0) }
             ))
-            .disabled(store.archive.provider == .webDAV && store.archive.webDAV == nil)
             if store.archive.cloudEnabled == true {
                 Text(sync.status.message(language)).font(.caption).foregroundStyle(.secondary)
                 Button(language.text("sync.now")) { sync.schedule() }
                     .disabled(sync.status == .syncing || sync.status == .editing)
+                Picker(language.text("sync.provider"), selection: Binding(
+                    get: { store.archive.provider },
+                    set: { _ = store.configureSync(provider: $0, endpoint: store.archive.webDAV) }
+                )) {
+                    Text(verbatim: "iCloud").tag(TodoSyncProvider.iCloud)
+                    Text(verbatim: "WebDAV").tag(TodoSyncProvider.webDAV)
+                }
+                if store.archive.provider == .webDAV {
+                    WebDAVForm(store: store, language: language)
+                }
+            } else {
+                Text(language.text("sync.offHint")).font(.caption).foregroundStyle(.secondary)
             }
         } header: {
             Text(language.text("sync.section"))
@@ -53,6 +54,17 @@ private struct WebDAVForm: View {
             if !password.isEmpty { return password }
             return try endpoint.password()
         }
+        func warnings(_ language: AppLanguage) -> [String] {
+            guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+            var result: [String] = []
+            if URLComponents(string: address)?.scheme?.lowercased() == "http" {
+                result.append(language.text("dav.insecure"))
+            }
+            if username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                result.append(language.text("dav.anonymous"))
+            }
+            return result
+        }
     }
 
     @ObservedObject var store: TodoStore
@@ -62,6 +74,7 @@ private struct WebDAVForm: View {
     @State private var failedTest: Draft?
     @State private var testing = false
     @State private var saved = false
+    @State private var hasStoredPassword = false
     @State private var failure: String?
 
     init(store: TodoStore, language: AppLanguage) {
@@ -88,7 +101,18 @@ private struct WebDAVForm: View {
                 #endif
                 .autocorrectionDisabled()
             SecureField(language.text("dav.password"), text: $draft.password)
+            if hasStoredPassword {
+                Button(language.text("dav.forgetPassword")) { forgetPassword() }
+                    .font(.caption)
+                    .buttonStyle(.borderless)
+            }
         }.disabled(testing)
+            .onAppear { refreshStoredPassword() }
+        ForEach(draft.warnings(language), id: \.self) { warning in
+            Label(warning, systemImage: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
         HStack {
             Button(language.text("dav.test")) { test() }
                 .disabled(testing || draft.address.isEmpty)
@@ -147,6 +171,28 @@ private struct WebDAVForm: View {
             draft = Draft(endpoint)
             tested = draft
             saved = true
+            failure = nil
+            refreshStoredPassword()
+        } catch { failure = WebDAVFailure.describe(error, in: language) }
+    }
+
+    private func refreshStoredPassword() {
+        guard let endpoint = store.archive.webDAV,
+              let password = try? endpoint.password() else {
+            hasStoredPassword = false
+            return
+        }
+        hasStoredPassword = !password.isEmpty
+    }
+
+    private func forgetPassword() {
+        do {
+            if let endpoint = store.archive.webDAV { try endpoint.deletePassword() }
+            if let endpoint = try? draft.endpoint() { try endpoint.deletePassword() }
+            draft.password = ""
+            hasStoredPassword = false
+            tested = nil
+            saved = false
             failure = nil
         } catch { failure = WebDAVFailure.describe(error, in: language) }
     }

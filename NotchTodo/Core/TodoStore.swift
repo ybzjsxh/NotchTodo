@@ -160,7 +160,9 @@ final class TodoStore: ObservableObject {
             if let key = archive.destinationKey, let state = archive.cloud { inactive[key] = state }
             next.cloud = next.destinationKey.flatMap { inactive.removeValue(forKey: $0) }
             next.inactiveCloudStates = inactive
-            next.cloudEnabled = false
+            // Keep the switch on: the user explicitly chose another service. The old
+            // service's progress is parked above, and the new destination starts from
+            // its own token (or from scratch for a newly configured server).
         }
         guard commitArchive(next) else { return false }
         cloudSync.stop()

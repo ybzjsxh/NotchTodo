@@ -30,6 +30,7 @@ final class TodoCloudSync: ObservableObject {
     private var openEditors = 0
     private var again = false
     private var retryAfter = Date.distantPast
+    private var consecutiveFailures = 0
 
     init(store: TodoStore, service: TodoCloudService? = nil) {
         self.store = store
@@ -51,6 +52,7 @@ final class TodoCloudSync: ObservableObject {
         worker = nil
         again = false
         retryAfter = .distantPast
+        consecutiveFailures = 0
         status = .waiting
     }
 
@@ -70,7 +72,13 @@ final class TodoCloudSync: ObservableObject {
     }
 
     func schedule(after seconds: TimeInterval = 0) {
-        guard store?.archive.cloudEnabled == true else { return }
+        guard let store, store.archive.cloudEnabled == true else { return }
+        guard store.archive.provider != .webDAV || store.archive.webDAV != nil else {
+            // Switching to WebDAV before it is configured should not surface a network
+            // error while the user is still filling in the form.
+            status = .waiting
+            return
+        }
         guard openEditors == 0 else { status = .editing; return }
         if worker != nil { again = true; return }
         timer?.cancel()
@@ -87,9 +95,11 @@ final class TodoCloudSync: ObservableObject {
             guard let self else { return }
             status = .syncing
             var delay: TimeInterval = 60
+            var terminal = false
             do {
                 try await synchronize(store)
                 try Task.checkCancellation()
+                consecutiveFailures = 0
                 status = .current
             } catch {
                 guard !Task.isCancelled else { return }
@@ -97,8 +107,24 @@ final class TodoCloudSync: ObservableObject {
                 case TodoCloudError.signature: status = .signature
                 case TodoCloudError.signedOut: status = .signedOut
                 case TodoCloudError.differentAccount: status = .differentAccount
+                case TodoCloudError.payloadTooLarge:
+                    status = .failed(WebDAVFailure.describe(error, in: AppSettings.shared.language))
+                    terminal = true
+                case WebDAVFailure.http(401), WebDAVFailure.http(403):
+                    // Retrying a bad password or a denied account every minute can trigger
+                    // fail2ban or an account lockout. Wait for the user to change settings.
+                    status = .failed(WebDAVFailure.describe(error, in: AppSettings.shared.language))
+                    terminal = true
                 default:
                     status = .failed(WebDAVFailure.describe(error, in: AppSettings.shared.language))
+                    // Keep CloudKit's existing one-minute retry cadence. Long exponential
+                    // backoff is only for self-hosted WebDAV servers that may lock accounts.
+                    if store.archive.provider == .webDAV {
+                        consecutiveFailures += 1
+                        let exponent = min(consecutiveFailures - 1, 6)
+                        delay = min(60 * pow(2, Double(exponent)), 3600)
+                        delay *= Double.random(in: 0.9...1.1)
+                    }
                     if case WebDAVFailure.conflict = error { delay = 1 }
                     if let ck = error as? CKError {
                         if ck.code == .serverRecordChanged { delay = 1 }
@@ -107,6 +133,7 @@ final class TodoCloudSync: ObservableObject {
                 }
             }
             worker = nil
+            if terminal { return }
             if again { delay = 1; again = false }
             schedule(after: delay)
         }
@@ -130,7 +157,11 @@ final class TodoCloudSync: ObservableObject {
             try store.persistCloud(next)
         }
 
-        try await service.openZone(for: account, createIfMissing: store.archive.cloud?.changeToken == nil)
+        // Recreate a missing WebDAV folder instead of getting stuck forever. Files that
+        // disappeared from an existing folder are restored from local copies below.
+        try await service.openZone(for: account,
+                                   createIfMissing: store.archive.provider == .webDAV
+                                       || store.archive.cloud?.changeToken == nil)
         var more = true
         var token = store.archive.cloud?.changeToken
         while more {
@@ -143,7 +174,8 @@ final class TodoCloudSync: ObservableObject {
                 continue
             }
             try Task.checkCancellation()
-            if page.records.isEmpty && page.deletions.isEmpty && token == page.token && !page.more { break }
+            if page.records.isEmpty && page.deletions.isEmpty && page.missing.isEmpty
+                && token == page.token && !page.more { break }
             var next = store.archive
             let priorImages = next.items.flatMap(\.images)
             let conflictTitle = { (title: String) in AppSettings.shared.language.text("sync.conflictTitle", title) }
@@ -158,9 +190,15 @@ final class TodoCloudSync: ObservableObject {
                     next.cloud?.records.removeValue(forKey: id.uuidString)
                 }
             }
+            for id in page.missing {
+                // Make the local copy dirty again. The upload pass below recreates the
+                // file; a missing remote file never deletes the task.
+                next.cloud?.records.removeValue(forKey: id.uuidString)
+            }
             next.sortByCloudOrder()
             next.cloud?.changeToken = page.token
-            if !page.records.isEmpty || !page.deletions.isEmpty || store.archive.cloud?.changeToken != page.token {
+            if !page.records.isEmpty || !page.deletions.isEmpty || !page.missing.isEmpty
+                || store.archive.cloud?.changeToken != page.token {
                 let retained = Set(next.items.flatMap { $0.images.map(\.id) })
                 try store.persistCloud(next, downloaded: page.images.filter { retained.contains($0.key) },
                                        removing: priorImages.filter { !retained.contains($0.id) })
@@ -183,6 +221,13 @@ final class TodoCloudSync: ObservableObject {
                                                 for: account, from: store.repository)
             } catch WebDAVFailure.conflict {
                 firstRecordError = firstRecordError ?? WebDAVFailure.conflict
+                continue
+            } catch TodoCloudError.payloadTooLarge {
+                // Keep syncing the other tasks, then report the oversized one once.
+                firstRecordError = firstRecordError ?? TodoCloudError.payloadTooLarge
+                continue
+            } catch WebDAVFailure.tooLarge {
+                firstRecordError = firstRecordError ?? WebDAVFailure.tooLarge
                 continue
             } catch let error as CKError where [.limitExceeded, .assetFileNotFound, .serverRecordChanged].contains(error.code) {
                 // One oversized or contested record should not block other pending tasks.

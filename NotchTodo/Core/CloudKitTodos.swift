@@ -9,6 +9,9 @@ struct TodoCloudPage {
     var records: [TodoCloudState.Record]
     var images: [UUID: Data]
     var deletions: [UUID]
+    /// Files that used to exist but are now missing from the remote store. They are restored
+    /// from local copies on the next upload pass; they are never treated as deletions.
+    var missing: [UUID] = []
     var token: Data
     var more: Bool
 }
@@ -21,20 +24,44 @@ protocol TodoCloudService {
 }
 
 enum TodoCloudError: Error {
-    case signature, signedOut, differentAccount, localWrite
+    case signature, signedOut, differentAccount, localWrite, payloadTooLarge
 }
 
 /// Metadata and image bytes travel together so recipients never see a half-downloaded note.
 struct TodoCloudPayload: Codable {
+    // Both transports carry the same payload. WebDAV reads one plist into memory;
+    // CloudKit stores it as a CKAsset. The same limits keep either path from accepting
+    // an item that is too large to merge or to decode safely.
+    static let maxImages = 64
+    static let maxImageBytes = 16 * 1024 * 1024
+    static let maxTotalImageBytes = 64 * 1024 * 1024
+    static let maxNotesBytes = 2 * 1024 * 1024
+    static let maxTitleBytes = 4 * 1024
+    static let maxImageNameBytes = 255
+    static let maxPayloadBytes = maxTotalImageBytes + 8 * 1024 * 1024
+
     var version = 1
     let item: TodoItem
     let images: [UUID: Data]
 
+    /// Structural and size checks shared by iCloud and WebDAV. Every client must reject
+    /// an oversized item before it is uploaded; accepting it in one transport only moves
+    /// the failure to another device.
     func validate(id: String) throws {
         let ids = item.images.map(\.id)
         guard version == 1, item.id.uuidString == id, item.cloudOrder?.isFinite == true,
+              item.createdAt.timeIntervalSince1970.isFinite,
+              item.updatedAt.timeIntervalSince1970.isFinite,
+              item.deletedAt.map({ $0.timeIntervalSince1970.isFinite }) ?? true,
               ids.count == Set(ids).count, Set(images.keys) == Set(ids),
               images.values.allSatisfy({ !$0.isEmpty }) else { throw CocoaError(.fileReadCorruptFile) }
+        let totalImageBytes = images.values.reduce(0) { $0 + $1.count }
+        guard item.title.utf8.count <= Self.maxTitleBytes,
+              item.notes.utf8.count <= Self.maxNotesBytes,
+              item.images.count <= Self.maxImages,
+              item.images.allSatisfy({ $0.name.utf8.count <= Self.maxImageNameBytes }),
+              images.values.allSatisfy({ $0.count <= Self.maxImageBytes }),
+              totalImageBytes <= Self.maxTotalImageBytes else { throw TodoCloudError.payloadTooLarge }
     }
 }
 
@@ -105,6 +132,8 @@ actor CloudKitTodos: TodoCloudService {
             let record = try result.get().record
             guard record.recordType == Self.recordType else { continue }
             guard let url = (record["payload"] as? CKAsset)?.fileURL else { throw CocoaError(.fileReadCorruptFile) }
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            guard let size, size <= TodoCloudPayload.maxPayloadBytes else { throw TodoCloudError.payloadTooLarge }
             let payload = try PropertyListDecoder().decode(TodoCloudPayload.self, from: Data(contentsOf: url))
             try payload.validate(id: record.recordID.recordName)
             records.append(.init(item: payload.item, systemFields: fields(of: record)))
@@ -137,9 +166,11 @@ actor CloudKitTodos: TodoCloudService {
         }
         let payload = TodoCloudPayload(item: item, images: images)
         try payload.validate(id: id.recordName)
+        let data = try PropertyListEncoder().encode(payload)
+        guard data.count <= TodoCloudPayload.maxPayloadBytes else { throw TodoCloudError.payloadTooLarge }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
-        try PropertyListEncoder().encode(payload).write(to: url, options: .atomic)
+        try data.write(to: url, options: .atomic)
         record["payload"] = CKAsset(fileURL: url)
         guard try await self.account() == account else { throw TodoCloudError.differentAccount }
         try Task.checkCancellation()

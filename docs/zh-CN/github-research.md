@@ -86,6 +86,7 @@ TodoNotch 的路径是 EventKit → Apple Reminders → 用户的 iCloud 提醒�
 | --- | --- | --- |
 | [Joplin 同步配置](https://github.com/laurent22/joplin/blob/dev/packages/lib/models/settings/builtInMetadata.ts) | WebDAV 同步目标按 URL、用户名、密码配置，密码标记为安全设置。 | 在同步服务选择器中切换 iCloud 和 WebDAV。URL 保留协议和路径，支持内嵌或单独设置端口，凭据按服务地址和用户名保存在系统钥匙串。 |
 | [Zotero 设置说明](https://github.com/zotero/zotero-docs/blob/main/content/preferences/sync.md) | 在用户提供的 URL 下使用专用子目录，提供 Verify Server 按钮。 | 在所选目录下使用 `NotchTodo-v1/`，用「测试连接」反馈本机到服务器的实际结果。 |
+| [Zotero WebDAV](https://github.com/zotero/zotero/blob/main/chrome/content/zotero/xpcom/storage/webdav.js) | 元数据走 Zotero API；WebDAV 只存个人库附件，使用 `<key>.zip` 和 `<key>.prop`（mtime + MD5）。文件同步不用 ETag；连接检查 OPTIONS `DAV`、PROPFIND，以及缺失文件必须返回 404。 | 保留显式 tombstone；不把服务器文件缺失当成删除任务；目录丢失时用本机副本重建；保存配置前验证 `DAV`、缺失文件 404 和 ETag 轮换。Zotero 客户端为 AGPL-3.0，本轮只借鉴设计，没有复制源码。 |
 | [Remotely Save WebDAV 实现](https://github.com/remotely-save/remotely-save/blob/master/src/fsWebdav.ts) | 支持自建地址和认证，检查同步目录后测试文件操作。 | 用临时文件测试读写、删除及条件请求。服务器须拒绝过期版本写入，才能保证两个设备不会互相覆盖未合并的修改。 |
 
 ## Atoll 的刘海高度与悬停行为（2026-12-04）

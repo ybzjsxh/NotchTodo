@@ -4,6 +4,23 @@ extension CoreChecks {
     @MainActor static func checkWebDAV(in root: URL) async throws {
         let parsed = try WebDAVEndpoint(address: "https://MY.example/dav/a%20b", port: "8443", username: "me")
         precondition(parsed.directory.absoluteString == "https://my.example:8443/dav/a%20b/NotchTodo-v1/")
+        precondition(WebDAVTodos.strongTag("\"abc\"") == "\"abc\"")
+        precondition(WebDAVTodos.strongTag("W/\"abc\"") == nil)
+        precondition(WebDAVTodos.strongTag("\"\"") == nil)
+        var oversized = TodoItem(title: "Oversized")
+        oversized.cloudOrder = 0
+        let oversizedImage = TodoImageAttachment(id: UUID(), name: "large.png")
+        oversized.images = [oversizedImage]
+        let oversizedPayload = TodoCloudPayload(
+            item: oversized,
+            images: [oversizedImage.id: Data(repeating: 0, count: TodoCloudPayload.maxImageBytes + 1)]
+        )
+        // iCloud and WebDAV share the same payload budget; an item that cannot be
+        // decoded safely must be rejected before either transport uploads it.
+        do {
+            try oversizedPayload.validate(id: oversized.id.uuidString)
+            preconditionFailure("An oversized payload should be rejected by every transport")
+        } catch TodoCloudError.payloadTooLarge {}
         do {
             _ = try WebDAVEndpoint(address: "https://user:secret@example.org", username: "")
             preconditionFailure("Credentials in the URL should be rejected")
@@ -85,11 +102,19 @@ extension CoreChecks {
         try await sync(a)
         precondition(a.active.count == 7)
 
+        // A backup restore, cleanup script, or manual server edit can remove files while
+        // leaving the directory in place. That must restore the local copies, not delete tasks.
+        for item in a.items { try await dav.deleteFile(item.id) }
+        try await sync(a)
+        precondition(a.active.count == 7)
+        try await sync(b)
+        precondition(a.items == b.items && b.active.count == 7)
+
         let cursor = a.archive.cloud!.changeToken
         precondition(a.configureSync(provider: .iCloud, endpoint: endpoint))
         precondition(a.archive.cloud == nil && a.archive.cloudEnabled != true)
         precondition(a.configureSync(provider: .webDAV, endpoint: endpoint))
         precondition(a.archive.cloud?.changeToken == cursor)
-        print("PASS: authenticated WebDAV on localhost, custom port, probe cleanup, credentials, invalid folder, paginated reads, conditional writes, image transfer, conflict copies, deletion and provider switching")
+        print("PASS: authenticated WebDAV on localhost, custom port, probe cleanup, credentials, invalid folder, paginated reads, conditional writes, image transfer, conflict copies, deletion, missing-file restoration and provider switching")
     }
 }

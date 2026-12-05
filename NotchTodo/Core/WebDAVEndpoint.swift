@@ -62,10 +62,18 @@ struct WebDAVEndpoint: Codable, Equatable {
         }
         guard status == errSecSuccess else { throw WebDAVFailure.keychain(status) }
     }
+
+    func deletePassword() throws {
+        guard !username.isEmpty else { return }
+        let status = SecItemDelete(credentialQuery as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw WebDAVFailure.keychain(status)
+        }
+    }
 }
 
 enum WebDAVFailure: Error {
-    case address, port, listing, etag, mismatch, conflict, redirect
+    case address, port, listing, etag, mismatch, conflict, redirect, notDAV, missingFile, tooLarge
     case http(Int), keychain(OSStatus)
 
     func message(_ language: AppLanguage) -> String {
@@ -77,6 +85,9 @@ enum WebDAVFailure: Error {
         case .mismatch: language.text("dav.mismatch")
         case .conflict: language.text("dav.conflict")
         case .redirect: language.text("dav.redirect")
+        case .notDAV: language.text("dav.notDAV")
+        case .missingFile: language.text("dav.missingFile")
+        case .tooLarge: language.text("dav.tooLarge")
         case .http(401): language.text("dav.auth")
         case .http(403): language.text("dav.denied")
         case .http(404), .http(409): language.text("dav.missing")
@@ -87,9 +98,15 @@ enum WebDAVFailure: Error {
 
     static func describe(_ error: Error, in language: AppLanguage) -> String {
         if let error = error as? Self { return error.message(language) }
+        if let error = error as? TodoCloudError, case .payloadTooLarge = error {
+            return language.text("sync.payloadTooLarge")
+        }
         if let error = error as? URLError {
             switch error.code {
             case .userAuthenticationRequired: return language.text("dav.auth")
+            case .appTransportSecurityRequiresSecureConnection: return language.text("dav.ats")
+            case .serverCertificateUntrusted, .serverCertificateHasBadDate, .secureConnectionFailed:
+                return language.text("dav.tls")
             case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .timedOut, .notConnectedToInternet:
                 return language.text("dav.unreachable")
             default: break

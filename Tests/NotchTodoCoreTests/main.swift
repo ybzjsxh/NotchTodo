@@ -17,6 +17,16 @@ import UniformTypeIdentifiers
         checkAccentContrast()
         checkLocalization(at: root.appendingPathComponent("examples.sqlite"))
         let store = TodoStore(url: url)
+        precondition(store.archive.cloudEnabled != true)
+        precondition(store.archive.provider == .iCloud)
+        // Selecting another service must not silently turn the switch off; the settings
+        // picker is disabled while off, so that would leave the user unable to continue.
+        let switching = TodoStore(url: root.appendingPathComponent("sync-switch.sqlite"))
+        switching.setCloudEnabled(true)
+        precondition(switching.configureSync(provider: .webDAV, endpoint: nil))
+        precondition(switching.archive.cloudEnabled == true)
+        precondition(switching.archive.provider == .webDAV)
+        switching.setCloudEnabled(false)
         precondition(store.add(title: " \n ") == nil)
         let id = store.add(title: "  中文待办  ", notes: #"$E=mc^2$ **重点**"#)!
         precondition(store.active[0].title == "中文待办")

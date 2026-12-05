@@ -2,6 +2,10 @@ import Foundation
 
 /// A depth-one PROPFIND can return multiple propstat elements, each with its own status.
 final class WebDAVListing: NSObject, XMLParserDelegate {
+    private static let maxBytes = 8 * 1024 * 1024
+    private static let maxEntries = 20_000
+    private static let maxHrefBytes = 4 * 1024
+    private static let maxETagBytes = 1 * 1024
     private var stack: [String] = []
     private var content = ""
     private var href = ""
@@ -23,8 +27,10 @@ final class WebDAVListing: NSObject, XMLParserDelegate {
     }
 
     func parse(_ data: Data) throws -> [UUID: String] {
+        guard data.count <= Self.maxBytes else { throw WebDAVFailure.tooLarge }
         let parser = XMLParser(data: data)
         parser.shouldProcessNamespaces = true
+        parser.shouldResolveExternalEntities = false
         parser.delegate = self
         guard parser.parse(), isMultistatus, sawDirectory, !invalid, expectedFile == nil || sawExpectedFile else { throw WebDAVFailure.listing }
         return files
@@ -59,7 +65,8 @@ final class WebDAVListing: NSObject, XMLParserDelegate {
     }
 
     private func addResponse() {
-        guard !href.isEmpty, let url = URL(string: href, relativeTo: directory)?.absoluteURL else {
+        guard !href.isEmpty, href.utf8.count <= Self.maxHrefBytes,
+              let url = URL(string: href, relativeTo: directory)?.absoluteURL else {
             invalid = true
             return
         }
@@ -73,7 +80,10 @@ final class WebDAVListing: NSObject, XMLParserDelegate {
         if url.lastPathComponent == expectedFile, !etag.isEmpty { sawExpectedFile = true }
         guard url.pathExtension == "plist", let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent)
         else { return }
-        guard !etag.isEmpty else { invalid = true; return }
+        guard !etag.isEmpty, etag.utf8.count <= Self.maxETagBytes, files.count < Self.maxEntries else {
+            invalid = true
+            return
+        }
         files[id] = etag
     }
 }
