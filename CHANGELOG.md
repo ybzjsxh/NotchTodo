@@ -4,6 +4,14 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.16.1] - 2026-12-05
+
+- WebDAV sync no longer treats a missing remote file as a task deletion. If the `NotchTodo-v1/` folder disappears, the app recreates it and restores files from local copies, so a server-side cleanup cannot wipe the to-do list.
+- iCloud and WebDAV now share the same per-item payload limits: 64 images, 16 MB per image and 64 MB total, notes up to 2 MB, a title up to 4 KB, and a 72 MB serialized payload. An oversized item is rejected with a clear error while other pending items still sync.
+- WebDAV connection tests now require the `DAV` header, a 404 for missing paths, and an ETag that changes with the content; stale conditional writes must return 412. Proxy Basic/Digest challenges no longer receive the WebDAV password.
+- WebDAV 401/403 responses stop retrying, other failures use exponential backoff, and HTTP or anonymous configurations show warnings. A saved password can now be removed from Keychain.
+- Settings → Sync shows only the switch while sync is off; the service picker and WebDAV form appear after it is enabled. Changing services keeps sync on and restores that service's own progress.
+
 ## [0.16.0] - 2026-12-04
 
 - The macOS notch now closes at menu bar height by default; Settings → General → Notch Interaction can switch it to the physical notch height. The closed surface no longer extends below the menu bar, and the header settles back to the camera housing as the panel opens.
