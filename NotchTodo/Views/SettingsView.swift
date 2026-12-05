@@ -126,6 +126,21 @@ struct SettingsView: View {
     }
     #endif
 
+    private var completionSection: some View {
+        let language = settings.language
+        return Section {
+            Picker(language.text("settings.retention"), selection: $settings.completionRetention) {
+                ForEach(CompletionRetention.allCases) { retention in
+                    Text(retention.title(in: language)).tag(retention)
+                }
+            }
+        } header: {
+            Text(language.text("settings.completed"))
+        } footer: {
+            Text(language.text("settings.retentionHelp"))
+        }
+    }
+
     private var generalForm: some View {
         let language = settings.language
         return Form {
@@ -135,6 +150,7 @@ struct SettingsView: View {
                     ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
                 }
             }
+            completionSection
             #if os(iOS)
             appearanceOptions
             typographyOptions

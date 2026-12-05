@@ -25,6 +25,21 @@
 "appearance.light" = "浅色";
 "appearance.system" = "跟随系统";
 
+"completed.clearAll" = "清空已完成";
+"completed.clearConfirmAction" = "清除";
+"completed.clearConfirmMessage" = "将从列表中移除 %lld 条待办，之后可以撤销。";
+"completed.clearConfirmTitle" = "清除已完成的待办？";
+"completed.clearMenu" = "已完成操作";
+"completed.clearOlder" = "清除 %lld 天前";
+"completed.cleared" = "已清除 %lld 项";
+"completed.expired" = "%1$lld 项超过 %2$lld 天";
+"completed.recentDays" = "最近 7 天";
+"completed.showAll" = "查看全部 %lld 项";
+"completed.stats" = "今天 %lld · 本周 %lld";
+"completed.today" = "今天";
+"completed.undo" = "撤销";
+"completed.yesterday" = "昨天";
+
 "editor.addImages" = "插入图片";
 "editor.compatibility" = "兼容预览（复杂公式）";
 "editor.delete" = "删除待办";
@@ -136,6 +151,13 @@
 "settings.points" = "%ld 点";
 "settings.resetNotchWidths" = "重置宽度";
 "settings.collapseDelay" = "移出后的收起延迟";
+"settings.completed" = "已完成";
+"settings.retention" = "已完成待办保留";
+"settings.retentionForever" = "永久";
+"settings.retentionHelp" = "超过期限的完成项只会在「已完成」页提示清理，不会被自动删除。";
+"settings.retentionMonth" = "30 天";
+"settings.retentionQuarter" = "90 天";
+"settings.retentionYear" = "1 年";
 "settings.confirmReset" = "恢复默认设置？";
 "settings.delayFast" = "灵敏 · 260 毫秒";
 "settings.delayMedium" = "适中 · 500 毫秒";

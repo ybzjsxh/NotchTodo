@@ -33,7 +33,9 @@ final class TodoStore: ObservableObject {
         return live.filter(\.isPinned) + live.filter { !$0.isPinned }
     }
     var pending: [TodoItem] { active.filter { !$0.isCompleted } }
+    var completed: [TodoItem] { active.filter(\.isCompleted) }
     var remaining: Int { pending.count }
+    var completedCount: Int { completed.count }
     var currentTask: TodoItem? { items.first { $0.id == archive.focus?.taskID } }
     var isCurrentTaskPaused: Bool { archive.focus?.isPaused == true }
     var nextTask: TodoItem? {
@@ -123,9 +125,21 @@ final class TodoStore: ObservableObject {
         }
         var copy = items
         var updated = item
+        let updatedAt = now()
         updated.cloudOrder = copy[index].cloudOrder
         updated.title = title
-        updated.updatedAt = now()
+        updated.updatedAt = updatedAt
+        // Completion time belongs to the moment the box was checked, not to later edits.
+        // The editor and older archives can hand us a completed item without one.
+        if updated.isCompleted {
+            if !copy[index].isCompleted {
+                updated.completedAt = updatedAt
+            } else if updated.completedAt == nil {
+                updated.completedAt = copy[index].completionDate ?? updatedAt
+            }
+        } else {
+            updated.completedAt = nil
+        }
         let existing = copy[index].images
         let removed = existing.filter { item.deletedAt != nil || removedIDs.contains($0.id) }
         let retained = item.deletedAt == nil ? existing.filter { !removedIDs.contains($0.id) } : []
@@ -138,8 +152,50 @@ final class TodoStore: ObservableObject {
         next.items = copy
         return commitArchive(next, importing: imports, removing: removed)
     }
-    func toggle(_ item: TodoItem) { var copy = item; copy.isCompleted.toggle(); update(copy) }
+    func toggle(_ item: TodoItem) {
+        var copy = item
+        copy.isCompleted.toggle()
+        copy.completedAt = copy.isCompleted ? now() : nil
+        update(copy)
+    }
     func pin(_ item: TodoItem) { var copy = item; copy.isPinned.toggle(); update(copy) }
+    /// Moves finished to-dos into the archive with a tombstone so the deletion reaches other
+    /// devices. Returns the cleared items so the caller can offer an undo.
+    @discardableResult
+    func clearCompleted(before cutoff: Date? = nil) -> [TodoItem] {
+        let victims = completed.filter { item in
+            guard let cutoff else { return true }
+            guard let date = item.completionDate else { return false }
+            return date < cutoff
+        }
+        guard !victims.isEmpty else { return [] }
+        let ids = Set(victims.map(\.id))
+        let date = now()
+        var next = items
+        for index in next.indices where ids.contains(next[index].id) {
+            // Pin the fallback date before the tombstone moves `updatedAt`.
+            if next[index].completedAt == nil { next[index].completedAt = next[index].updatedAt }
+            next[index].deletedAt = date
+            next[index].updatedAt = date
+        }
+        // Images stay with the tombstone so an undo restores the note intact. They are
+        // reclaimed once the cleared item is permanently removed.
+        return commit(next) ? victims : []
+    }
+    /// Puts a cleared batch back in place, keeping it completed.
+    func restore(_ restored: [TodoItem]) {
+        let ids = Set(restored.map(\.id))
+        guard !ids.isEmpty else { return }
+        let date = now()
+        var next = items
+        var changed = false
+        for index in next.indices where ids.contains(next[index].id) && next[index].deletedAt != nil {
+            next[index].deletedAt = nil
+            next[index].updatedAt = date
+            changed = true
+        }
+        if changed { _ = commit(next) }
+    }
     @discardableResult
     func delete(_ item: TodoItem) -> Bool {
         guard var current = active.first(where: { $0.id == item.id }) else { return true }

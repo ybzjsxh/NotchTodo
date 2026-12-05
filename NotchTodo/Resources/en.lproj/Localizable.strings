@@ -25,6 +25,21 @@
 "appearance.light" = "Light";
 "appearance.system" = "System";
 
+"completed.clearAll" = "Clear All Completed";
+"completed.clearConfirmAction" = "Clear";
+"completed.clearConfirmMessage" = "%lld to-dos will be removed from the list. You can undo this right after.";
+"completed.clearConfirmTitle" = "Clear completed to-dos?";
+"completed.clearMenu" = "Completed To-Do Actions";
+"completed.clearOlder" = "Clear Older Than %lld Days";
+"completed.cleared" = "Cleared %lld";
+"completed.expired" = "%1$lld older than %2$lld days";
+"completed.recentDays" = "Last 7 days";
+"completed.showAll" = "Show all %lld";
+"completed.stats" = "Today %lld · This week %lld";
+"completed.today" = "Today";
+"completed.undo" = "Undo";
+"completed.yesterday" = "Yesterday";
+
 "editor.addImages" = "Insert Images";
 "editor.compatibility" = "Compatibility Preview (Complex Equations)";
 "editor.delete" = "Delete To-Do";
@@ -136,6 +151,13 @@
 "settings.points" = "%ld pt";
 "settings.resetNotchWidths" = "Reset Widths";
 "settings.collapseDelay" = "Collapse delay after pointer exits";
+"settings.completed" = "Completed";
+"settings.retention" = "Keep completed to-dos";
+"settings.retentionForever" = "Forever";
+"settings.retentionHelp" = "Older items are only suggested for cleanup on the Completed page. Nothing is deleted automatically.";
+"settings.retentionMonth" = "30 days";
+"settings.retentionQuarter" = "90 days";
+"settings.retentionYear" = "1 year";
 "settings.confirmReset" = "Restore the default settings?";
 "settings.delayFast" = "Fast · 260 ms";
 "settings.delayMedium" = "Medium · 500 ms";

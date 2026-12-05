@@ -61,7 +61,11 @@ extension TodoArchive {
         var merged = remote
         if local.title != base?.title { merged.title = local.title }
         if localNoteChanged { merged.notes = local.notes; merged.images = local.images }
-        if local.isCompleted != base?.isCompleted { merged.isCompleted = local.isCompleted }
+        if local.isCompleted != base?.isCompleted {
+            merged.isCompleted = local.isCompleted
+            // The completion timestamp travels with the flag; a reopened item clears both.
+            merged.completedAt = local.completedAt
+        }
         if local.isPinned != base?.isPinned { merged.isPinned = local.isPinned }
         if local.cloudOrder != base?.cloudOrder { merged.cloudOrder = local.cloudOrder }
         merged.updatedAt = max(local.updatedAt, remote.updatedAt)

@@ -39,6 +39,36 @@ enum NoteFont: String, CaseIterable, Identifiable {
     }
 }
 
+/// How long finished work stays in the archive before the list offers to clear it.
+/// Nothing is deleted automatically; the setting only drives the cleanup prompt.
+enum CompletionRetention: String, CaseIterable, Identifiable {
+    case month = "30"
+    case quarter = "90"
+    case year = "365"
+    case forever
+
+    var id: String { rawValue }
+
+    /// `nil` keeps every completed to-do.
+    var days: Int? {
+        switch self {
+        case .month: 30
+        case .quarter: 90
+        case .year: 365
+        case .forever: nil
+        }
+    }
+
+    func title(in language: AppLanguage) -> String {
+        switch self {
+        case .month: language.text("settings.retentionMonth")
+        case .quarter: language.text("settings.retentionQuarter")
+        case .year: language.text("settings.retentionYear")
+        case .forever: language.text("settings.retentionForever")
+        }
+    }
+}
+
 struct NoteTypography: Equatable {
     static let defaultPointSize = 15.0
     static let pointSizeRange = 10.0...32.0
@@ -143,6 +173,7 @@ final class AppSettings: ObservableObject {
     @Published var hoverEnabled: Bool { didSet { defaults.set(hoverEnabled, forKey: "hoverEnabled") } }
     @Published var collapseDelay: Int { didSet { defaults.set(collapseDelay, forKey: "collapseDelay") } }
     @Published var animationsEnabled: Bool { didSet { defaults.set(animationsEnabled, forKey: "animationsEnabled") } }
+    @Published var completionRetention: CompletionRetention { didSet { defaults.set(completionRetention.rawValue, forKey: "completionRetention") } }
     #if os(iOS)
     @Published var liveActivitiesEnabled: Bool { didSet { defaults.set(liveActivitiesEnabled, forKey: "liveActivitiesEnabled") } }
     #endif
@@ -167,6 +198,8 @@ final class AppSettings: ObservableObject {
         let delay = defaults.integer(forKey: "collapseDelay")
         collapseDelay = [260, 500, 800].contains(delay) ? delay : 260
         animationsEnabled = defaults.object(forKey: "animationsEnabled") as? Bool ?? true
+        completionRetention = defaults.string(forKey: "completionRetention")
+            .flatMap(CompletionRetention.init(rawValue:)) ?? .quarter
         #if os(iOS)
         liveActivitiesEnabled = defaults.object(forKey: "liveActivitiesEnabled") as? Bool ?? true
         #endif
@@ -189,6 +222,7 @@ final class AppSettings: ObservableObject {
         appearance = .dark; accent = .leaf
         noteTypography = NoteTypography()
         hoverEnabled = true; collapseDelay = 260; animationsEnabled = true
+        completionRetention = .quarter
         #if os(iOS)
         liveActivitiesEnabled = true
         #endif

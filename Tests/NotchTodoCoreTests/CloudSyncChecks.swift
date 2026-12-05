@@ -93,6 +93,7 @@ extension CoreChecks {
         try await sync(b)
         try await sync(a)
         precondition(item(secondID, a).isCompleted)
+        precondition(item(secondID, a).completedAt == item(secondID, b).completedAt)
 
         var left = item(sharedID, a)
         var right = item(sharedID, b)

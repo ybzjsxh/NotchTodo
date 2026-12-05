@@ -48,6 +48,30 @@ private struct TodoFilterFrames: PreferenceKey {
     }
 }
 
+/// The two bulk actions the completed page offers. `older` carries the retention window that
+/// produced it so the confirmation can name the same number the menu row shows.
+private enum CompletionClear: Identifiable {
+    case older(days: Int, cutoff: Date, count: Int)
+    case all(count: Int)
+
+    var id: String {
+        switch self {
+        case .older(let days, _, _): "older-\(days)"
+        case .all: "all"
+        }
+    }
+
+    var count: Int {
+        switch self {
+        case .older(_, _, let count), .all(let count): count
+        }
+    }
+}
+
+/// The notch panel shows a bounded slice of finished work; the full window holds the archive.
+private let completedRecentDays = 7
+private let completedRecentLimit = 30
+
 struct TodoListView: View {
     @EnvironmentObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
@@ -57,12 +81,20 @@ struct TodoListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var compact = false
     var onOpenSettings: (() -> Void)?
+    /// The notch panel hands its full-history row to the host window instead of growing the list.
+    var onShowAllCompleted: (() -> Void)?
+    /// The full window is rebuilt when the panel asks for the archive, so it has to land on it.
+    var startsOnCompleted = false
     @State private var showingSettings = false
     @State private var query = ""
     @State private var newTitle = ""
     @State private var showCompleted = false
     @State private var selected: TodoItem?
     @State private var pendingDeletion: TodoItem?
+    @State private var pendingClear: CompletionClear?
+    @State private var clearedBatch: [TodoItem] = []
+    @State private var undoToken = 0
+    @State private var expandedMonths: [Date: Bool] = [:]
     @State private var quickAddFrame: CGRect = .zero
     @State private var rowFrames: [UUID: CGRect] = [:]
     @State private var listSize: CGSize = .zero
@@ -82,6 +114,7 @@ struct TodoListView: View {
     private let rowSpacing: CGFloat = 8
     private let reorderHandleWidth: CGFloat = 32
     private var surroundingOpacity: Double { adding ? 0.68 : 1 }
+    private var calendar: Calendar { .current }
 
     private func items(completed: Bool) -> [TodoItem] {
         store.active.filter { $0.isCompleted == completed &&
@@ -107,7 +140,7 @@ struct TodoListView: View {
             #endif
             HStack(spacing: 6) {
                 filterButton(language.text("list.pending"), count: store.remaining, completed: false)
-                filterButton(language.text("list.completed"), count: store.active.filter(\.isCompleted).count, completed: true)
+                filterButton(language.text("list.completed"), count: store.completedCount, completed: true)
                 Spacer()
                 if compact { Text(language.text("list.today")).font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(2).foregroundStyle(.secondary) }
             }
@@ -181,6 +214,23 @@ struct TodoListView: View {
         })
         .animation(settings.animationsEnabled && !reduceMotion ? .easeOut(duration: 0.18) : nil, value: adding)
         .onChange(of: showCompleted) { setRevealedAction(nil) }
+        .onAppear {
+            if startsOnCompleted { showCompleted = true }
+        }
+        .confirmationDialog(language.text("completed.clearConfirmTitle"), isPresented: Binding(
+            get: { pendingClear != nil },
+            set: { if !$0 { pendingClear = nil } }
+        ), titleVisibility: .visible, presenting: pendingClear) { request in
+            Button(language.text("completed.clearConfirmAction"), role: .destructive) { clear(request) }
+            Button(language.text("action.cancel"), role: .cancel) {}
+        } message: { request in
+            Text(language.text("completed.clearConfirmMessage", request.count))
+        }
+        .task(id: undoToken) {
+            guard !clearedBatch.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { clearedBatch = [] }
+        }
         .sheet(item: $selected) { item in TodoEditor(item: item).environmentObject(store).modifier(AppStyle()) }
         .sheet(isPresented: $showingSettings) { SettingsView(store: store, showsDone: true) }
         .alert(language.text("alert.deleteTitle"), isPresented: Binding(
@@ -221,6 +271,8 @@ struct TodoListView: View {
         let items = items(completed: completed)
         return ScrollView {
             LazyVStack(spacing: rowSpacing) {
+                // Stays above the empty state: clearing the last item must still be undoable.
+                if completed && !clearedBatch.isEmpty { undoRow }
                 if items.isEmpty {
                     VStack(spacing: 12) {
                         Image(systemName: completed ? "checkmark.seal" : "leaf").font(.system(size: 30, weight: .light)).foregroundStyle(palette.ink)
@@ -231,65 +283,12 @@ struct TodoListView: View {
                         }
                     }.frame(maxWidth: .infinity).padding(.vertical, compact ? 22 : 65)
                 }
-                ForEach(items) { item in
-                    let isDragging = drag?.id == item.id
-                    HStack(spacing: 12) {
-                        completionControl(for: item)
-                        titleControl(for: item)
-                        if store.currentTask?.id == item.id {
-                            let paused = store.isCurrentTaskPaused
-                            let status = language.text(paused ? "focus.paused" : "focus.active")
-                            Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(palette.ink)
-                                .help(status)
-                                .accessibilityLabel(status)
-                        }
-                        if item.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(palette.ink) }
-                        Menu {
-                            Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
-                            if !item.isCompleted && (store.currentTask?.id != item.id || store.isCurrentTaskPaused) {
-                                Button(language.text(store.currentTask?.id == item.id ? "focus.resume" : "focus.start"), systemImage: "play.fill") {
-                                    store.startTask(item.id)
-                                }
-                            }
-                            Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
-                            Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
-                        } label: { Image(systemName: "ellipsis").frame(width: 20, height: 20) }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .tint(.primary)
-                        .fixedSize()
-                        .accessibilityLabel(language.text("list.actions"))
-                    }
-                    .frame(minHeight: 24)
-                    .padding([.vertical, .trailing], compact ? 12 : 16)
-                    .padding(.leading, reorderHandleWidth + 8)
-                    .background(Theme.surface(for: colorScheme))
-                    .overlay(alignment: .leading) {
-                        reorderHandle(for: item, in: items)
-                    }
-                    #if os(macOS)
-                    .background(Theme.background(for: colorScheme))
-                    #else
-                    .background {
-                        if isDragging {
-                            RoundedRectangle(cornerRadius: 14).fill(Theme.background(for: colorScheme))
-                        }
-                    }
-                    #endif
-                    .modifier(swipeActions(for: item))
-                    #if os(iOS)
-                    .simultaneousGesture(swipeGesture(for: item))
-                    #endif
-                    .compositingGroup()
-                    .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
-                    .opacity(isDragging ? 0.72 : 1)
-                    .offset(isDragging ? drag?.translation ?? .zero : .zero)
-                    .zIndex(isDragging ? 1 : 0)
-                    .background {
-                        GeometryReader { geometry in
-                            Color.clear.preference(key: TodoRowFrames.self, value: [item.id: geometry.frame(in: .named(listSpace))])
+                if !items.isEmpty {
+                    if completed {
+                        completedLog(items)
+                    } else {
+                        ForEach(items) { item in
+                            todoRow(item, in: items, reorderable: true, showsCompletionDate: false)
                         }
                     }
                 }
@@ -318,6 +317,8 @@ struct TodoListView: View {
                     return rowFrames.first(where: { $0.value.contains(point) })?.key
                 },
                 onSwipe: { id, action in
+                    // Finished items are archived, not curated: pinning has no meaning here.
+                    if completed && action == .pin { return }
                     if let revealedAction, revealedAction.id == id, revealedAction.action != action {
                         setRevealedAction(nil)
                     } else {
@@ -354,6 +355,278 @@ struct TodoListView: View {
         // Pages are opaque while they slide, so one covers the other instead of showing through.
         .background(Theme.background(for: colorScheme))
         .opacity(surroundingOpacity)
+    }
+
+    /// One row of either list. Finished rows lose the drag handle and the pin affordance:
+    /// the archive is for reading and clearing, not for curating.
+    private func todoRow(_ item: TodoItem, in items: [TodoItem],
+                         reorderable: Bool, showsCompletionDate: Bool) -> some View {
+        let isDragging = reorderable && drag?.id == item.id
+        return HStack(spacing: 12) {
+            completionControl(for: item)
+            titleControl(for: item)
+            if showsCompletionDate, let date = item.completionDate {
+                Text(verbatim: date.formatted(.dateTime.month(.defaultDigits).day().locale(language.locale)))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.tertiary)
+                    .fixedSize()
+            }
+            if store.currentTask?.id == item.id {
+                let paused = store.isCurrentTaskPaused
+                let status = language.text(paused ? "focus.paused" : "focus.active")
+                Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(palette.ink)
+                    .help(status)
+                    .accessibilityLabel(status)
+            }
+            if item.isPinned && !item.isCompleted { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(palette.ink) }
+            Menu {
+                Button(language.text("action.edit"), systemImage: "pencil") { selected = item }
+                if !item.isCompleted && (store.currentTask?.id != item.id || store.isCurrentTaskPaused) {
+                    Button(language.text(store.currentTask?.id == item.id ? "focus.resume" : "focus.start"), systemImage: "play.fill") {
+                        store.startTask(item.id)
+                    }
+                }
+                if !item.isCompleted {
+                    Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
+                }
+                Button(language.text("action.delete"), systemImage: "trash", role: .destructive) { pendingDeletion = item }
+            } label: { Image(systemName: "ellipsis").frame(width: 20, height: 20) }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .tint(.primary)
+            .fixedSize()
+            .accessibilityLabel(language.text("list.actions"))
+        }
+        .frame(minHeight: 24)
+        .padding([.vertical, .trailing], compact ? 12 : 16)
+        .padding(.leading, reorderable ? reorderHandleWidth + 8 : (compact ? 12 : 16))
+        .background(Theme.surface(for: colorScheme))
+        .overlay(alignment: .leading) {
+            if reorderable { reorderHandle(for: item, in: items) }
+        }
+        #if os(macOS)
+        .background(Theme.background(for: colorScheme))
+        #else
+        .background {
+            if isDragging {
+                RoundedRectangle(cornerRadius: 14).fill(Theme.background(for: colorScheme))
+            }
+        }
+        #endif
+        .modifier(swipeActions(for: item, allowsPin: reorderable))
+        #if os(iOS)
+        .simultaneousGesture(swipeGesture(for: item, allowsPin: reorderable))
+        #endif
+        .compositingGroup()
+        .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
+        .opacity(isDragging ? 0.72 : 1)
+        .offset(isDragging ? drag?.translation ?? .zero : .zero)
+        .zIndex(isDragging ? 1 : 0)
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: TodoRowFrames.self, value: [item.id: geometry.frame(in: .named(listSpace))])
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func completedLog(_ items: [TodoItem]) -> some View {
+        let now = Date.now
+        let log = TodoCompletionLog(items: items, now: now, calendar: calendar,
+                                    recentDays: compact && query.isEmpty ? completedRecentDays : nil,
+                                    limit: compact && query.isEmpty ? completedRecentLimit : nil)
+        let summary = TodoCompletionLog.summary(items: store.items, now: now, calendar: calendar)
+        completedToolbar(summary: summary)
+        if compact {
+            ForEach(log.sections) { section in
+                completedDayHeader(section.start, count: section.items.count)
+                ForEach(section.items) { item in
+                    todoRow(item, in: log.items, reorderable: false, showsCompletionDate: false)
+                }
+            }
+            if log.hiddenCount > 0, onShowAllCompleted != nil {
+                showAllRow()
+            }
+        } else {
+            let months = log.months(calendar: calendar)
+            ForEach(months) { month in
+                completedMonthHeader(month, newest: months.first?.start)
+                if isMonthExpanded(month.start, newest: months.first?.start) {
+                    ForEach(month.items) { item in
+                        todoRow(item, in: log.items, reorderable: false, showsCompletionDate: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func completedToolbar(summary: (today: Int, week: Int)) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(language.text("completed.stats", summary.today, summary.week))
+                    .font(.system(size: compact ? 9 : 10, weight: .medium, design: .monospaced))
+                    .tracking(0.6)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if compact && query.isEmpty {
+                    Text(language.text("completed.recentDays"))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                }
+                if !compact { clearMenu }
+            }
+            if !compact, expiredCompletedCount > 0, let days = settings.completionRetention.days {
+                Button {
+                    pendingClear = .older(days: days, cutoff: cutoff(for: days), count: expiredCompletedCount)
+                } label: {
+                    Label(language.text("completed.expired", expiredCompletedCount, days),
+                          systemImage: "clock.arrow.circlepath")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(palette.ink)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var clearMenu: some View {
+        Menu {
+            if let days = settings.completionRetention.days {
+                Button(language.text("completed.clearOlder", days)) {
+                    pendingClear = .older(days: days, cutoff: cutoff(for: days), count: expiredCompletedCount)
+                }
+                .disabled(expiredCompletedCount == 0)
+            }
+            Button(language.text("completed.clearAll"), role: .destructive) {
+                pendingClear = .all(count: store.completedCount)
+            }
+            .disabled(store.completedCount == 0)
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.callout)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(language.text("completed.clearMenu"))
+    }
+
+    private var undoRow: some View {
+        HStack(spacing: 8) {
+            Text(language.text("completed.cleared", clearedBatch.count)).font(.system(size: 11))
+            Spacer()
+            Button(language.text("completed.undo")) {
+                store.restore(clearedBatch)
+                clearedBatch = []
+                undoToken += 1
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(palette.ink)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(palette.fill.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func completedDayHeader(_ day: Date, count: Int) -> some View {
+        HStack(spacing: 8) {
+            Text(dayLabel(day))
+            Text(verbatim: "\(count)").foregroundStyle(.tertiary)
+            Spacer()
+        }
+        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+        .tracking(1.4)
+        .foregroundStyle(.secondary)
+        .padding(.top, 10)
+        .padding(.horizontal, 4)
+    }
+
+    private func completedMonthHeader(_ month: TodoCompletionLog.Section, newest: Date?) -> some View {
+        let expanded = isMonthExpanded(month.start, newest: newest)
+        let title = month.start.formatted(.dateTime.year().month(.wide).locale(language.locale))
+        return Button {
+            guard query.isEmpty else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                expandedMonths[month.start] = !expanded
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(title).font(.system(size: 11, weight: .semibold))
+                Text(verbatim: "\(month.items.count)")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+                Spacer()
+                if query.isEmpty {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .rotationEffect(.degrees(expanded ? 0 : -90))
+                }
+            }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 12)
+        .padding(.horizontal, 4)
+    }
+
+    private func showAllRow() -> some View {
+        Button { onShowAllCompleted?() } label: {
+            HStack(spacing: 8) {
+                Text(language.text("completed.showAll", store.completedCount))
+                Spacer()
+                Image(systemName: "arrow.up.right")
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(palette.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+    }
+
+    private func dayLabel(_ day: Date) -> String {
+        if calendar.isDateInToday(day) { return language.text("completed.today") }
+        if calendar.isDateInYesterday(day) { return language.text("completed.yesterday") }
+        return day.formatted(.dateTime.month(.abbreviated).day().locale(language.locale))
+            .uppercased(with: language.locale)
+    }
+
+    private func isMonthExpanded(_ month: Date, newest: Date?) -> Bool {
+        // Searching looks across the whole archive, so folding would hide matches.
+        if !query.isEmpty { return true }
+        if let override = expandedMonths[month] { return override }
+        // The newest month opens by itself; the current calendar month may hold nothing.
+        if let newest { return month == newest }
+        return calendar.isDate(month, equalTo: .now, toGranularity: .month)
+    }
+
+    private func cutoff(for days: Int) -> Date {
+        calendar.date(byAdding: .day, value: -days, to: .now) ?? .distantPast
+    }
+
+    private var expiredCompletedCount: Int {
+        guard let days = settings.completionRetention.days else { return 0 }
+        let limit = cutoff(for: days)
+        return store.completed.filter { ($0.completionDate ?? .distantPast) < limit }.count
+    }
+
+    private func clear(_ request: CompletionClear) {
+        let victims: [TodoItem]
+        switch request {
+        case .older(_, let cutoff, _): victims = store.clearCompleted(before: cutoff)
+        case .all: victims = store.clearCompleted()
+        }
+        guard !victims.isEmpty else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { clearedBatch = victims }
+        undoToken += 1
     }
 
     #if os(iOS)
@@ -527,11 +800,12 @@ struct TodoListView: View {
         }
     }
 
-    private func swipeActions(for item: TodoItem) -> some ViewModifier {
+    private func swipeActions(for item: TodoItem, allowsPin: Bool) -> some ViewModifier {
         TodoSwipeActions(
             action: revealedAction?.id == item.id ? revealedAction?.action : nil,
             liveTranslation: liveSwipe?.id == item.id ? liveSwipe?.translation : nil,
-            isPinned: item.isPinned
+            isPinned: item.isPinned,
+            allowsPin: allowsPin
         ) { action in
             setRevealedAction(nil)
             switch action {
@@ -569,10 +843,10 @@ struct TodoListView: View {
         return Date().timeIntervalSince(lastRowSwipe.at) > tapSuppressionWindow
     }
 
-    private func swipeGesture(for item: TodoItem) -> some Gesture {
+    private func swipeGesture(for item: TodoItem, allowsPin: Bool) -> some Gesture {
         DragGesture(minimumDistance: 12)
             .onChanged { value in
-                guard drag == nil, value.startLocation.x > reorderHandleWidth else { return }
+                guard drag == nil, value.startLocation.x > (allowsPin ? reorderHandleWidth : 0) else { return }
                 let width = value.translation.width
                 let height = value.translation.height
                 // Any sideways travel makes the coming release a swipe, not a tap.
@@ -592,7 +866,7 @@ struct TodoListView: View {
                 let width = value.translation.width
                 let height = value.translation.height
                 let committed: TodoSwipeAction? = abs(width) > abs(height) && abs(width) >= swipeCommitDistance
-                    ? (width > 0 ? .pin : .delete)
+                    ? (width > 0 ? (allowsPin ? .pin : nil) : .delete)
                     : nil
                 // Swiping the other way on a row that already shows an action puts the row back,
                 // the same as swiping the trackpad the other way on macOS.
@@ -668,6 +942,8 @@ private struct TodoSwipeActions: ViewModifier {
     let action: TodoSwipeAction?
     let liveTranslation: CGFloat?
     let isPinned: Bool
+    /// Finished rows only slide toward delete; pin belongs to the working list.
+    let allowsPin: Bool
     let perform: (TodoSwipeAction) -> Void
     @Environment(\.appLanguage) private var language
     /// The action that stays behind the row while it slides back, so the row covers it
@@ -681,18 +957,23 @@ private struct TodoSwipeActions: ViewModifier {
         // action instead of jumping straight past it to the opposite one.
         guard let liveTranslation, abs(liveTranslation) > 10 else { return action.map(offset(for:)) ?? 0 }
         let offset = baseOffset + liveTranslation
-        return min(max(offset, -swipeButtonWidth), swipeButtonWidth)
+        return min(max(offset, -swipeButtonWidth), allowsPin ? swipeButtonWidth : 0)
     }
 
     private var buttonAction: TodoSwipeAction? {
         guard let liveTranslation, abs(liveTranslation) > 10 else { return action ?? coveredAction }
+        if !allowsPin { return rowOffset < 0 ? .delete : nil }
         return rowOffset >= 0 ? .pin : .delete
     }
 
-    private var baseOffset: CGFloat { action.map(offset(for:)) ?? 0 }
+    private var baseOffset: CGFloat {
+        guard allowsPin || action == .delete, let action else { return 0 }
+        return offset(for: action)
+    }
 
     private func offset(for action: TodoSwipeAction) -> CGFloat {
-        action == .pin ? swipeButtonWidth : -swipeButtonWidth
+        guard action == .pin else { return -swipeButtonWidth }
+        return allowsPin ? swipeButtonWidth : 0
     }
 
     func body(content: Content) -> some View {

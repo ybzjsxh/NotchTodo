@@ -5,12 +5,20 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var title: String
     var notes: String = ""
     var isCompleted = false
+    /// When the to-do was checked off. Optional so archives written by earlier builds decode;
+    /// those fall back to `updatedAt`, which is also what they had to sort by.
+    var completedAt: Date?
     var isPinned = false
     var createdAt = Date()
     var updatedAt = Date()
     var deletedAt: Date?
     var cloudOrder: Double?
     var images: [TodoImageAttachment] = []
+
+    var completionDate: Date? {
+        guard isCompleted else { return nil }
+        return completedAt ?? updatedAt
+    }
 }
 
 struct TodoActivity {

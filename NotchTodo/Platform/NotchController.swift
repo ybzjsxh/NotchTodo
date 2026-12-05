@@ -163,7 +163,7 @@ final class NotchController: NSObject {
         panel.isFloatingPanel = true
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        let hosting = NSHostingView(rootView: NotchView(state: state, onHover: hover, onToggle: toggle, onWindow: openWindow, onSettings: openSettings, onClose: collapse).environmentObject(store).modifier(AppStyle()))
+        let hosting = NSHostingView(rootView: NotchView(state: state, onHover: hover, onToggle: toggle, onWindow: openWindow, onCompletedWindow: openCompletedWindow, onSettings: openSettings, onClose: collapse).environmentObject(store).modifier(AppStyle()))
         // Window geometry has one owner; SwiftUI must not resize it from intrinsic content size.
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -429,7 +429,15 @@ final class NotchController: NSObject {
         velocity = (velocity - frequency * coefficient * dt) * decay
         return target + (displacement + coefficient * dt) * decay
     }
-    @objc func openWindow() {
+    @objc func openWindow() { presentWindow(settlesOnCompleted: false) }
+
+    /// The notch panel's "show all" row opens the archive directly instead of asking the
+    /// user to find the second tab themselves.
+    func openCompletedWindow() {
+        presentWindow(settlesOnCompleted: true)
+    }
+
+    private func presentWindow(settlesOnCompleted: Bool) {
         if mainWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             window.title = "NotchTodo"
@@ -437,9 +445,12 @@ final class NotchController: NSObject {
             window.titlebarAppearsTransparent = true
             window.backgroundColor = NSColor(Theme.background)
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: TodoListView(onOpenSettings: { [weak self] in self?.openSettings() }).environmentObject(store).modifier(AppStyle()))
+            window.contentView = NSHostingView(rootView: mainContent(showingCompleted: settlesOnCompleted))
             window.center()
             mainWindow = window
+        } else if settlesOnCompleted, let mainWindow {
+            // Rebuilt so a window that was left on the to-do page still lands on the archive.
+            mainWindow.contentView = NSHostingView(rootView: mainContent(showingCompleted: true))
         }
         guard let mainWindow else { return }
         if mainWindow.isMiniaturized { mainWindow.deminiaturize(nil) }
@@ -447,6 +458,13 @@ final class NotchController: NSObject {
         NSApp.unhide(nil)
         NSApp.activate(ignoringOtherApps: true)
         mainWindow.makeKeyAndOrderFront(nil)
+    }
+
+    private func mainContent(showingCompleted: Bool) -> some View {
+        TodoListView(onOpenSettings: { [weak self] in self?.openSettings() },
+                     startsOnCompleted: showingCompleted)
+            .environmentObject(store)
+            .modifier(AppStyle())
     }
     @objc func openSettings() {
         if settingsWindow == nil {
@@ -486,6 +504,7 @@ struct NotchView: View {
     let onHover: (Bool) -> Void
     let onToggle: () -> Void
     let onWindow: () -> Void
+    let onCompletedWindow: () -> Void
     let onSettings: () -> Void
     let onClose: () -> Void
     var body: some View {
@@ -507,7 +526,7 @@ struct NotchView: View {
                 if let task = store.currentTask, let focus = store.archive.focus {
                     currentTaskControls(task, focus: focus)
                 }
-                TodoListView(compact: true)
+                TodoListView(compact: true, onShowAllCompleted: onCompletedWindow)
                 //     .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
             }
             // Keep text layout stable while revealing it through the growing panel.

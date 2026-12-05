@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("tasks.sqlite")
         try checkOrdering(at: root.appendingPathComponent("order.sqlite"))
+        try checkCompletions(at: root.appendingPathComponent("completions.sqlite"))
         try checkCurrentTask(at: root.appendingPathComponent("focus.sqlite"))
         try checkImages(at: root.appendingPathComponent("images.sqlite"))
         try await checkCloudSync(in: root)
@@ -58,12 +59,14 @@ import UniformTypeIdentifiers
         precondition(settings.language == .english)
         precondition(settings.appearance == .dark && settings.accent == .leaf)
         precondition(settings.noteTypography == NoteTypography())
+        precondition(settings.completionRetention == .quarter)
         settings.language = .simplifiedChinese
         settings.appearance = .light
         settings.accent = .purple
         settings.hoverEnabled = false
         settings.collapseDelay = 800
         settings.animationsEnabled = false
+        settings.completionRetention = .year
         settings.noteTypography.body = .pingFang
         settings.noteTypography.heading = .georgia
         settings.noteTypography.code = .menlo
@@ -72,11 +75,13 @@ import UniformTypeIdentifiers
         precondition(restored.language == .simplifiedChinese)
         precondition(restored.appearance == .light && restored.accent == .purple)
         precondition(!restored.hoverEnabled && restored.collapseDelay == 800 && !restored.animationsEnabled)
+        precondition(restored.completionRetention == .year)
         precondition(restored.noteTypography == settings.noteTypography)
         restored.reset()
         let reset = AppSettings(defaults: preferences)
         precondition(reset.hoverEnabled && reset.language == .english)
         precondition(reset.noteTypography == NoteTypography())
+        precondition(reset.completionRetention == .quarter)
         precondition(AccentTheme.normalized(" #f0a ") == "#FF00AA")
         precondition(AccentTheme.normalized("4DA3FF") == "#4DA3FF")
         precondition(AccentTheme.normalized("gggggg") == nil)
@@ -91,12 +96,14 @@ import UniformTypeIdentifiers
         preferences.set("invalid", forKey: "language")
         preferences.set("invalid", forKey: "appearance")
         preferences.set(-1, forKey: "collapseDelay")
+        preferences.set("invalid", forKey: "completionRetention")
         preferences.set(["body": "unknown", "heading": NoteFont.georgia.rawValue, "pointSize": 1000],
                         forKey: "noteTypography")
         let invalid = AppSettings(defaults: preferences)
         precondition(invalid.appearance == .dark && invalid.collapseDelay == 260 && invalid.language == .english)
         precondition(invalid.noteTypography.body == .automatic && invalid.noteTypography.heading == .georgia)
         precondition(invalid.noteTypography.pointSize == NoteTypography.defaultPointSize)
+        precondition(invalid.completionRetention == .quarter)
         print("PASS: settings persistence, defaults, reset and invalid-value fallback")
         checkNotchAppearance(defaults: preferences)
         print("PASS: validation, CRUD, Unicode/Markdown round trip, restart persistence, soft deletion, corrupt-file protection, failed-write rollback")
@@ -163,6 +170,11 @@ import UniformTypeIdentifiers
         precondition(AppLanguage.simplifiedChinese.text("settings.seconds", 0.3) == "0.3 秒")
         precondition(AppLanguage.english.text("activity.summary", "Nov 20, 2026", 2) == "Nov 20, 2026 · To-dos created: 2")
         precondition(AppLanguage.simplifiedChinese.text("activity.summary", "2026年11月20日", 2) == "2026年11月20日 · 新建 2 条待办")
+        precondition(AppLanguage.english.text("completed.stats", 3, 12) == "Today 3 · This week 12")
+        precondition(AppLanguage.simplifiedChinese.text("completed.stats", 3, 12) == "今天 3 · 本周 12")
+        precondition(AppLanguage.english.text("completed.expired", 82, 90) == "82 older than 90 days")
+        precondition(AppLanguage.simplifiedChinese.text("completed.expired", 82, 90) == "82 项超过 90 天")
+        precondition(AppLanguage.simplifiedChinese.text("completed.showAll", 128) == "查看全部 128 项")
         let store = TodoStore(url: url)
         store.addExamples(in: .english)
         let englishExamples = store.active
@@ -270,6 +282,97 @@ import UniformTypeIdentifiers
         let added = store.add(title: "New")!
         precondition(store.active.map(\.id) == [pin.id, added, done.id, recent.id, hidden.id, old.id])
         print("PASS: SQLite ordering, filtered moves, pin and completion boundaries, persisted order")
+    }
+
+    @MainActor static func checkCompletions(at url: URL) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        calendar.firstWeekday = 2
+        let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 12))!
+        func moment(daysAgo: Int, hour: Int = 10) -> Date {
+            calendar.date(byAdding: .day, value: -daysAgo, to: now)!
+                .addingTimeInterval(Double(hour - 12) * 3600)
+        }
+        func finished(_ title: String, daysAgo: Int, hour: Int = 10) -> TodoItem {
+            var item = TodoItem(title: title, isCompleted: true, createdAt: moment(daysAgo: daysAgo + 1))
+            item.completedAt = moment(daysAgo: daysAgo, hour: hour)
+            item.updatedAt = item.completedAt!
+            return item
+        }
+
+        let todayEarly = finished("Today early", daysAgo: 0, hour: 9)
+        let todayLate = finished("Today late", daysAgo: 0, hour: 11)
+        let yesterday = finished("Yesterday", daysAgo: 1)
+        let threeDays = finished("Three days", daysAgo: 3)
+        let fiveDays = finished("Five days", daysAgo: 5)
+        let tenDays = finished("Ten days", daysAgo: 10)
+        let fortyDays = finished("Forty days", daysAgo: 40)
+        var legacy = TodoItem(title: "Legacy", isCompleted: true, createdAt: moment(daysAgo: 30))
+        legacy.updatedAt = moment(daysAgo: 3)
+        var deleted = finished("Deleted", daysAgo: 0)
+        deleted.deletedAt = now
+        var open = TodoItem(title: "Open")
+        open.completedAt = moment(daysAgo: 0)
+        let items = [todayEarly, todayLate, yesterday, threeDays, fiveDays, tenDays, fortyDays,
+                     legacy, deleted, open]
+
+        let recent = TodoCompletionLog(items: items, now: now, calendar: calendar, recentDays: 7)
+        precondition(recent.total == 8 && recent.items.count == 6 && recent.hiddenCount == 2)
+        precondition(recent.items.first?.id == todayLate.id && recent.items[1].id == todayEarly.id)
+        precondition(recent.sections.count == 4)
+        precondition(recent.sections[0].items.map(\.id) == [todayLate.id, todayEarly.id])
+        precondition(recent.sections[1].items.map(\.id) == [yesterday.id])
+        precondition(Set(recent.sections[2].items.map(\.id)) == Set([threeDays.id, legacy.id]))
+        precondition(recent.sections[3].items.map(\.id) == [fiveDays.id])
+        precondition(!recent.items.contains { $0.id == deleted.id || $0.id == open.id })
+
+        let capped = TodoCompletionLog(items: items, now: now, calendar: calendar, recentDays: 7, limit: 4)
+        precondition(capped.items.count == 4 && capped.hiddenCount == 4)
+        precondition(Set(capped.items.prefix(2).map(\.id)) == Set([todayLate.id, todayEarly.id]))
+
+        let months = TodoCompletionLog(items: items, now: now, calendar: calendar).months(calendar: calendar)
+        precondition(months.count == 2)
+        precondition(months[0].start == calendar.date(from: DateComponents(year: 2026, month: 11, day: 1)))
+        precondition(months[1].start == calendar.date(from: DateComponents(year: 2026, month: 10, day: 1)))
+
+        let summary = TodoCompletionLog.summary(items: items, now: now, calendar: calendar)
+        precondition(summary.today == 2)
+        precondition(summary.week == 5)
+
+        // Store: completion timestamps survive edits, persist, clear by age and restore.
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let store = TodoStore(url: url, now: { clock })
+        _ = store.add(title: "First")
+        store.toggle(store.active[0])
+        let firstCompletedAt = store.active[0].completedAt
+        precondition(firstCompletedAt == clock && store.completedCount == 1)
+
+        clock += 60
+        var edited = store.active[0]
+        edited.title = "First edited"
+        precondition(store.update(edited))
+        precondition(store.active[0].completedAt == firstCompletedAt)
+
+        store.toggle(store.active[0])
+        precondition(store.active[0].completedAt == nil && !store.active[0].isCompleted)
+        store.toggle(store.active[0])
+        precondition(store.active[0].completedAt == clock)
+
+        clock += 120
+        let secondID = store.add(title: "Second")!
+        store.toggle(store.active.first { $0.id == secondID }!)
+        precondition(store.completedCount == 2)
+
+        let cutoff = clock - 60
+        clock += 60
+        let cleared = store.clearCompleted(before: cutoff)
+        precondition(cleared.count == 1 && cleared[0].title == "First edited")
+        precondition(store.completedCount == 1)
+        store.restore(cleared)
+        precondition(store.completedCount == 2)
+        precondition(TodoStore(url: url).completedCount == 2)
+        precondition(TodoStore(url: url).completed.allSatisfy { $0.completedAt != nil })
+        print("PASS: completion timestamps, recent-window log, day/month grouping, retention clearing and undo")
     }
 
     @MainActor static func checkCurrentTask(at url: URL) throws {
