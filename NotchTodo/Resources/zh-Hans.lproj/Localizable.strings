@@ -6,6 +6,7 @@
 "accent.rose" = "玫红";
 
 "action.cancel" = "取消";
+"action.close" = "关闭";
 "action.delete" = "删除";
 "action.done" = "完成";
 "action.edit" = "编辑";
@@ -71,12 +72,21 @@
 "examples.mathTitle" = "复习一个漂亮的公式";
 
 "focus.active" = "正在做";
+"focus.duration.hours" = "%d 小时";
+"focus.duration.hoursMinutes" = "%d 小时 %d 分钟";
+"focus.duration.minutes" = "%d 分钟";
+"focus.duration.seconds" = "%d 秒";
 "focus.elapsed" = "已用时 %@";
+"focus.end" = "结束专注";
+"focus.endShort" = "结束";
 "focus.next" = "下一件";
+"focus.nextShort" = "下一件";
 "focus.pause" = "暂停";
 "focus.paused" = "已暂停";
 "focus.resume" = "继续";
 "focus.start" = "开始任务";
+"focus.summary" = "已记录 %@ 到「%@」";
+"focus.total" = "专注 %@";
 "liveActivity.taskAction" = "操作实时待办";
 "liveActivity.remaining" = "%lld 项待办";
 

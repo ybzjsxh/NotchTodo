@@ -202,8 +202,11 @@ private struct LiveTodoPanel: View {
                 focusButton(paused ? .resume : .pause, title: paused ? "focus.resume" : "focus.pause",
                             icon: paused ? "play.fill" : "pause.fill", id: focus.task.id)
                 if state.remaining > 1 {
-                    focusButton(.next, title: "focus.next", icon: "forward.end.fill", id: focus.task.id)
+                    focusButton(.next, title: "focus.nextShort", accessibilityLabel: "focus.next",
+                                icon: "forward.end.fill", id: focus.task.id)
                 }
+                focusButton(.end, title: "focus.endShort", accessibilityLabel: "focus.end",
+                            icon: "stop.fill", id: focus.task.id)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -212,10 +215,12 @@ private struct LiveTodoPanel: View {
         .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private func focusButton(_ action: LiveTodoAction, title: String, icon: String, id: UUID) -> some View {
+    private func focusButton(_ action: LiveTodoAction, title: String, accessibilityLabel: String? = nil,
+                             icon: String, id: UUID) -> some View {
         Button(intent: TodoLiveActivityIntent(action, taskID: id)) {
             Label(language.text(title), systemImage: icon).lineLimit(1)
         }
+        .accessibilityLabel(language.text(accessibilityLabel ?? title))
     }
 }
 

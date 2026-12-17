@@ -22,11 +22,15 @@ final class TodoStore: ObservableObject {
 
     @Published private(set) var archive = TodoArchive(items: [])
     @Published var error: Failure?
+    /// The most recent finished session, kept briefly so the list and notch can confirm
+    /// that the elapsed time was recorded instead of silently disappearing.
+    @Published private(set) var lastFocusSummary: FocusSummary? = nil
     lazy var cloudSync = TodoCloudSync(store: self)
     let repository: TodoRepository
     private let now: () -> Date
     private var loadFailed = false
     private var revision: Int64 = 0
+    private var focusSummaryToken = 0
     var items: [TodoItem] { archive.items }
     var active: [TodoItem] {
         let live = items.filter { $0.deletedAt == nil }
@@ -75,9 +79,16 @@ final class TodoStore: ObservableObject {
             if focus.isPaused { toggleTaskPause() }
             return
         }
+        let date = now()
         var next = archive
-        next.focus = TodoFocus(taskID: id, startedAt: now())
-        _ = commitArchive(next)
+        var summary: FocusSummary?
+        if let focus = next.focus, focus.taskID != id {
+            // Switching tasks starts from zero, but the previous segment has to be
+            // recorded first or its time would vanish with the old focus pointer.
+            summary = Self.settleFocus(in: &next, at: date, reason: .switched)
+        }
+        next.focus = TodoFocus(taskID: id, startedAt: date)
+        if commitArchive(next) { announce(summary) }
     }
     func toggleTaskPause() {
         guard var focus = archive.focus else { return }
@@ -86,6 +97,18 @@ final class TodoStore: ObservableObject {
         var next = archive
         next.focus = focus
         _ = commitArchive(next)
+    }
+    /// Ends the current focus without completing the task, recording the elapsed time
+    /// before the notch, list card and Live Activity all fall back to the pending count.
+    func endFocus() {
+        guard archive.focus != nil else { return }
+        var next = archive
+        let summary = Self.settleFocus(in: &next, at: now(), reason: .stopped)
+        if commitArchive(next) { announce(summary) }
+    }
+    func dismissFocusSummary() {
+        focusSummaryToken += 1
+        lastFocusSummary = nil
     }
     func switchToNextTask() {
         if let nextTask { startTask(nextTask.id) }
@@ -292,10 +315,15 @@ final class TodoStore: ObservableObject {
                                fromCloud: Bool = false) -> Bool {
         guard !loadFailed else { error = .overwriteBlocked; return false }
         var next = updated
+        // Completion, deletion and a remote merge can all invalidate the focus task.
+        // Settle it here, before `validateFocus` drops the pointer, so no exit path
+        // silently discards the elapsed time.
+        let settlement = Self.settleFocus(in: &next, at: now(), reason: nil)
         Self.validateFocus(in: &next)
         do {
             revision = try repository.save(next, revision: revision, importing: images, removing: removed, downloaded: downloaded)
             archive = next
+            if let settlement { announce(settlement) }
             if !fromCloud && next.cloudEnabled == true { cloudSync.schedule(after: 1) }
             return true
         } catch is TodoRepository.WriteConflict {
@@ -310,6 +338,47 @@ final class TodoStore: ObservableObject {
             self.error = .save(error)
         }
         return false
+    }
+    private func announce(_ summary: FocusSummary?) {
+        guard let summary, summary.reason != .deleted,
+              summary.seconds >= 1, !summary.taskTitle.isEmpty else { return }
+        lastFocusSummary = summary
+        focusSummaryToken += 1
+        let token = focusSummaryToken
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard let self, self.focusSummaryToken == token else { return }
+            self.lastFocusSummary = nil
+        }
+    }
+    /// Records the current focus time into the item and clears the pointer. `reason` is
+    /// explicit for stop/switch; a nil reason only settles when the task itself is no
+    /// longer focusable (completed, deleted or gone), which is the completion/remote path.
+    private static func settleFocus(in archive: inout TodoArchive, at date: Date,
+                                    reason: FocusEndReason?) -> FocusSummary? {
+        guard let focus = archive.focus else { return nil }
+        guard let index = archive.items.firstIndex(where: { $0.id == focus.taskID }) else {
+            let elapsed = focus.elapsed(at: date)
+            archive.focus = nil
+            guard let reason else { return nil }
+            return FocusSummary(taskTitle: "", seconds: elapsed, reason: reason)
+        }
+        let item = archive.items[index]
+        guard reason != nil || item.isCompleted || item.deletedAt != nil else { return nil }
+        let elapsed = focus.elapsed(at: date)
+        if elapsed > 0 {
+            archive.items[index].focusSeconds = (item.focusSeconds ?? 0) + elapsed
+        }
+        archive.focus = nil
+        let resolved: FocusEndReason
+        if let reason {
+            resolved = reason
+        } else if item.isCompleted {
+            resolved = .completed
+        } else {
+            resolved = .deleted
+        }
+        return FocusSummary(taskTitle: item.title, seconds: elapsed, reason: resolved)
     }
     private func reload() throws {
         var (loaded, revision) = try repository.load()

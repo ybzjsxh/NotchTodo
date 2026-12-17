@@ -61,7 +61,7 @@ Requires Xcode (verified with 26.3 this round) and macOS 14+. Native preview dep
 - Hold the drag handle column at the far left of a to-do row to move the card. Valid drop targets within the same group show an insertion line; release to save the order. While searching, only matching items are reordered.
 - Toggle edit/preview at the top right of the detail; click "Done" to save the title, notes and completion state.
 - Add subtasks in notes with `- [ ] Redraw diagram 2`, mixed with tables and formulas. In preview you can check or uncheck them directly; after saving, the main list shows checked/total, e.g. `2/5`.
-- Choose "Start Task" from a macOS to-do row's menu to start counting up. While the notch is collapsed it shows the current task and elapsed time; expand to pause, resume, complete or switch to the next item. Elapsed time freezes while paused, and switching tasks starts from zero. Reopening the app restores the current timer; a timer still running at quit counts the time spent away.
+- Choose "Start Task" from a macOS to-do row's menu to start counting up. While the notch is collapsed it shows the current task and elapsed time; expand to pause, resume, complete, switch to the next item or end focus. Elapsed time freezes while paused, and switching tasks starts from zero. Completing, switching or ending records the elapsed time on the to-do; the completed list shows the accumulated focus time. Reopening the app restores the current timer; a timer still running at quit counts the time spent away.
 - Inline formulas use `$E=mc^2$`; display formulas are wrapped in `$$`. Headings, lists, code and tables are supported.
 - The three-dot menu at the end of a row pins or deletes. On a Mac trackpad, swipe left with two fingers to reveal the red "Delete", or swipe right to reveal the blue "Pin" / "Unpin". Swiping back hides the current button.
 - After clicking "Delete" in the list, confirm the to-do title before deleting. The current demo has no trash restore UI; the data layer keeps the deletion marker.
@@ -106,7 +106,7 @@ Build the simulator version only:
 ./scripts/build.sh ios
 ```
 
-With unfinished to-dos, backgrounding the app lets you see the to-do count or the current task's time on iPhone models that support Dynamic Island. Long-press the Dynamic Island to view to-dos, check them off, and pause, resume or switch the focus task. To start focus, first choose "Start Task" from the to-do row's "More" menu. Live Activity also appears on the Lock Screen and can be disabled in app settings.
+With unfinished to-dos, backgrounding the app lets you see the to-do count or the current task's time on iPhone models that support Dynamic Island. Long-press the Dynamic Island to view to-dos, check them off, and pause, resume, switch or end the focus task. To start focus, first choose "Start Task" from the to-do row's "More" menu. Live Activity also appears on the Lock Screen and can be disabled in app settings.
 
 Running on a real device requires your own development team, selected for both the iOS app and the Live Activity extension in Signing & Capabilities, and the extension's bundle ID must begin with the app's bundle ID plus a period (see Identifiers and signing). The repository has no developer account preconfigured.
 

@@ -134,6 +134,7 @@ struct SettingsView: View {
                     Text(retention.title(in: language)).tag(retention)
                 }
             }
+            .refreshPickerTint(palette.inkHex)
         } header: {
             Text(language.text("settings.completed"))
         } footer: {
@@ -149,6 +150,7 @@ struct SettingsView: View {
                 Picker(language.text("settings.language"), selection: $settings.language) {
                     ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
                 }
+                .refreshPickerTint(palette.inkHex)
             }
             completionSection
             #if os(iOS)
@@ -248,12 +250,14 @@ struct SettingsView: View {
             Picker(language.text("settings.displayMode"), selection: $settings.appearance) {
                 ForEach(AppAppearance.allCases) { Text($0.title(in: language)).tag($0) }
             }
+            .refreshPickerTint(palette.inkHex)
             Picker(language.text("settings.accentColor"), selection: $settings.accent) {
                 ForEach(AccentTheme.presets) { Text($0.title(in: language)).tag($0) }
                 if !settings.accent.isPreset {
                     Text(language.text("accent.custom")).tag(settings.accent)
                 }
             }
+            .refreshPickerTint(palette.inkHex)
             HStack(spacing: 14) {
                 ForEach(AccentTheme.presets) { theme in
                     Button { settings.accent = theme } label: {
@@ -300,6 +304,7 @@ struct SettingsView: View {
             }
         }
         .pickerStyle(.menu)
+        .refreshPickerTint(palette.inkHex)
     }
 }
 

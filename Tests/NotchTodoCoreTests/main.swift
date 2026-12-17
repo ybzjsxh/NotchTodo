@@ -404,15 +404,29 @@ import UniformTypeIdentifiers
         now += 4.5
         precondition(TodoStore(url: url, now: { now }).archive.focus?.elapsed(at: now) == 17)
         reloaded.switchToNextTask()
-        precondition(reloaded.currentTask == pinned && reloaded.nextTask == current)
+        precondition(reloaded.currentTask?.id == pinned.id && reloaded.nextTask?.id == current.id)
         precondition(reloaded.archive.focus?.elapsed(at: now) == 0)
+        precondition(reloaded.items.first { $0.id == current.id }?.focusSeconds == 17)
+        now += 5
         reloaded.toggle(pinned)
         precondition(reloaded.currentTask == nil)
+        precondition(reloaded.items.first { $0.id == pinned.id }?.focusSeconds == 5)
+        precondition(reloaded.lastFocusSummary?.seconds == 5)
+        precondition(reloaded.lastFocusSummary?.reason == .completed)
         reloaded.startTask(current.id)
         reloaded.switchToNextTask()
-        precondition(reloaded.currentTask == current && reloaded.nextTask == nil)
+        precondition(reloaded.currentTask?.id == current.id && reloaded.nextTask == nil)
+        now += 3
+        reloaded.endFocus()
+        precondition(reloaded.currentTask == nil)
+        precondition(reloaded.items.first { $0.id == current.id }?.focusSeconds == 20)
+        precondition(reloaded.lastFocusSummary?.seconds == 3)
+        precondition(reloaded.lastFocusSummary?.reason == .stopped)
+        reloaded.startTask(current.id)
+        precondition(reloaded.currentTask?.id == current.id)
         reloaded.delete(current)
         precondition(TodoStore(url: url).currentTask == nil)
+        precondition(TodoStore(url: url).items.first { $0.id == current.id }?.focusSeconds == 20)
         print("PASS: focus timing, pause and resume, restart persistence, next task, completion and deletion")
     }
 

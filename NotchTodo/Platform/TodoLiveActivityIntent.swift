@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 enum LiveTodoAction: String {
-    case complete, pause, resume, next
+    case complete, pause, resume, next, end
 }
 
 struct TodoLiveActivityIntent: LiveActivityIntent {
@@ -37,6 +37,8 @@ struct TodoLiveActivityIntent: LiveActivityIntent {
                 if store.currentTask?.id == id && store.isCurrentTaskPaused { store.toggleTaskPause() }
             case .next:
                 if store.currentTask?.id == id { store.switchToNextTask() }
+            case .end:
+                if store.currentTask?.id == id { store.endFocus() }
             }
             await controller.refresh()
         }

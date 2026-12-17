@@ -113,6 +113,9 @@ struct TodoListView: View {
     @Environment(\.accentPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var compact = false
+    /// The macOS notch already draws its own dark focus card; the shared list card is for
+    /// the full window and iOS. Passing false avoids showing two cards in the notch.
+    var showsFocusCard = true
     var onOpenSettings: (() -> Void)?
     /// The notch panel hands its full-history row to the host window instead of growing the list.
     var onShowAllCompleted: (() -> Void)?
@@ -145,6 +148,9 @@ struct TodoListView: View {
     private let rowSpacing: CGFloat = 8
     private let reorderHandleWidth: CGFloat = 32
     private var surroundingOpacity: Double { adding ? 0.68 : 1 }
+    private var focusAnimation: Animation? {
+        settings.animationsEnabled && !reduceMotion ? .easeOut(duration: 0.22) : nil
+    }
     private var calendar: Calendar { .current }
 
     private func items(completed: Bool) -> [TodoItem] {
@@ -164,11 +170,14 @@ struct TodoListView: View {
                 }
                 .opacity(surroundingOpacity)
             }
-            #if os(iOS)
-            if let task = store.currentTask, let focus = store.archive.focus {
+            if showsFocusCard, let task = store.currentTask, let focus = store.archive.focus {
                 currentTaskControls(task, focus: focus)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
-            #endif
+            if let summary = store.lastFocusSummary {
+                FocusSummaryBanner(summary: summary)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             HStack(spacing: 6) {
                 filterButton(language.text("list.pending"), count: store.remaining, completed: false)
                 filterButton(language.text("list.completed"), count: store.completedCount, completed: true)
@@ -232,6 +241,8 @@ struct TodoListView: View {
             if adding && !quickAddFrame.contains(tap.location) { adding = false }
         })
         .animation(settings.animationsEnabled && !reduceMotion ? .easeOut(duration: 0.18) : nil, value: adding)
+        .animation(focusAnimation, value: store.archive.focus?.taskID)
+        .animation(focusAnimation, value: store.lastFocusSummary?.id)
         .onChange(of: showCompleted) { setRevealedAction(nil) }
         .onAppear {
             if startsOnCompleted { showCompleted = true }
@@ -405,6 +416,9 @@ struct TodoListView: View {
                     Button(language.text(store.currentTask?.id == item.id ? "focus.resume" : "focus.start"), systemImage: "play.fill") {
                         store.startTask(item.id)
                     }
+                }
+                if !item.isCompleted && store.currentTask?.id == item.id {
+                    Button(language.text("focus.end"), systemImage: "stop.fill") { store.endFocus() }
                 }
                 if !item.isCompleted {
                     Button(item.isPinned ? language.text("action.unpin") : language.text("action.pin"), systemImage: "pin") { store.pin(item) }
@@ -644,9 +658,16 @@ struct TodoListView: View {
         undoToken += 1
     }
 
-    #if os(iOS)
     private func currentTaskControls(_ task: TodoItem, focus: TodoFocus) -> some View {
         let paused = focus.isPaused
+        let done = focusControl("action.done", systemImage: "checkmark") { store.toggle(task) }
+        let pause = focusControl(paused ? "focus.resume" : "focus.pause",
+                                 systemImage: paused ? "play.fill" : "pause.fill") { store.toggleTaskPause() }
+        let next = focusControl("focus.nextShort", systemImage: "forward.end.fill",
+                                accessibilityLabel: "focus.next") { store.switchToNextTask() }
+            .disabled(store.nextTask == nil)
+        let end = focusControl("focus.endShort", systemImage: "stop.fill",
+                               accessibilityLabel: "focus.end") { store.endFocus() }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: paused ? "pause.circle.fill" : "play.circle.fill")
@@ -656,12 +677,31 @@ struct TodoListView: View {
                 Spacer(minLength: 0)
                 FocusElapsedText(focus: focus, isVisible: true).foregroundStyle(palette.ink)
             }
-            HStack(spacing: 8) {
-                Button(language.text("action.done"), systemImage: "checkmark") { store.toggle(task) }
-                Button(language.text(paused ? "focus.resume" : "focus.pause"),
-                       systemImage: paused ? "play.fill" : "pause.fill") { store.toggleTaskPause() }
-                Button(language.text("focus.next"), systemImage: "forward.end.fill") { store.switchToNextTask() }
-                    .disabled(store.nextTask == nil)
+            // Short labels keep the strip on one line at standard text sizes; larger text
+            // falls back to two rows (or one button per row) instead of wrapping mid-label.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    done
+                    pause
+                    next
+                    end
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        done
+                        pause
+                    }
+                    HStack(spacing: 8) {
+                        next
+                        end
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    done
+                    pause
+                    next
+                    end
+                }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -670,7 +710,16 @@ struct TodoListView: View {
         .padding(12)
         .background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 14))
     }
-    #endif
+
+    private func focusControl(_ title: String, systemImage: String, accessibilityLabel: String? = nil,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(language.text(title), systemImage: systemImage)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .accessibilityLabel(language.text(accessibilityLabel ?? title))
+    }
 
     private var quickAdd: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
@@ -732,6 +781,11 @@ struct TodoListView: View {
                 .foregroundStyle(item.isCompleted ? .secondary : .primary)
                 .lineLimit(2)
             if !item.notes.isEmpty { noteMetadata(item.notes) }
+            if let seconds = item.focusSeconds, seconds >= 1 {
+                Text(language.text("focus.total", FocusDuration.short(seconds, language: language)))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -1574,6 +1628,11 @@ struct TodoEditor: View {
                 .font(titleFont(typography))
                 .textFieldStyle(.plain)
                 .foregroundStyle(item.isCompleted ? .secondary : .primary)
+            if let seconds = item.focusSeconds, seconds >= 1 {
+                Label(language.text("focus.total", FocusDuration.short(seconds, language: language)), systemImage: "timer")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Divider()
             ZStack(alignment: .topLeading) {
                 Group {
@@ -1843,5 +1902,57 @@ struct FocusElapsedText: View {
         let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond(padMinuteToLength: 2)
         return Text(duration.formatted(.time(pattern: pattern).locale(language.locale)))
             .accessibilityLabel(language.text("focus.elapsed", duration.formatted(.units(allowed: [.hours, .minutes, .seconds]).locale(language.locale))))
+    }
+}
+
+/// Compact, localized duration for recorded time. The live timer keeps its monospaced
+/// mm:ss shape; finished sessions read better as "18 分钟" / "1 小时 5 分钟".
+enum FocusDuration {
+    static func short(_ seconds: TimeInterval, language: AppLanguage) -> String {
+        let total = Int(max(0, seconds.rounded(.down)))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let remainder = total % 60
+        if hours > 0 && minutes > 0 {
+            return language.text("focus.duration.hoursMinutes", hours, minutes)
+        }
+        if hours > 0 { return language.text("focus.duration.hours", hours) }
+        if minutes > 0 { return language.text("focus.duration.minutes", minutes) }
+        return language.text("focus.duration.seconds", remainder)
+    }
+}
+
+private struct FocusSummaryBanner: View {
+    @EnvironmentObject private var store: TodoStore
+    @Environment(\.appLanguage) private var language
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accentPalette) private var palette
+    let summary: FocusSummary
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: summary.reason == .completed ? "checkmark.circle.fill" : "stop.circle.fill")
+                .font(.caption)
+                .foregroundStyle(palette.ink)
+            Text(language.text("focus.summary",
+                               FocusDuration.short(summary.seconds, language: language),
+                               summary.taskTitle))
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(2)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            Button { store.dismissFocusSummary() } label: {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(language.text("action.close"))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Theme.surface(for: colorScheme), in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(palette.ink.opacity(0.22), lineWidth: 1)
+        }
     }
 }

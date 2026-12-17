@@ -6,6 +6,7 @@
 "accent.rose" = "Rose Pink";
 
 "action.cancel" = "Cancel";
+"action.close" = "Close";
 "action.delete" = "Delete";
 "action.done" = "Done";
 "action.edit" = "Edit";
@@ -71,12 +72,21 @@
 "examples.mathTitle" = "Review an equation";
 
 "focus.active" = "In Progress";
+"focus.duration.hours" = "%d h";
+"focus.duration.hoursMinutes" = "%d h %d min";
+"focus.duration.minutes" = "%d min";
+"focus.duration.seconds" = "%d sec";
 "focus.elapsed" = "Elapsed time, %@";
+"focus.end" = "End Focus";
+"focus.endShort" = "End";
 "focus.next" = "Next Task";
+"focus.nextShort" = "Next";
 "focus.pause" = "Pause";
 "focus.paused" = "Paused";
 "focus.resume" = "Resume";
 "focus.start" = "Start Task";
+"focus.summary" = "Recorded %@ on “%@”";
+"focus.total" = "Focused %@";
 "liveActivity.taskAction" = "Manage Live To-Do";
 "liveActivity.remaining" = "%lld to do";
 

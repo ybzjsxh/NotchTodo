@@ -14,6 +14,9 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var deletedAt: Date?
     var cloudOrder: Double?
     var images: [TodoImageAttachment] = []
+    /// Finished focus time accumulated across sessions, in seconds. Optional so archives
+    /// written by earlier builds still decode; a missing value means no time recorded yet.
+    var focusSeconds: TimeInterval? = nil
 
     var completionDate: Date? {
         guard isCompleted else { return nil }
@@ -83,6 +86,21 @@ struct TodoFocus: Codable, Equatable {
         startedAt = date
         isPaused = false
     }
+}
+
+/// Why a focus session ended. Kept separate from the timer so the UI can explain what
+/// happened and only announce endings that the user did not explicitly cancel.
+enum FocusEndReason: Equatable {
+    case stopped, switched, completed, deleted
+}
+
+/// A finished focus session, used for the short confirmation banner after the timer
+/// leaves the notch. `id` lets the view animate one banner at a time.
+struct FocusSummary: Identifiable, Equatable {
+    let id = UUID()
+    let taskTitle: String
+    let seconds: TimeInterval
+    let reason: FocusEndReason
 }
 
 struct TodoArchive: Codable {

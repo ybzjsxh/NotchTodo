@@ -33,3 +33,16 @@ extension NoteFont {
         return CTFontCreateCopyWithSymbolicTraits(selected, size, nil, traits, traits) ?? selected
     }
 }
+
+extension View {
+    /// Menu-style pickers on iOS are backed by UIKit cells that resolve the tint only when
+    /// they are created, so a live accent change leaves their value labels on the old color.
+    /// Re-identifying the picker when the ink changes rebuilds the row in place.
+    func refreshPickerTint(_ inkHex: String) -> some View {
+        #if os(iOS)
+        id(inkHex)
+        #else
+        self
+        #endif
+    }
+}

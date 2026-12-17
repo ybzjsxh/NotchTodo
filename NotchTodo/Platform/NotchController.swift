@@ -118,8 +118,16 @@ final class NotchState: ObservableObject {
     @Published var expandedHeight: CGFloat = 490
     @Published var progress: CGFloat = 0
     @Published var revealProgress: CGFloat = 0
+    @Published var titleReveal: CGFloat = 0
     @Published var showsCurrentTask = false
-    var titleExtension: CGFloat { showsCurrentTask ? 120 * (1 - progress) : 0 }
+    /// The closed notch borrows extra width for the current task. `titleReveal` lets it
+    /// grow and shrink with the same spring as the panel instead of snapping the frame.
+    /// A wide custom closed width must not make the collapsed panel wider than the
+    /// expanded one, or opening it would visibly narrow the surface.
+    var titleExtension: CGFloat {
+        let room = max(0, expandedWidth - closedWidth)
+        return min(120, room) * titleReveal * (1 - progress)
+    }
     var centeredWidth: CGFloat { closedWidth + (expandedWidth - closedWidth) * progress }
     /// The hover hint grows the whole surface and fades away as the panel opens.
     var revealGrowth: CGFloat { 8 * revealProgress * (1 - progress) }
@@ -148,6 +156,7 @@ final class NotchController: NSObject {
     private var animationTimer: Timer?
     private var animationVelocity: CGFloat = 0
     private var revealVelocity: CGFloat = 0
+    private var titleVelocity: CGFloat = 0
     private var lastAnimationTime: CFTimeInterval = 0
     private var screenFrame = NSRect.zero
     private var widthLimits = NotchWidthLimits(physicalCutout: nil, displayWidth: 1440)
@@ -180,7 +189,7 @@ final class NotchController: NSObject {
         focusSubscription = store.$archive.map { $0.focus != nil }.removeDuplicates().sink { [weak self] showsTask in
             guard let self else { return }
             self.state.showsCurrentTask = showsTask
-            self.applyFrame()
+            self.animateTitleReveal()
         }
         panel.orderFrontRegardless()
         // The status item is created and removed on demand by the settings toggle.
@@ -367,8 +376,10 @@ final class NotchController: NSObject {
             animationTimer = nil
             animationVelocity = 0
             revealVelocity = 0
+            titleVelocity = 0
             state.progress = state.expanded ? 1 : 0
             state.revealProgress = state.revealed ? 1 : 0
+            state.titleReveal = state.showsCurrentTask ? 1 : 0
             applyFrame()
             return
         }
@@ -381,12 +392,21 @@ final class NotchController: NSObject {
         animationTimer = timer
         RunLoop.main.add(timer, forMode: .common)
     }
+    private func animateTitleReveal() {
+        if !AppSettings.shared.animationsEnabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            state.titleReveal = state.showsCurrentTask ? 1 : 0
+            applyFrame()
+            return
+        }
+        animateExpansion()
+    }
     private func advanceAnimation() {
         let now = CACurrentMediaTime()
         let dt = now - lastAnimationTime
         lastAnimationTime = now
         let target: CGFloat = state.expanded ? 1 : 0
         let revealTarget: CGFloat = state.revealed ? 1 : 0
+        let titleTarget: CGFloat = state.showsCurrentTask ? 1 : 0
         // Exact critically damped spring: no bounce, frame-rate independent,
         // and continuous velocity when the pointer reverses direction.
         let frequency: CGFloat = state.expanded ? 16 : 19
@@ -401,18 +421,24 @@ final class NotchController: NSObject {
         }
         let nextReveal = springStep(state.revealProgress, velocity: &revealVelocity,
                                     target: revealTarget, frequency: revealFrequency, dt: dt)
+        let nextTitle = springStep(state.titleReveal, velocity: &titleVelocity,
+                                   target: titleTarget, frequency: 22, dt: dt)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             state.progress = min(1, max(0, next))
             state.revealProgress = min(1, max(0, nextReveal))
+            state.titleReveal = min(1, max(0, nextTitle))
             let progressSettled = abs(state.progress - target) < 0.0005 && abs(animationVelocity) < 0.008
             let revealSettled = abs(state.revealProgress - revealTarget) < 0.002 && abs(revealVelocity) < 0.04
-            if progressSettled && revealSettled {
+            let titleSettled = abs(state.titleReveal - titleTarget) < 0.002 && abs(titleVelocity) < 0.04
+            if progressSettled && revealSettled && titleSettled {
                 state.progress = target
                 state.revealProgress = revealTarget
+                state.titleReveal = titleTarget
                 animationVelocity = 0
                 revealVelocity = 0
+                titleVelocity = 0
                 animationTimer?.invalidate()
                 animationTimer = nil
             }
@@ -525,12 +551,15 @@ struct NotchView: View {
                 }.foregroundStyle(.white).font(.caption).buttonStyle(.plain).padding(.horizontal, 20).padding(.top, 12)
                 if let task = store.currentTask, let focus = store.archive.focus {
                     currentTaskControls(task, focus: focus)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                TodoListView(compact: true, onShowAllCompleted: onCompletedWindow)
+                TodoListView(compact: true, showsFocusCard: false, onShowAllCompleted: onCompletedWindow)
                 //     .simultaneousGesture(TapGesture().onEnded { if !state.pinned { onToggle() } })
             }
             // Keep text layout stable while revealing it through the growing panel.
             // Retaining this view also preserves scroll position and draft input.
+            .animation(settings.animationsEnabled ? .easeOut(duration: 0.22) : nil,
+                       value: store.archive.focus?.taskID)
             .frame(width: state.expandedWidth, height: state.expandedHeight - state.cutoutHeight)
             .opacity(Double(max(0, min(1, (state.progress - 0.18) / 0.82))))
             .offset(y: -8 * (1 - state.progress))
@@ -559,6 +588,8 @@ struct NotchView: View {
                         Text(task.title)
                             .foregroundStyle(.white)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .allowsTightening(true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         FocusElapsedText(focus: focus, isVisible: true)
                             .foregroundStyle(Theme.accent)
@@ -604,6 +635,7 @@ struct NotchView: View {
                 }
                 Button(language.text("focus.next"), systemImage: "forward.end.fill") { store.switchToNextTask() }
                     .disabled(store.nextTask == nil)
+                Button(language.text("focus.end"), systemImage: "stop.fill") { store.endFocus() }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

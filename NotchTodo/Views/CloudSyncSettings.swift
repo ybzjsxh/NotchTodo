@@ -4,6 +4,7 @@ struct CloudSyncSettings: View {
     @ObservedObject var store: TodoStore
     @ObservedObject var sync: TodoCloudSync
     let language: AppLanguage
+    @Environment(\.accentPalette) private var palette
 
     var body: some View {
         Section {
@@ -22,6 +23,7 @@ struct CloudSyncSettings: View {
                     Text(verbatim: "iCloud").tag(TodoSyncProvider.iCloud)
                     Text(verbatim: "WebDAV").tag(TodoSyncProvider.webDAV)
                 }
+                .refreshPickerTint(palette.inkHex)
                 if store.archive.provider == .webDAV {
                     WebDAVForm(store: store, language: language)
                 }
