@@ -4,6 +4,14 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.16.2] - 2026-12-17
+
+- Completed to-dos are now archived by completion time. The macOS notch panel shows the last 7 days (up to 30 items) with day sections and today/week totals, and its show-all row opens the full archive in the main window. The main window groups the archive by month, expanding the newest month first and every month while searching.
+- Completed lists add bulk clearing for items older than a 30/90/365-day or forever retention window, or all completed items, with an eight-second undo. The retention setting only warns about expired items and never deletes them automatically.
+- Cleared items now keep their image blobs through the eight-second undo window, and orphaned blobs are swept on launch, so undoing a clear still restores its images.
+- iOS/iPadOS row swipe actions now recognize horizontal drags at the scroll-view level and follow the finger with velocity-aware settling, spring-back, full-swipe actions and a 60 pt open/close threshold. Dragging back from a revealed action closes it to rest and never flips to the opposite action in the same gesture; tapping a revealed row closes it instead of opening the editor; action colors and buttons stay attached to the row edge while reversing direction.
+- macOS: horizontal swipes on a to-do row now reveal Pin or Delete instead of turning the page; only blank list space and the tab bar switch between To Do and Completed. Swiping back on a revealed Delete in the Completed list now closes it.
+
 ## [0.16.1] - 2026-12-05
 
 - WebDAV sync no longer treats a missing remote file as a task deletion. If the `NotchTodo-v1/` folder disappears, the app recreates it and restores files from local copies, so a server-side cleanup cannot wipe the to-do list.
