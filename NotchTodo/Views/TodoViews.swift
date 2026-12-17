@@ -3,19 +3,48 @@ import CoreText
 import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
+#elseif os(iOS)
+import UIKit
 #endif
 
 private enum TodoSwipeAction {
     case pin, delete
 
     var edge: Alignment { self == .pin ? .leading : .trailing }
+    var revealEdge: Edge { self == .pin ? .leading : .trailing }
     var color: Color {
         self == .pin ? Color(red: 0.13, green: 0.35, blue: 0.76) : Color(red: 0.76, green: 0.16, blue: 0.23)
     }
 }
 
+#if os(iOS)
+/// The colored area behind a sliding row, drawn straight from the row's signed offset.
+/// A shape interpolates its offset with the same animation as the row's `.offset`, so
+/// crossing from one side to the other shrinks one color to zero before the other grows,
+/// instead of leaving a mask or color block animating out of step with the row.
+private struct SwipeRevealShape: Shape {
+    var offset: CGFloat
+    let edge: Edge
+
+    var animatableData: CGFloat {
+        get { offset }
+        set { offset = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let travel = edge == .leading ? max(offset, 0) : max(-offset, 0)
+        let width = min(travel, rect.width)
+        guard width > 0 else { return Path() }
+        let x = edge == .leading ? rect.minX : rect.maxX - width
+        return Path(CGRect(x: x, y: rect.minY, width: width, height: rect.height))
+    }
+}
+#endif
+
 private let swipeButtonWidth: CGFloat = 88
-private let swipeCommitDistance: CGFloat = 48
+/// How far the row must be dragged, in either direction, before releasing keeps an
+/// action open or closes one that is already open.
+private let swipeCommitDistance: CGFloat = 60
 /// How far a touch may travel and still count as a tap on a row.
 private let tapMovementLimit: CGFloat = 10
 /// How long after the last sideways movement a release still belongs to the swipe.
@@ -27,10 +56,14 @@ private struct TodoRowDrag {
     let location: CGPoint
 }
 
-private struct TodoRowSwipe {
-    let id: UUID
-    let translation: CGFloat
+#if os(iOS)
+/// Remembers when a row was last dragged sideways so a release right after a swipe is
+/// read as the swipe's own end, not a tap. Keeping it in a reference box lets touch
+/// updates write the clock without invalidating the list.
+private final class TodoListSwipeClock {
+    var lastRowSwipe: (id: UUID, at: Date)?
 }
+#endif
 
 private struct TodoRowFrames: PreferenceKey {
     static let defaultValue: [UUID: CGRect] = [:]
@@ -99,12 +132,10 @@ struct TodoListView: View {
     @State private var rowFrames: [UUID: CGRect] = [:]
     @State private var listSize: CGSize = .zero
     @State private var revealedAction: (id: UUID, action: TodoSwipeAction)?
-    @State private var liveSwipe: TodoRowSwipe?
     @State private var filterFrames: [Bool: CGRect] = [:]
     #if os(iOS)
-    /// Last moment a row was dragged sideways. A release right after this is the end of
-    /// a swipe, not a tap, even if the gesture was restarted mid-swipe and lost its travel.
-    @State private var lastRowSwipe: (id: UUID, at: Date)?
+    /// A release right after sideways travel is the end of a swipe, not a tap on the row.
+    @State private var swipeClock = TodoListSwipeClock()
     #endif
     @GestureState private var drag: TodoRowDrag?
     @FocusState private var adding: Bool
@@ -159,19 +190,7 @@ struct TodoListView: View {
             }
             .coordinateSpace(name: filterSpace)
             .onPreferenceChange(TodoFilterFrames.self) { filterFrames = $0 }
-            #if os(macOS)
-            // The tab bar takes the same swipe as the list's blank space, so the pages can
-            // be turned from either end.
-            .background {
-                TodoSwipeMonitor(
-                    rowAt: { _ in nil },
-                    onSwipe: { _, _ in },
-                    onClick: { _ in },
-                    onVerticalScroll: {},
-                    onPageSwipe: { swipePage($0) }
-                )
-            }
-            #else
+            #if !os(macOS)
             .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { swipePage($0.translation) })
             #endif
             .opacity(surroundingOpacity)
@@ -317,11 +336,10 @@ struct TodoListView: View {
                     return rowFrames.first(where: { $0.value.contains(point) })?.key
                 },
                 onSwipe: { id, action in
-                    // Finished items are archived, not curated: pinning has no meaning here.
-                    if completed && action == .pin { return }
                     if let revealedAction, revealedAction.id == id, revealedAction.action != action {
                         setRevealedAction(nil)
-                    } else {
+                    } else if !completed || action != .pin {
+                        // Finished items are archived, not curated: pinning has no meaning here.
                         setRevealedAction((id, action))
                     }
                 },
@@ -416,9 +434,6 @@ struct TodoListView: View {
         }
         #endif
         .modifier(swipeActions(for: item, allowsPin: reorderable))
-        #if os(iOS)
-        .simultaneousGesture(swipeGesture(for: item, allowsPin: reorderable))
-        #endif
         .compositingGroup()
         .shadow(color: .black.opacity(isDragging ? 0.18 : 0), radius: 6, y: 3)
         .opacity(isDragging ? 0.72 : 1)
@@ -800,19 +815,50 @@ struct TodoListView: View {
         }
     }
 
+    /// Commits the result of a swipe without starting another animation, so the row can
+    /// settle under the drag's own spring.
+    private func commitRevealedAction(for id: UUID, _ action: TodoSwipeAction?) {
+        let next = action.map { (id: id, action: $0) }
+        guard revealedAction?.id != next?.id || revealedAction?.action != next?.action else { return }
+        revealedAction = next
+    }
+
     private func swipeActions(for item: TodoItem, allowsPin: Bool) -> some ViewModifier {
         TodoSwipeActions(
             action: revealedAction?.id == item.id ? revealedAction?.action : nil,
-            liveTranslation: liveSwipe?.id == item.id ? liveSwipe?.translation : nil,
             isPinned: item.isPinned,
-            allowsPin: allowsPin
-        ) { action in
-            setRevealedAction(nil)
-            switch action {
-            case .pin: store.pin(item)
-            case .delete: pendingDeletion = item
+            allowsPin: allowsPin,
+            leadingInset: allowsPin ? reorderHandleWidth : 0,
+            swipeEnabled: drag == nil,
+            perform: { action in
+                setRevealedAction(nil)
+                switch action {
+                case .pin: store.pin(item)
+                case .delete: pendingDeletion = item
+                }
+            },
+            onReveal: { action in
+                commitRevealedAction(for: item.id, action)
+            },
+            onSwipeStarted: {
+                #if os(iOS)
+                swipeClock.lastRowSwipe = (item.id, .now)
+                #endif
+                if let revealedAction, revealedAction.id != item.id {
+                    setRevealedAction(nil)
+                }
+            },
+            onSwipeMoved: {
+                #if os(iOS)
+                swipeClock.lastRowSwipe = (item.id, .now)
+                #endif
+            },
+            onSwipeEnded: {
+                #if os(iOS)
+                swipeClock.lastRowSwipe = (item.id, .now)
+                #endif
             }
-        }
+        )
     }
 
     #if os(iOS)
@@ -830,58 +876,24 @@ struct TodoListView: View {
         DragGesture(minimumDistance: 0)
             .onEnded { value in
                 let travel = max(abs(value.translation.width), abs(value.translation.height))
-                guard travel <= tapMovementLimit, rowTapIsAllowed(on: item.id) else { return }
+                guard travel <= tapMovementLimit else { return }
+                // With an action showing, tapping the row puts it back the way it was
+                // instead of activating the row underneath.
+                if let revealedAction, revealedAction.id == item.id {
+                    setRevealedAction(nil)
+                    return
+                }
+                guard rowTapIsAllowed(on: item.id) else { return }
                 action()
             }
     }
 
     /// A release that lands while, or right after, the row is sliding sideways belongs to
     /// the swipe. Reading the clock instead of the gesture keeps this true even when the
-    /// scroll view interrupts the drag and SwiftUI starts a fresh one from mid-swipe.
+    /// scroll view interrupts the drag and a fresh one starts from mid-swipe.
     private func rowTapIsAllowed(on id: UUID) -> Bool {
-        guard let lastRowSwipe, lastRowSwipe.id == id else { return true }
+        guard let lastRowSwipe = swipeClock.lastRowSwipe, lastRowSwipe.id == id else { return true }
         return Date().timeIntervalSince(lastRowSwipe.at) > tapSuppressionWindow
-    }
-
-    private func swipeGesture(for item: TodoItem, allowsPin: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { value in
-                guard drag == nil, value.startLocation.x > (allowsPin ? reorderHandleWidth : 0) else { return }
-                let width = value.translation.width
-                let height = value.translation.height
-                // Any sideways travel makes the coming release a swipe, not a tap.
-                if abs(width) > tapMovementLimit { lastRowSwipe = (item.id, .now) }
-                guard abs(width) > abs(height) * 1.2 else {
-                    // Handed over to vertical scrolling; drop the live offset.
-                    if liveSwipe?.id == item.id { liveSwipe = nil }
-                    return
-                }
-                if liveSwipe?.id != item.id, let revealedAction, revealedAction.id != item.id {
-                    setRevealedAction(nil)
-                }
-                liveSwipe = TodoRowSwipe(id: item.id, translation: width)
-            }
-            .onEnded { value in
-                guard liveSwipe?.id == item.id else { return }
-                let width = value.translation.width
-                let height = value.translation.height
-                let committed: TodoSwipeAction? = abs(width) > abs(height) && abs(width) >= swipeCommitDistance
-                    ? (width > 0 ? (allowsPin ? .pin : nil) : .delete)
-                    : nil
-                // Swiping the other way on a row that already shows an action puts the row back,
-                // the same as swiping the trackpad the other way on macOS.
-                let next: TodoSwipeAction?
-                if let committed, let revealedAction, revealedAction.id == item.id,
-                   revealedAction.action != committed {
-                    next = nil
-                } else {
-                    next = committed
-                }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
-                    liveSwipe = nil
-                    revealedAction = next.map { (item.id, $0) }
-                }
-            }
     }
     #endif
 
@@ -940,35 +952,65 @@ struct TodoListView: View {
 
 private struct TodoSwipeActions: ViewModifier {
     let action: TodoSwipeAction?
-    let liveTranslation: CGFloat?
     let isPinned: Bool
     /// Finished rows only slide toward delete; pin belongs to the working list.
     let allowsPin: Bool
+    /// Width at the leading edge that belongs to the reorder handle rather than the swipe.
+    let leadingInset: CGFloat
+    /// Cleared while a reorder drag is in flight so the two gestures never compete.
+    let swipeEnabled: Bool
     let perform: (TodoSwipeAction) -> Void
+    let onReveal: (TodoSwipeAction?) -> Void
+    let onSwipeStarted: () -> Void
+    let onSwipeMoved: () -> Void
+    let onSwipeEnded: () -> Void
+    @ObservedObject private var settings = AppSettings.shared
     @Environment(\.appLanguage) private var language
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The action that stays behind the row while it slides back, so the row covers it
     /// on its way rather than the button fading out where it stands.
     @State private var coveredAction: TodoSwipeAction?
     @State private var closeToken = 0
+    #if os(iOS)
+    private enum SwipeOrigin {
+        case closed, pin, delete
+    }
+
+    /// Finger travel during a swipe. It lives on the row instead of the list so a moving
+    /// row never invalidates the rest of the list on every touch event.
+    @State private var dragOffset: CGFloat?
+    @State private var rowWidth: CGFloat = 320
+    @State private var armedFullSwipe = false
+    @State private var swipeOrigin: SwipeOrigin = .closed
+    #endif
+
+    private var restingOffset: CGFloat {
+        guard allowsPin || action == .delete, let action else { return 0 }
+        return offset(for: action)
+    }
 
     /// How far the row sits from its resting place.
     private var rowOffset: CGFloat {
-        // Keep sliding from where the row already sits, so swiping back closes the revealed
-        // action instead of jumping straight past it to the opposite one.
-        guard let liveTranslation, abs(liveTranslation) > 10 else { return action.map(offset(for:)) ?? 0 }
-        let offset = baseOffset + liveTranslation
-        return min(max(offset, -swipeButtonWidth), allowsPin ? swipeButtonWidth : 0)
+        #if os(iOS)
+        if let dragOffset { return dragOffset }
+        #endif
+        return restingOffset
+    }
+
+    private var isDraggingSwipe: Bool {
+        #if os(iOS)
+        dragOffset != nil
+        #else
+        false
+        #endif
     }
 
     private var buttonAction: TodoSwipeAction? {
-        guard let liveTranslation, abs(liveTranslation) > 10 else { return action ?? coveredAction }
-        if !allowsPin { return rowOffset < 0 ? .delete : nil }
-        return rowOffset >= 0 ? .pin : .delete
-    }
-
-    private var baseOffset: CGFloat {
-        guard allowsPin || action == .delete, let action else { return 0 }
-        return offset(for: action)
+        if isDraggingSwipe {
+            if !allowsPin { return rowOffset < 0 ? .delete : nil }
+            return rowOffset >= 0 ? .pin : .delete
+        }
+        return action ?? coveredAction
     }
 
     private func offset(for action: TodoSwipeAction) -> CGFloat {
@@ -976,7 +1018,174 @@ private struct TodoSwipeActions: ViewModifier {
         return allowsPin ? swipeButtonWidth : 0
     }
 
+    #if os(iOS)
+    private var settleAnimation: Animation? {
+        settings.animationsEnabled && !reduceMotion ? .spring(response: 0.34, dampingFraction: 0.86) : nil
+    }
+
+    /// A swipe that travels this far commits its action on release, the way a native full
+    /// swipe does, instead of stopping at the revealed button.
+    private var fullSwipeDistance: CGFloat { rowWidth * 0.5 }
+
+    private func beginSwipe() {
+        guard swipeEnabled, dragOffset == nil else { return }
+        onSwipeStarted()
+        dragOffset = restingOffset
+        if restingOffset > 0 {
+            swipeOrigin = .pin
+        } else if restingOffset < 0 {
+            swipeOrigin = .delete
+        } else {
+            swipeOrigin = .closed
+        }
+        armedFullSwipe = false
+        UIImpactFeedbackGenerator(style: .medium).prepare()
+    }
+
+    private func updateSwipe(translation: CGFloat) {
+        guard dragOffset != nil else { return }
+        onSwipeMoved()
+        let upper: CGFloat = allowsPin ? rowWidth : 0
+        let base = restingOffset + translation
+        let offset: CGFloat
+        switch swipeOrigin {
+        case .closed:
+            offset = min(max(base, -rowWidth), upper)
+        case .pin:
+            offset = min(max(base, 0), upper)
+        case .delete:
+            offset = min(max(base, -rowWidth), 0)
+        }
+        dragOffset = offset
+        let armed = offset != 0 && abs(offset) >= fullSwipeDistance
+        if armed != armedFullSwipe {
+            armedFullSwipe = armed
+            if armed { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+        }
+    }
+
+    private func endSwipe(translation: CGFloat, velocity: CGFloat) {
+        guard dragOffset != nil else { return }
+        onSwipeEnded()
+        let upper: CGFloat = allowsPin ? rowWidth : 0
+        let base = restingOffset + translation
+        let raw: CGFloat
+        let projected: CGFloat
+        switch swipeOrigin {
+        case .closed:
+            raw = min(max(base, -rowWidth), upper)
+            projected = min(max(base + velocity * 0.2, -rowWidth), upper)
+        case .pin:
+            raw = min(max(base, 0), upper)
+            projected = min(max(base + velocity * 0.2, 0), upper)
+        case .delete:
+            raw = min(max(base, -rowWidth), 0)
+            projected = min(max(base + velocity * 0.2, -rowWidth), 0)
+        }
+        // Keep the finger's momentum in the decision so a short flick opens or closes the
+        // row without having to drag it halfway across first.
+        armedFullSwipe = false
+        if abs(raw) >= fullSwipeDistance {
+            let action: TodoSwipeAction = raw < 0 ? .delete : .pin
+            withAnimation(settleAnimation) {
+                dragOffset = nil
+                onReveal(nil)
+            }
+            perform(action)
+            return
+        }
+        // A swipe that starts with an action already open belongs to that side: dragging
+        // back closes it to rest and never crosses over to reveal the opposite action.
+        let next: TodoSwipeAction?
+        if projected >= swipeCommitDistance && allowsPin && swipeOrigin != .delete {
+            next = .pin
+        } else if projected <= -swipeCommitDistance && swipeOrigin != .pin {
+            next = .delete
+        } else {
+            next = nil
+        }
+        withAnimation(settleAnimation) {
+            dragOffset = nil
+            onReveal(next)
+        }
+    }
+
+    private func cancelSwipe() {
+        guard dragOffset != nil else { return }
+        armedFullSwipe = false
+        onSwipeEnded()
+        withAnimation(settleAnimation) {
+            dragOffset = nil
+        }
+    }
+    #endif
+
+    #if os(iOS)
+    /// The action button stays in its own 88pt strip at the edge while the color behind
+    /// the row fills whatever the row has uncovered, matching how a native swipe action
+    /// keeps its label in place during a full swipe. The label is wiped by the same
+    /// offset-driven shape as the background, so both track the row on every frame.
+    private func swipeActionButton(_ side: TodoSwipeAction) -> some View {
+        let isPin = side == .pin
+        let title = isPin
+            ? (isPinned ? language.text("action.unpin") : language.text("action.pin"))
+            : language.text("action.delete")
+        let icon = isPin
+            ? (isPinned ? "pin.slash" : "pin.fill")
+            : "trash"
+        return Button { perform(side) } label: {
+            Label(title, systemImage: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: swipeButtonWidth)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(width: swipeButtonWidth)
+        .frame(maxHeight: .infinity)
+        .mask(SwipeRevealShape(offset: rowOffset, edge: side.revealEdge))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side.edge)
+        .allowsHitTesting(action == side)
+        .accessibilityHidden(action != side)
+    }
+    #endif
+
     func body(content: Content) -> some View {
+        #if os(iOS)
+        ZStack {
+            if allowsPin {
+                SwipeRevealShape(offset: rowOffset, edge: .leading)
+                    .fill(TodoSwipeAction.pin.color)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            SwipeRevealShape(offset: rowOffset, edge: .trailing)
+                .fill(TodoSwipeAction.delete.color)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            if allowsPin { swipeActionButton(.pin) }
+            swipeActionButton(.delete)
+            content
+                .offset(x: rowOffset)
+        }
+        .background {
+            TodoRowSwipeBridge(
+                leadingInset: leadingInset,
+                allowsPin: allowsPin,
+                isEnabled: swipeEnabled,
+                onBegan: { beginSwipe() },
+                onChanged: { updateSwipe(translation: $0) },
+                onEnded: { endSwipe(translation: $0, velocity: $1) },
+                onCancelled: { cancelSwipe() }
+            )
+        }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+            if width > 0, width != rowWidth { rowWidth = width }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .contentShape(Rectangle())
+        #else
         content
             .offset(x: rowOffset)
             .background {
@@ -989,15 +1198,15 @@ private struct TodoSwipeActions: ViewModifier {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: swipeButtonWidth)
-                        .frame(maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: buttonAction.edge)
                         .background(buttonAction.color)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .frame(width: swipeButtonWidth)
-                    .frame(maxWidth: .infinity, alignment: buttonAction.edge)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // Reveal only the strip the row has slid away from, so the row appearing
                     // to slide back over the button never shows it bleeding through the row.
+                    // Past the button the same color keeps growing for a full swipe.
                     .mask(alignment: buttonAction.edge) {
                         Rectangle().frame(width: abs(rowOffset))
                     }
@@ -1020,8 +1229,157 @@ private struct TodoSwipeActions: ViewModifier {
                     if closeToken == token { coveredAction = nil }
                 }
             }
+        #endif
     }
 }
+
+#if os(iOS)
+/// Installs a pan recognizer on the enclosing scroll view for one row. UIKit's own swipe
+/// actions work this way: the recognizer picks a direction before either swipe or scroll
+/// begins, so the vertical scroll view never cancels a horizontal drag halfway through
+/// and the row follows the finger from the first few points of travel.
+private struct TodoRowSwipeBridge: UIViewRepresentable {
+    struct Callbacks {
+        let leadingInset: CGFloat
+        let allowsPin: Bool
+        let isEnabled: Bool
+        let onBegan: () -> Void
+        let onChanged: (CGFloat) -> Void
+        let onEnded: (CGFloat, CGFloat) -> Void
+        let onCancelled: () -> Void
+    }
+
+    let leadingInset: CGFloat
+    let allowsPin: Bool
+    let isEnabled: Bool
+    let onBegan: () -> Void
+    let onChanged: (CGFloat) -> Void
+    let onEnded: (CGFloat, CGFloat) -> Void
+    let onCancelled: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: BridgeView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
+
+    func makeUIView(context: Context) -> BridgeView {
+        let view = BridgeView()
+        view.isUserInteractionEnabled = false
+        view.controller = context.coordinator
+        context.coordinator.rowView = view
+        return view
+    }
+
+    func updateUIView(_ view: BridgeView, context: Context) {
+        context.coordinator.callbacks = Callbacks(
+            leadingInset: leadingInset,
+            allowsPin: allowsPin,
+            isEnabled: isEnabled,
+            onBegan: onBegan,
+            onChanged: onChanged,
+            onEnded: onEnded,
+            onCancelled: onCancelled
+        )
+    }
+
+    static func dismantleUIView(_ uiView: BridgeView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    final class BridgeView: UIView {
+        weak var controller: Coordinator?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window == nil {
+                controller?.detach()
+            } else {
+                controller?.attach(to: self)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var callbacks: Callbacks?
+        weak var rowView: UIView?
+        private weak var scrollView: UIScrollView?
+        private var recognizer: UIPanGestureRecognizer?
+
+        func attach(to view: UIView) {
+            rowView = view
+            guard let scroll = view.enclosingScrollView else { return }
+            if scrollView === scroll, recognizer != nil { return }
+            detach()
+            scrollView = scroll
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(handle(_:)))
+            pan.delegate = self
+            pan.maximumNumberOfTouches = 1
+            scroll.addGestureRecognizer(pan)
+            recognizer = pan
+        }
+
+        func detach() {
+            if let recognizer { scrollView?.removeGestureRecognizer(recognizer) }
+            recognizer = nil
+            scrollView = nil
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let rowView, rowView.window != nil,
+                  let callbacks, callbacks.isEnabled else { return false }
+            let velocity = pan.velocity(in: rowView)
+            guard abs(velocity.x) > abs(velocity.y) * 1.2 else { return false }
+            guard pan.location(in: rowView).x > callbacks.leadingInset else { return false }
+            guard let panView = pan.view else { return false }
+            let frame = rowView.convert(rowView.bounds, to: panView).insetBy(dx: -swipeButtonWidth, dy: 0)
+            return frame.contains(pan.location(in: panView))
+        }
+
+        /// The scroll view waits for a horizontal swipe on a row to fail before it starts
+        /// scrolling; a vertical drag makes this recognizer fail at once, so scrolling is
+        /// not delayed. Other SwiftUI gestures (row taps) may still run alongside.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            otherGestureRecognizer === scrollView?.panGestureRecognizer
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            otherGestureRecognizer !== scrollView?.panGestureRecognizer
+        }
+
+        @objc private func handle(_ pan: UIPanGestureRecognizer) {
+            guard let callbacks, let reference = scrollView ?? pan.view else { return }
+            let translation = pan.translation(in: reference).x
+            switch pan.state {
+            case .began:
+                callbacks.onBegan()
+            case .changed:
+                callbacks.onChanged(translation)
+            case .ended:
+                callbacks.onEnded(translation, pan.velocity(in: reference).x)
+            case .cancelled, .failed:
+                callbacks.onCancelled()
+            default:
+                break
+            }
+        }
+    }
+}
+
+private extension UIView {
+    var enclosingScrollView: UIScrollView? {
+        var candidate = superview
+        while let view = candidate {
+            if let scrollView = view as? UIScrollView { return scrollView }
+            candidate = view.superview
+        }
+        return nil
+    }
+}
+#endif
 
 #if os(macOS)
 private struct TodoSwipeMonitor: NSViewRepresentable {
@@ -1077,7 +1435,7 @@ private struct TodoSwipeMonitor: NSViewRepresentable {
             }
             guard event.hasPreciseScrollingDeltas else { return event }
             if !event.momentumPhase.isEmpty { return handledSwipe || pageHandled ? nil : event }
-            if let paged = page(event, at: point, input: input) { return paged }
+            if page(event, at: point, input: input) == nil { return nil }
             if event.phase == .began {
                 swipeRow = visibleRect.contains(point) ? input.rowAt(point) : nil
                 travel = .zero
