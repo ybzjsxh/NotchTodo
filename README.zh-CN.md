@@ -168,3 +168,5 @@ macOS 数据库位于 `~/Library/Application Support/NotchTodo/tasks.sqlite`，i
 原生预览：MarkdownView（MIT，固定提交 `bc8f5fb`）、SwiftMath 1.7.3（MIT）、RichText 1.0.0（MIT）、Highlightr 2.3.0（MIT）、swift-markdown / swift-cmark 0.8.0。依赖锁定文件为 `NotchTodo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`，许可证随 Renderer 资源打包。
 
 兼容预览：KaTeX 0.16.22（MIT）、marked 15.0.12（MIT）、DOMPurify 3.4.18（Apache-2.0 或 MPL-2.0）。原许可证随资源保留并打包进应用。应用未复制同类 App 的源码。渲染器限制外部资源、清理生成的 HTML，并关闭 KaTeX trust；发布前需再次审查依赖版本与安全更新。
+
+完成音效：`pop.mp3` 来自 Pixabay，按 Pixabay Content License 使用，不单独分发原文件。

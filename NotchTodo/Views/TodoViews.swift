@@ -750,6 +750,13 @@ struct TodoListView: View {
         return language.text(completed ? "list.emptyCompleted" : "list.emptyPending")
     }
 
+    private func toggleCompletion(_ item: TodoItem) {
+        store.toggle(item)
+        if store.items.first(where: { $0.id == item.id })?.isCompleted == true {
+            CompletionSoundPlayer.shared.play(settings: settings)
+        }
+    }
+
     @ViewBuilder
     private func completionControl(for item: TodoItem) -> some View {
         let symbol = Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
@@ -760,13 +767,13 @@ struct TodoListView: View {
         #if os(iOS)
         symbol
             .contentShape(Rectangle())
-            .simultaneousGesture(rowTapGesture(for: item) { store.toggle(item) })
+            .simultaneousGesture(rowTapGesture(for: item) { toggleCompletion(item) })
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(label)
-            .accessibilityAction { store.toggle(item) }
+            .accessibilityAction { toggleCompletion(item) }
         #else
-        Button { store.toggle(item) } label: { symbol }
+        Button { toggleCompletion(item) } label: { symbol }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
         #endif

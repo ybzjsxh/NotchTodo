@@ -174,6 +174,8 @@ final class AppSettings: ObservableObject {
     @Published var collapseDelay: Int { didSet { defaults.set(collapseDelay, forKey: "collapseDelay") } }
     @Published var animationsEnabled: Bool { didSet { defaults.set(animationsEnabled, forKey: "animationsEnabled") } }
     @Published var completionRetention: CompletionRetention { didSet { defaults.set(completionRetention.rawValue, forKey: "completionRetention") } }
+    @Published var completionSoundEnabled: Bool { didSet { defaults.set(completionSoundEnabled, forKey: "completionSoundEnabled") } }
+    @Published var completionSound: CompletionSound { didSet { defaults.set(completionSound.storageValue, forKey: "completionSound") } }
     #if os(iOS)
     @Published var liveActivitiesEnabled: Bool { didSet { defaults.set(liveActivitiesEnabled, forKey: "liveActivitiesEnabled") } }
     #endif
@@ -200,6 +202,9 @@ final class AppSettings: ObservableObject {
         animationsEnabled = defaults.object(forKey: "animationsEnabled") as? Bool ?? true
         completionRetention = defaults.string(forKey: "completionRetention")
             .flatMap(CompletionRetention.init(rawValue:)) ?? .quarter
+        completionSoundEnabled = defaults.object(forKey: "completionSoundEnabled") as? Bool ?? true
+        completionSound = defaults.string(forKey: "completionSound")
+            .flatMap(CompletionSound.init(storageValue:)) ?? .defaultSound
         #if os(iOS)
         liveActivitiesEnabled = defaults.object(forKey: "liveActivitiesEnabled") as? Bool ?? true
         #endif
@@ -223,6 +228,8 @@ final class AppSettings: ObservableObject {
         noteTypography = NoteTypography()
         hoverEnabled = true; collapseDelay = 260; animationsEnabled = true
         completionRetention = .quarter
+        completionSoundEnabled = true
+        completionSound = .defaultSound
         #if os(iOS)
         liveActivitiesEnabled = true
         #endif

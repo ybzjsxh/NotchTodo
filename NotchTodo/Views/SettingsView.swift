@@ -142,6 +142,17 @@ struct SettingsView: View {
         }
     }
 
+    private var soundSection: some View {
+        let language = settings.language
+        return Section {
+            Toggle(language.text("settings.completionSound"), isOn: $settings.completionSoundEnabled)
+        } header: {
+            Text(language.text("settings.sound"))
+        } footer: {
+            Text(language.text("settings.completionSoundHelp"))
+        }
+    }
+
     private var generalForm: some View {
         let language = settings.language
         return Form {
@@ -153,6 +164,7 @@ struct SettingsView: View {
                 .refreshPickerTint(palette.inkHex)
             }
             completionSection
+            soundSection
             #if os(iOS)
             appearanceOptions
             typographyOptions

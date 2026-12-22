@@ -17,6 +17,7 @@ import UniformTypeIdentifiers
         try await checkWebDAV(in: root)
         checkActivity()
         checkAccentContrast()
+        try checkCompletionSounds(in: root)
         checkLocalization(at: root.appendingPathComponent("examples.sqlite"))
         let store = TodoStore(url: url)
         precondition(store.archive.cloudEnabled != true)
@@ -61,6 +62,7 @@ import UniformTypeIdentifiers
         precondition(settings.appearance == .dark && settings.accent == .leaf)
         precondition(settings.noteTypography == NoteTypography())
         precondition(settings.completionRetention == .quarter)
+        precondition(settings.completionSoundEnabled && settings.completionSound == .defaultSound)
         settings.language = .simplifiedChinese
         settings.appearance = .light
         settings.accent = .purple
@@ -68,6 +70,8 @@ import UniformTypeIdentifiers
         settings.collapseDelay = 800
         settings.animationsEnabled = false
         settings.completionRetention = .year
+        settings.completionSoundEnabled = false
+        settings.completionSound = .custom(fileName: "chime.m4a")
         settings.noteTypography.body = .pingFang
         settings.noteTypography.heading = .georgia
         settings.noteTypography.code = .menlo
@@ -77,12 +81,14 @@ import UniformTypeIdentifiers
         precondition(restored.appearance == .light && restored.accent == .purple)
         precondition(!restored.hoverEnabled && restored.collapseDelay == 800 && !restored.animationsEnabled)
         precondition(restored.completionRetention == .year)
+        precondition(!restored.completionSoundEnabled && restored.completionSound == .custom(fileName: "chime.m4a"))
         precondition(restored.noteTypography == settings.noteTypography)
         restored.reset()
         let reset = AppSettings(defaults: preferences)
         precondition(reset.hoverEnabled && reset.language == .english)
         precondition(reset.noteTypography == NoteTypography())
         precondition(reset.completionRetention == .quarter)
+        precondition(reset.completionSoundEnabled && reset.completionSound == .defaultSound)
         precondition(AccentTheme.normalized(" #f0a ") == "#FF00AA")
         precondition(AccentTheme.normalized("4DA3FF") == "#4DA3FF")
         precondition(AccentTheme.normalized("gggggg") == nil)
@@ -98,6 +104,7 @@ import UniformTypeIdentifiers
         preferences.set("invalid", forKey: "appearance")
         preferences.set(-1, forKey: "collapseDelay")
         preferences.set("invalid", forKey: "completionRetention")
+        preferences.set("garbage", forKey: "completionSound")
         preferences.set(["body": "unknown", "heading": NoteFont.georgia.rawValue, "pointSize": 1000],
                         forKey: "noteTypography")
         let invalid = AppSettings(defaults: preferences)
@@ -105,6 +112,7 @@ import UniformTypeIdentifiers
         precondition(invalid.noteTypography.body == .automatic && invalid.noteTypography.heading == .georgia)
         precondition(invalid.noteTypography.pointSize == NoteTypography.defaultPointSize)
         precondition(invalid.completionRetention == .quarter)
+        precondition(invalid.completionSoundEnabled && invalid.completionSound == .defaultSound)
         print("PASS: settings persistence, defaults, reset and invalid-value fallback")
         checkNotchAppearance(defaults: preferences)
         print("PASS: validation, CRUD, Unicode/Markdown round trip, restart persistence, soft deletion, corrupt-file protection, failed-write rollback")
@@ -161,6 +169,48 @@ import UniformTypeIdentifiers
         defaults.set(-3.0, forKey: "hoverOpenDelay")
         precondition(AppSettings(defaults: defaults).hoverOpenDelay == 0)
         print("PASS: notch appearance persistence, width limits across screens, and resets")
+    }
+
+    static func checkCompletionSounds(in root: URL) throws {
+        precondition(CompletionSoundCatalog.option(id: "pop")?.resource == "pop")
+        precondition(CompletionSound.defaultSound.storageValue == "built-in:pop")
+        for sound in [CompletionSound.builtIn(id: "pop"), .custom(fileName: "chime.m4a")] {
+            precondition(CompletionSound(storageValue: sound.storageValue) == sound)
+        }
+        precondition(CompletionSound(storageValue: "garbage") == nil)
+        precondition(CompletionSound(storageValue: "built-in:") == nil)
+        precondition(CompletionSound(storageValue: "custom:") == nil)
+
+        let popURL = root.appendingPathComponent("pop.mp3")
+        try Data([0]).write(to: popURL)
+        let customDirectory = root.appendingPathComponent("Sounds", isDirectory: true)
+        try FileManager.default.createDirectory(at: customDirectory, withIntermediateDirectories: true)
+        let rainURL = customDirectory.appendingPathComponent("rain.mp3")
+        try Data([0]).write(to: rainURL)
+        let locator = CompletionSoundLocator(
+            builtInURL: { $0.id == "pop" ? popURL : nil },
+            customDirectory: customDirectory,
+            fileExists: { FileManager.default.fileExists(atPath: $0) }
+        )
+        precondition(locator.url(for: .defaultSound)?.standardizedFileURL == popURL.standardizedFileURL)
+        precondition(locator.url(for: .custom(fileName: "rain.mp3"))?.standardizedFileURL == rainURL.standardizedFileURL)
+        // Missing, unknown, and path-escaping selections fall back to the default sound.
+        precondition(locator.url(for: .custom(fileName: "missing.mp3"))?.standardizedFileURL == popURL.standardizedFileURL)
+        precondition(locator.url(for: .custom(fileName: "../pop.mp3"))?.standardizedFileURL == popURL.standardizedFileURL)
+        precondition(locator.url(for: .builtIn(id: "unknown"))?.standardizedFileURL == popURL.standardizedFileURL)
+
+        let source = root.appendingPathComponent("Chime.m4a")
+        try Data([0]).write(to: source)
+        let imported = try CompletionSoundStorage.importCustomSound(from: source, into: customDirectory)
+        precondition(imported.hasSuffix(".m4a"))
+        precondition(FileManager.default.fileExists(atPath: customDirectory.appendingPathComponent(imported).path))
+        let rejected = root.appendingPathComponent("notes.txt")
+        try Data([0]).write(to: rejected)
+        do {
+            _ = try CompletionSoundStorage.importCustomSound(from: rejected, into: customDirectory)
+            preconditionFailure("Non-audio files must be rejected")
+        } catch {}
+        print("PASS: completion sound catalog, custom storage, and fallback resolution")
     }
 
     @MainActor static func checkLocalization(at url: URL) {

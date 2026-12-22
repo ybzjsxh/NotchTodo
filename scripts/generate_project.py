@@ -20,6 +20,7 @@ mac_sources = ['MacAppInstance.swift']
 renderer = obj('renderer', 'isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/Renderer; sourceTree = "<group>";')
 app_icon = obj('app-icon', 'isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = NotchTodo/Resources/AppIcon.icon; sourceTree = "<group>";')
 mac_assets = obj('mac-assets', 'isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NotchTodo/Resources/MacAssets.xcassets; sourceTree = "<group>";')
+pop_sound = obj('pop-sound', 'isa = PBXFileReference; lastKnownFileType = audio.mp3; path = NotchTodo/Resources/pop.mp3; sourceTree = "<group>";')
 localizations = sorted((root/'NotchTodo/Resources').glob('*.lproj/Localizable.strings'))
 regions = [p.parent.stem for p in localizations]
 localized_files = [obj(f'localization-{region}', f'isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "{region}"; path = "{path.relative_to(root)}"; sourceTree = "<group>";')
@@ -66,6 +67,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
             and (platform == 'iphoneos' or filename not in ios_sources)
             and (platform == 'macosx' or filename not in mac_sources)]
     resources = [obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};'),
+                 obj(name+'pop-sound',f'isa = PBXBuildFile; fileRef = {pop_sound};'),
                  obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};'),
                  obj(name+'info-strings',f'isa = PBXBuildFile; fileRef = {info_strings};'),
                  obj(name+'localizations',f'isa = PBXBuildFile; fileRef = {strings};')]
@@ -95,7 +97,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
 products.append(widget_product)
 targets.append(widget_target)
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
-mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,strings,info_strings,version_config,project_config,*plists,pg])}; sourceTree = "<group>";')
+mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,pop_sound,strings,info_strings,version_config,project_config,*plists,pg])}; sourceTree = "<group>";')
 pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; NOTCHTODO_CLOUD_ENTITLEMENTS = ""; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 known_regions = refs([f'"{region}"' for region in regions] + ['Base'])

@@ -164,6 +164,11 @@
 "settings.completed" = "已完成";
 "settings.retention" = "已完成待办保留";
 "settings.retentionForever" = "永久";
+"settings.completionSound" = "完成待办时播放音效";
+"settings.completionSoundHelp" = "勾选完成待办时播放提示音。";
+"settings.sound" = "音效";
+"sound.pop" = "清脆气泡音";
+"sound.custom" = "自定义…";
 "settings.retentionHelp" = "超过期限的完成项只会在「已完成」页提示清理，不会被自动删除。";
 "settings.retentionMonth" = "30 天";
 "settings.retentionQuarter" = "90 天";

@@ -168,3 +168,5 @@ Not yet tested on a real iPad, multi-display hot-plug, all full-screen apps, or 
 Native preview: MarkdownView (MIT, pinned commit `bc8f5fb`), SwiftMath 1.7.3 (MIT), RichText 1.0.0 (MIT), Highlightr 2.3.0 (MIT), swift-markdown / swift-cmark 0.8.0. The dependency lock file is `NotchTodo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`; licenses ship with the Renderer resources.
 
 Compatibility preview: KaTeX 0.16.22 (MIT), marked 15.0.12 (MIT), DOMPurify 3.4.18 (Apache-2.0 or MPL-2.0). The original licenses are kept with the assets and bundled into the app. The app does not copy source code from similar apps. The renderer restricts external resources, sanitizes generated HTML and disables KaTeX trust; dependency versions and security updates must be reviewed again before release.
+
+Completion sound: `pop.mp3` is from Pixabay and used under the Pixabay Content License; it is not redistributed as a standalone asset.

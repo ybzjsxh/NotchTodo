@@ -164,6 +164,11 @@
 "settings.completed" = "Completed";
 "settings.retention" = "Keep completed to-dos";
 "settings.retentionForever" = "Forever";
+"settings.completionSound" = "Play sound when completing a to-do";
+"settings.completionSoundHelp" = "Plays a short sound when you mark a to-do complete.";
+"settings.sound" = "Sound";
+"sound.pop" = "Pop";
+"sound.custom" = "Custom…";
 "settings.retentionHelp" = "Older items are only suggested for cleanup on the Completed page. Nothing is deleted automatically.";
 "settings.retentionMonth" = "30 days";
 "settings.retentionQuarter" = "90 days";
