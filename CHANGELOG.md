@@ -4,6 +4,14 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.17.0] - 2026-12-22
+
+- Focus sessions now accumulate settled time on each to-do on macOS, iOS and iPadOS. Switching tasks, completing, deleting or ending focus records the elapsed segment first, and older archives still load because the total is optional.
+- The macOS notch, current task card, row menu and iOS/iPadOS Live Activity add an End Focus action with a dismissible summary of the recorded time; to-do rows and the editor show accumulated focus time.
+- The closed notch title now reveals with an animation while expanded controls stay stable. The current task card and Live Activity shorten their focus buttons to Next and End, keep full accessibility labels, and wrap to two rows instead of truncating.
+- Changing the accent color now refreshes value labels in settings pickers.
+- macOS, iOS and iPadOS play the bundled pop sound when a to-do is checked off. Settings → Sound adds a "Play sound when completing a to-do" switch, on by default and restored by Restore Defaults.
+
 ## [0.16.2] - 2026-12-17
 
 - Completed to-dos are now archived by completion time. The macOS notch panel shows the last 7 days (up to 30 items) with day sections and today/week totals, and its show-all row opens the full archive in the main window. The main window groups the archive by month, expanding the newest month first and every month while searching.
