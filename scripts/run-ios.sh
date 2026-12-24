@@ -69,6 +69,12 @@ if [[ -d "$derived_data/SourcePackages/checkouts" ]]; then
 fi
 
 mkdir -p build
+# Serialize builds sharing build/ios so concurrent xcodebuild runs don't lock build.db.
+exec 9>build/ios-build.lock
+if ! python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2>/dev/null; then
+  echo "Another iOS build is already using build/ios; waiting for it to finish…"
+  python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'
+fi
 echo "Building NotchTodo-iOS for simulator $udid…"
 xcodebuild "${build_args[@]}" -quiet build 2>&1 | tee "$log_path"
 
