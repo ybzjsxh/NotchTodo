@@ -1,4 +1,4 @@
-# NotchTodo · 0.17.0
+# NotchTodo · 0.18.0
 
 English | [简体中文](README.zh-CN.md)
 
@@ -6,7 +6,7 @@ A Mac notch to-do app and an iPhone/iPad to-do app, written in Swift. A black pa
 
 ## Version
 
-macOS / iOS / iPadOS share version **0.17.0**, build **32**. The single source of truth for the version is `Config/Version.xcconfig`.
+macOS / iOS / iPadOS share version **0.18.0**, build **33**. The single source of truth for the version is `Config/Version.xcconfig`.
 
 See the [changelog](CHANGELOG.md) (also in [Simplified Chinese](CHANGELOG.zh-CN.md)) and [version management](docs/versioning.md). Bump the version with `python3 scripts/version.py bump patch|minor|major`.
 

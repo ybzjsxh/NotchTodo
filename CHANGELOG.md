@@ -4,6 +4,12 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.18.0] - 2026-12-24
+
+- macOS, iOS and iPadOS add Settings → App Icon with four choices: Checkmark (default), Checkbox, Medallion and Classic. Checkmark, Checkbox and Medallion use unified pill-shaped notch artwork on every device; Classic keeps the original rounded-square icon.
+- The macOS picker sits under the appearance theme controls, and the iOS/iPadOS picker sits below Appearance. Selecting an icon marks it with a check badge; no help text or option names are shown under the tiles.
+- On macOS, switching icons immediately updates the Dock and menu bar icons, and the menu bar mark drops the top notch. On iOS/iPadOS, switching uses the system alternate icon API: the iOS 26 simulator uses its alternate service to switch without the broken system alert, while devices and older systems show the system confirmation alert. A failed switch rolls back the selection and shows an error.
+
 ## [0.17.0] - 2026-12-22
 
 - Focus sessions now accumulate settled time on each to-do on macOS, iOS and iPadOS. Switching tasks, completing, deleting or ending focus records the elapsed segment first, and older archives still load because the total is optional.

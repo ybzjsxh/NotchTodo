@@ -1,4 +1,4 @@
-# NotchTodo · 0.17.0
+# NotchTodo · 0.18.0
 
 [English](README.md) | 简体中文
 
@@ -6,7 +6,7 @@ Swift 编写的 Mac 刘海待办和 iPhone/iPad 待办应用。黑色面板搭�
 
 ## 版本
 
-macOS / iOS / iPadOS 统一版本 **0.17.0**，构建号 **32**。版本唯一来源为 `Config/Version.xcconfig`。
+macOS / iOS / iPadOS 统一版本 **0.18.0**，构建号 **33**。版本唯一来源为 `Config/Version.xcconfig`。
 
 查看 [更新记录](CHANGELOG.zh-CN.md)（[English](CHANGELOG.md)）与 [版本管理说明](docs/zh-CN/versioning.md)。使用 `python3 scripts/version.py bump patch|minor|major` 递增版本。
 
