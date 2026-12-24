@@ -128,10 +128,18 @@
 "panel.openWindow" = "Open full window";
 "panel.pin" = "Pin panel to edit";
 
+"icon.checkbox" = "Checkbox";
+"icon.checkmark" = "Checkmark";
+"icon.medallion" = "Medallion";
+"icon.classic" = "Classic";
+"icon.selected" = "Selected";
+
 "preview.image" = "Image";
 "preview.loadFailed" = "Couldn’t load the preview. Switch to Edit to view the notes.";
 "preview.missingResources" = "Preview resources are missing. Reinstall the app to restore them.";
 
+"settings.appIcon" = "App Icon";
+"settings.appIconChangeFailed" = "Couldn’t change the app icon. Please try again.";
 "settings.about" = "About";
 "settings.accentColor" = "Accent Color";
 "settings.accentPreview" = "Keep what matters in sight";

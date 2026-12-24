@@ -128,10 +128,18 @@
 "panel.openWindow" = "打开完整窗口";
 "panel.pin" = "固定面板以编辑";
 
+"icon.checkbox" = "勾选框";
+"icon.checkmark" = "对勾";
+"icon.medallion" = "圆章";
+"icon.classic" = "经典图标";
+"icon.selected" = "已选择";
+
 "preview.image" = "图片";
 "preview.loadFailed" = "预览加载失败，请切换到编辑查看笔记。";
 "preview.missingResources" = "预览资源缺失，请重新安装应用。";
 
+"settings.appIcon" = "应用图标";
+"settings.appIconChangeFailed" = "无法更改应用图标，请重试。";
 "settings.about" = "关于";
 "settings.accentColor" = "主题色";
 "settings.accentPreview" = "把重要的事，留在眼前";

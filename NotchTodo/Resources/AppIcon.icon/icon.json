@@ -1,40 +1,67 @@
 {
-  "fill-specializations" : [
+  "fill-specializations": [
     {
-      "value" : { "solid" : "extended-srgb:0.86667,0.96078,0.77255,1.00000" }
+      "value": {
+        "solid": "extended-srgb:0.86667,0.96078,0.77255,1.00000"
+      }
     },
     {
-      "appearance" : "dark",
-      "value" : { "solid" : "extended-srgb:0.09804,0.13725,0.10980,1.00000" }
+      "appearance": "dark",
+      "value": {
+        "solid": "extended-srgb:0.09804,0.13725,0.10980,1.00000"
+      }
     }
   ],
-  "groups" : [
+  "groups": [
     {
-      "blur-material" : null,
-      "hidden" : false,
-      "layers" : [
+      "layers": [
         {
-          "fill-specializations" : [
+          "glass": false,
+          "image-name-specializations": [
             {
-              "value" : { "solid" : "extended-srgb:0.13725,0.26275,0.19216,1.00000" }
+              "value": "check-light.svg"
             },
             {
-              "appearance" : "dark",
-              "value" : { "solid" : "extended-srgb:0.72941,0.90980,0.49020,1.00000" }
+              "appearance": "dark",
+              "value": "check-dark.svg"
             }
           ],
-          "glass" : false,
-          "hidden" : false,
-          "image-name" : "NotchCheck.svg",
-          "name" : "Notch and checkmark",
-          "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
+          "name": "Check"
         }
       ],
-      "lighting" : "individual",
-      "shadow" : { "kind" : "none", "opacity" : 0 },
-      "specular" : false,
-      "translucency" : { "enabled" : false, "value" : 0.5 }
+      "lighting": "individual",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.18
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "pill-tab.svg",
+          "name": "Pill Notch"
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
     }
   ],
-  "supported-platforms" : { "circles" : [], "squares" : "shared" }
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
 }

@@ -19,6 +19,11 @@ ios_sources = ['TodoLiveActivity.swift', 'TodoLiveActivityController.swift', 'To
 mac_sources = ['MacAppInstance.swift']
 renderer = obj('renderer', 'isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/Renderer; sourceTree = "<group>";')
 app_icon = obj('app-icon', 'isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = NotchTodo/Resources/AppIcon.icon; sourceTree = "<group>";')
+# Alternate icons stay in the project navigator on both platforms; only iOS compiles them as alternate app icons.
+# Checkmark is the primary AppIcon on every device; Checkbox, Medallion and Classic keep their
+# existing alternate identifiers so stored selections keep resolving.
+alternate_icon_refs = {name: obj(f'app-icon-{name}', f'isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = NotchTodo/Resources/AppIcon-{name}.icon; sourceTree = "<group>";') for name in ['E', 'C', 'Classic']}
+app_icon_choices = obj('app-icon-choices', 'isa = PBXFileReference; lastKnownFileType = folder; path = NotchTodo/Resources/AppIconChoices; sourceTree = "<group>";')
 mac_assets = obj('mac-assets', 'isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NotchTodo/Resources/MacAssets.xcassets; sourceTree = "<group>";')
 pop_sound = obj('pop-sound', 'isa = PBXFileReference; lastKnownFileType = audio.mp3; path = NotchTodo/Resources/pop.mp3; sourceTree = "<group>";')
 localizations = sorted((root/'NotchTodo/Resources').glob('*.lproj/Localizable.strings'))
@@ -69,8 +74,11 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
     resources = [obj(name+'resbuild',f'isa = PBXBuildFile; fileRef = {renderer};'),
                  obj(name+'pop-sound',f'isa = PBXBuildFile; fileRef = {pop_sound};'),
                  obj(name+'app-icon',f'isa = PBXBuildFile; fileRef = {app_icon};'),
+                 obj(name+'app-icon-choices',f'isa = PBXBuildFile; fileRef = {app_icon_choices};'),
                  obj(name+'info-strings',f'isa = PBXBuildFile; fileRef = {info_strings};'),
                  obj(name+'localizations',f'isa = PBXBuildFile; fileRef = {strings};')]
+    if platform == 'iphoneos':
+        resources.extend(obj(f'{name}-app-icon-{icon_name}', f'isa = PBXBuildFile; fileRef = {icon_ref};') for icon_name, icon_ref in alternate_icon_refs.items())
     if platform == 'macosx':
         resources.append(obj(name+'mac-assets',f'isa = PBXBuildFile; fileRef = {mac_assets};'))
     sp=obj(name+'sources',f'isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {refs(builds)}; runOnlyForDeploymentPostprocessing = 0;')
@@ -85,7 +93,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
         settings += ' ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;'
         if mode == 'Debug': settings += ' ONLY_ACTIVE_ARCH = YES;'
         if platform=='macosx': settings+=' MACOSX_DEPLOYMENT_TARGET = 14.0; SUPPORTED_PLATFORMS = macosx; INFOPLIST_FILE = "Config/macOS-Info.plist"; INFOPLIST_KEY_LSUIElement = YES;'
-        else: settings+=ios_platform_settings+' INFOPLIST_FILE = "Config/iOS-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "NotchTodo"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";'
+        else: settings+=ios_platform_settings+' INFOPLIST_FILE = "Config/iOS-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "NotchTodo"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-E AppIcon-C AppIcon-Classic";'
         configs.append(obj(name+mode, f'isa = XCBuildConfiguration; name = {mode}; baseConfigurationReference = {project_config}; buildSettings = {{ {settings} }};'))
     cl=obj(name+'config',f'isa = XCConfigurationList; buildConfigurations = {refs(configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
     phases = [sp, fp, rp]
@@ -97,7 +105,7 @@ for name, platform in [('NotchTodo','macosx'),('NotchTodo-iOS','iphoneos')]:
 products.append(widget_product)
 targets.append(widget_target)
 pg=obj('products',f'isa = PBXGroup; name = Products; children = {refs(products)}; sourceTree = "<group>";')
-mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,mac_assets,pop_sound,strings,info_strings,version_config,project_config,*plists,pg])}; sourceTree = "<group>";')
+mg=obj('main',f'isa = PBXGroup; children = {refs(list(files.values())+[renderer,app_icon,app_icon_choices,*alternate_icon_refs.values(),mac_assets,pop_sound,strings,info_strings,version_config,project_config,*plists,pg])}; sourceTree = "<group>";')
 pcs=[obj('project'+m,f'isa = XCBuildConfiguration; name = {m}; buildSettings = {{ CLANG_ENABLE_MODULES = YES; NOTCHTODO_CLOUD_ENTITLEMENTS = ""; }};') for m in ['Debug','Release']]
 pc=obj('projectconfigs',f'isa = XCConfigurationList; buildConfigurations = {refs(pcs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 known_regions = refs([f'"{region}"' for region in regions] + ['Base'])

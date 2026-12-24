@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     object: nil, suspensionBehavior: .deliverImmediately
                 )
                 guard try await instance.claim() else { NSApp.terminate(nil); return }
+                AppIconController.apply(AppSettings.shared.appIcon)
                 let controller = NotchController(store: store)
                 self.controller = controller
                 controller.start()
@@ -145,6 +146,7 @@ final class NotchController: NSObject {
     private var statusItem: NSStatusItem?
     private var languageSubscription: AnyCancellable?
     private var menuBarIconSubscription: AnyCancellable?
+    private var appIconSubscription: AnyCancellable?
     private var focusSubscription: AnyCancellable?
     private var widthSubscription: AnyCancellable?
     private var heightModeSubscription: AnyCancellable?
@@ -196,6 +198,9 @@ final class NotchController: NSObject {
         menuBarIconSubscription = AppSettings.shared.$showsMenuBarIcon.removeDuplicates().sink { [weak self] shows in
             self?.updateStatusItem(shows)
         }
+        appIconSubscription = AppSettings.shared.$appIcon.removeDuplicates().sink { [weak self] choice in
+            self?.updateStatusItemIcon(choice)
+        }
         languageSubscription = AppSettings.shared.$language.removeDuplicates().sink { [weak self] language in
             self?.updateLanguage(language)
         }
@@ -212,7 +217,7 @@ final class NotchController: NSObject {
         if shows {
             guard statusItem == nil else { return }
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            item.button?.image = NSImage(named: "NotchStatus")
+            item.button?.image = statusItemImage(for: AppSettings.shared.appIcon)
             item.button?.setAccessibilityLabel("NotchTodo")
             statusItem = item
             updateMenu(AppSettings.shared.language)
@@ -222,6 +227,16 @@ final class NotchController: NSObject {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
         }
+    }
+
+    private func updateStatusItemIcon(_ choice: AppIconChoice) {
+        statusItem?.button?.image = statusItemImage(for: choice)
+    }
+
+    private func statusItemImage(for choice: AppIconChoice) -> NSImage? {
+        let image = NSImage(named: choice.menuBarImageName) ?? NSImage(named: "NotchStatus")
+        image?.isTemplate = true
+        return image
     }
 
     private func updateLanguage(_ language: AppLanguage) {

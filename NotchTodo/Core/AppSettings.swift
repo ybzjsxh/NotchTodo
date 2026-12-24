@@ -7,6 +7,70 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     var scheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
 }
 
+/// App icon options available in Settings. Checkmark is the primary bundled icon; every
+/// non-classic option uses the pill-shaped notch artwork on all devices. Classic keeps its
+/// original artwork. Preview images live in `AppIconChoices` under the identifiers below.
+enum AppIconChoice: String, CaseIterable, Identifiable {
+    case checkmark
+    case checkbox
+    case medallion
+    case classic
+
+    static let defaultChoice: AppIconChoice = .checkmark
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "checkmark", "optionD": self = .checkmark
+        case "checkbox", "optionE": self = .checkbox
+        case "medallion", "optionC": self = .medallion
+        case "classic": self = .classic
+        default: return nil
+        }
+    }
+
+    var id: String { rawValue }
+
+    func title(in language: AppLanguage) -> String {
+        switch self {
+        case .checkmark: language.text("icon.checkmark")
+        case .checkbox: language.text("icon.checkbox")
+        case .medallion: language.text("icon.medallion")
+        case .classic: language.text("icon.classic")
+        }
+    }
+
+    /// Preview and Dock artwork bundled in `AppIconChoices`.
+    var resourceName: String {
+        switch self {
+        case .checkmark: "AppIcon-Checkmark"
+        case .checkbox: "AppIcon-Checkbox"
+        case .medallion: "AppIcon-Medallion"
+        case .classic: "AppIcon-Classic"
+        }
+    }
+
+    /// Name declared in `CFBundleAlternateIcons`; `nil` selects the primary icon.
+    /// Existing letter-suffixed names are reused so stored selections stay valid.
+    var alternateIconName: String? {
+        switch self {
+        case .checkmark: nil
+        case .checkbox: "AppIcon-E"
+        case .medallion: "AppIcon-C"
+        case .classic: "AppIcon-Classic"
+        }
+    }
+
+    /// Template image in `MacAssets` used for the menu bar status item.
+    var menuBarImageName: String {
+        switch self {
+        case .checkmark: "NotchStatus-Checkmark"
+        case .checkbox: "NotchStatus-Checkbox"
+        case .medallion: "NotchStatus-Medallion"
+        case .classic: "NotchStatus"
+        }
+    }
+}
+
 enum NoteFont: String, CaseIterable, Identifiable {
     case automatic
     case avenirNext = "Avenir Next"
@@ -169,6 +233,7 @@ final class AppSettings: ObservableObject {
     @Published var language: AppLanguage { didSet { defaults.set(language.rawValue, forKey: "language") } }
     @Published var appearance: AppAppearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
     @Published var accent: AccentTheme { didSet { defaults.set(accent.rawValue, forKey: "accent") } }
+    @Published var appIcon: AppIconChoice { didSet { defaults.set(appIcon.rawValue, forKey: "appIcon") } }
     @Published var noteTypography: NoteTypography { didSet { noteTypography.save(to: defaults) } }
     @Published var hoverEnabled: Bool { didSet { defaults.set(hoverEnabled, forKey: "hoverEnabled") } }
     @Published var collapseDelay: Int { didSet { defaults.set(collapseDelay, forKey: "collapseDelay") } }
@@ -195,6 +260,12 @@ final class AppSettings: ObservableObject {
         language = defaults.string(forKey: "language").flatMap(AppLanguage.init(rawValue:)) ?? .defaultLanguage
         appearance = AppAppearance(rawValue: defaults.string(forKey: "appearance") ?? "dark") ?? .dark
         accent = AccentTheme.stored(defaults.string(forKey: "accent") ?? AccentTheme.leaf.hex)
+        let storedAppIcon = defaults.string(forKey: "appIcon")
+        let resolvedAppIcon = storedAppIcon.flatMap(AppIconChoice.init(rawValue:)) ?? .defaultChoice
+        appIcon = resolvedAppIcon
+        if let storedAppIcon, storedAppIcon != resolvedAppIcon.rawValue {
+            defaults.set(resolvedAppIcon.rawValue, forKey: "appIcon")
+        }
         noteTypography = NoteTypography(defaults: defaults)
         hoverEnabled = defaults.object(forKey: "hoverEnabled") as? Bool ?? true
         let delay = defaults.integer(forKey: "collapseDelay")
@@ -224,7 +295,7 @@ final class AppSettings: ObservableObject {
     }
     func reset() {
         language = .defaultLanguage
-        appearance = .dark; accent = .leaf
+        appearance = .dark; accent = .leaf; appIcon = .defaultChoice
         noteTypography = NoteTypography()
         hoverEnabled = true; collapseDelay = 260; animationsEnabled = true
         completionRetention = .quarter

@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
+    @State private var iconChangeFailed = false
     #if os(macOS)
     private enum Pane { case general, appearance, typography }
     @State private var pane = Pane.general
@@ -41,7 +42,8 @@ struct SettingsView: View {
                 generalForm
                     .modifier(SettingsPaneVisibility(isSelected: pane == .general))
                 Form {
-                    appearanceOptions
+                    appearanceThemeSection
+                    appIconSection
                     NotchAppearanceSettings(settings: settings)
                 }
                 .formStyle(.grouped)
@@ -62,14 +64,43 @@ struct SettingsView: View {
             #if os(macOS)
             // macOS treats Restore Defaults as a deliberate action: the confirm button keeps the default
             // (non-destructive) style so Return works, and only iOS marks it red as iOS alerts require.
-            Button(language.text("settings.reset")) { settings.reset() }
+            Button(language.text("settings.reset")) { restoreDefaults() }
                 .keyboardShortcut(.defaultAction)
             #else
-            Button(language.text("settings.reset"), role: .destructive) { settings.reset() }
+            Button(language.text("settings.reset"), role: .destructive) { restoreDefaults() }
             #endif
             Button(language.text("action.cancel"), role: .cancel) {}
         } message: {
             Text(language.text("settings.resetMessage"))
+        }
+        .alert(language.text("settings.appIconChangeFailed"), isPresented: $iconChangeFailed) {
+            Button(language.text("action.ok"), role: .cancel) {}
+        }
+    }
+
+    private func selectIcon(_ choice: AppIconChoice) {
+        guard choice != settings.appIcon else { return }
+        let previous = settings.appIcon
+        settings.appIcon = choice
+        AppIconController.apply(choice) { success in
+            guard success else {
+                settings.appIcon = previous
+                iconChangeFailed = true
+                return
+            }
+        }
+    }
+
+    private func restoreDefaults() {
+        let previousIcon = settings.appIcon
+        settings.reset()
+        guard previousIcon != .defaultChoice else { return }
+        AppIconController.apply(.defaultChoice) { success in
+            guard success else {
+                settings.appIcon = previousIcon
+                iconChangeFailed = true
+                return
+            }
         }
     }
 
@@ -166,7 +197,8 @@ struct SettingsView: View {
             completionSection
             soundSection
             #if os(iOS)
-            appearanceOptions
+            appearanceThemeSection
+            appIconSection
             typographyOptions
             Section {
                 Toggle(language.text("settings.liveActivities"), isOn: $settings.liveActivitiesEnabled)
@@ -251,7 +283,29 @@ struct SettingsView: View {
         }
     }
 
-    private var appearanceOptions: some View {
+    private var appIconSection: some View {
+        let language = settings.language
+        let columns = Array(repeating: GridItem(.flexible(minimum: 56), spacing: 10), count: 4)
+        return Section {
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(AppIconChoice.allCases) { choice in
+                    AppIconChoiceTile(
+                        choice: choice,
+                        language: language,
+                        isSelected: settings.appIcon == choice,
+                        accent: palette.fill
+                    ) {
+                        selectIcon(choice)
+                    }
+                }
+            }
+            .padding(.vertical, 8)
+        } header: {
+            Text(language.text("settings.appIcon"))
+        }
+    }
+
+    private var appearanceThemeSection: some View {
         let language = settings.language
         #if os(macOS)
         let title = language.text("settings.appAppearance")
@@ -630,5 +684,57 @@ private struct TodoActivityHeatmap: View {
     private func summary(for day: TodoActivity.Day) -> String {
         let date = day.date.formatted(.dateTime.year().month().day().locale(language.locale))
         return language.text("activity.summary", date, day.count)
+    }
+}
+
+private struct AppIconChoiceTile: View {
+    let choice: AppIconChoice
+    let language: AppLanguage
+    let isSelected: Bool
+    let accent: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottomTrailing) {
+                artwork
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, accent)
+                        .background(Circle().fill(Color(white: 0.99)).frame(width: 14, height: 14))
+                        .offset(x: 2, y: 2)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(choice.title(in: language))
+        .accessibilityValue(isSelected ? language.text("icon.selected") : "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var artwork: some View {
+        if let image = AppIconController.image(for: choice) {
+            Image(platformImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .padding(3)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 2.5)
+                }
+        } else {
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(Color.secondary.opacity(0.12))
+                .frame(width: 64, height: 64)
+                .overlay { Image(systemName: "questionmark.square.dashed").foregroundStyle(.secondary) }
+        }
     }
 }

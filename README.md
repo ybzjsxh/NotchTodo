@@ -84,10 +84,10 @@ Click the gear button in the Mac notch panel or full window, or "Settings…" in
 
 ## App icon
 
-The app icon combines the notch outline with a to-do checkmark, in light green and ink green variants. The Mac menu bar uses a monochrome version of the same mark, with its color adjusted by the system for the menu bar background.
+The default icon is a pill-shaped notch with a checkmark on a light green background. Settings → App Icon offers four options on macOS, iOS and iPadOS: Checkmark, Checkbox, Medallion and Classic. The first three use the shared pill-shaped notch artwork; Classic keeps the original rounded-square icon. The selected option is marked with a check badge, and the macOS menu bar icon switches to the matching monochrome variant.
 
-- On macOS 26 and later, set the icon and widget style to "Dark" in System Settings → Appearance and choose "Auto", so the app icon follows the system appearance. macOS 14 and 15 use the default app icon.
-- iPhone and iPad Home Screen icons are controlled by the system's Home Screen customization.
+- On macOS 26 and later, set the icon and widget style to "Dark" in System Settings → Appearance and choose "Auto", so the app icon follows the system appearance. macOS 14 and 15 use each option's light artwork.
+- Changing the icon in Settings applies to the macOS Dock or the iOS/iPadOS Home Screen, and the choice is saved on the current device.
 
 ## iOS / iPadOS
 
