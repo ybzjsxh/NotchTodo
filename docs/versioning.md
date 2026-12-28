@@ -33,11 +33,11 @@ The last three bump commands are examples for different scenarios; don't run the
 
 - Annotated tag `v0.0.2` is created from the first real snapshot.
 - `0.0.1` records historical delivery only; no Git tag is fabricated for it because there is no corresponding historical commit.
-- Subsequent feature development uses branches prefixed with `codex/`, committed as meaningful changes.
+- Subsequent feature development can use branches, committed as meaningful, focused changes; merge back to `main` when done.
 - When delivering a version, first update the version and both changelogs (`CHANGELOG.md` and `CHANGELOG.zh-CN.md`), complete build verification, then commit and create an annotated `vX.Y.Z` tag. Released tags are never moved or overwritten.
 - After the release commit and tag are done, if the current branch isn't `main`, merge that branch back into `main` so `main` always reflects the latest released state, then return to the feature branch to continue.
 - Build artifacts, personal Xcode configuration and runtime data aren't committed; third-party rendering assets and licenses are version-controlled.
-- Local Git commits and tags are not a remote release; pushing or creating a GitHub Release is done separately.
+- Local Git commits and tags are not a remote release; push the branch and tag and create the GitHub Release separately (see [GitHub Releases](#github-releases)).
 
 ## Packaging
 
@@ -58,3 +58,9 @@ NOTCHTODO_NOTARY_PROFILE='notchtodo-notary' \
 See [Apple's macOS packaging and distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) and [customizing the notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
 
 `./scripts/package.sh` produces `build/demo/NotchTodo-X.Y.Z-macOS.zip` and updates `NotchTodo-demo.zip`. For iOS, `./scripts/build.sh ios` builds the simulator version and `./scripts/run-ios.sh` builds and runs it in a simulator in one step; `./scripts/run-ios-device.sh` builds, installs and launches on a connected iPhone or iPad in one step. Installing on any real device still requires your own development team and bundle ID configured in `.env`.
+
+## GitHub Releases
+
+Pushing a `v*` tag triggers the `Release` workflow in `.github/workflows/release.yml`. On a `macos-26` runner it checks out the repository, runs `./scripts/build-dmg.sh`, and creates a GitHub Release for the tag with `NotchTodo-X.Y.Z-macOS.dmg` attached. The release notes are taken from the matching `CHANGELOG.md` section; when that section is missing, GitHub-generated notes are used instead.
+
+The workflow has no Developer ID certificate or notarization credentials, so its DMG is ad-hoc signed like a local build, and the repository's built-in `GITHUB_TOKEN` creates the release. Re-running the workflow for a tag that already has a release replaces the attached DMG.

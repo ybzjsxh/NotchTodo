@@ -1,0 +1,23 @@
+# Cross-device sync
+
+Sync is off by default. While it is off, Settings shows only the switch and a short status; the service picker and WebDAV form appear after you turn on "Sync To-Dos". Then choose iCloud (the default) or self-hosted WebDAV; select the same service on every device. The first time you enable it, local and service to-dos are merged. Switching services keeps sync on and restores that service's own progress; if WebDAV is not configured yet, fill in the form and test the connection before it starts syncing. Turning sync off keeps local data. Both services enforce the same per-item limits: at most 64 images, 16 MB each and 64 MB total, notes up to 2 MB, and a title up to 4 KB; an oversized to-do stays local and reports a sync error.
+
+Note source, images, pins, completion state, deletions and manual order sync with the to-do. Preferences and focus timers stay on the device. While the app runs it syncs after changes and periodically checks for updates from other devices. You can also tap "Sync Now". Sync resumes after a to-do detail closes; concurrently edited notes keep a conflict copy. If a to-do file disappears from an existing `NotchTodo-v1/` folder, the app restores it from the local copy instead of deleting the to-do; delete to-dos in the app, not by removing server files.
+
+## WebDAV
+
+1. Enter the full WebDAV **directory** URL provided by the server, e.g. `https://nas.example.com:8443/dav/todos/`. You can also enter the port separately. Fill in the username and password as required by the server; services with two-factor authentication usually use an app-specific password. Use HTTPS to protect credentials and notes in transit. Plain HTTP is only appropriate on a trusted local network; with an empty username, anyone who knows the URL can read and change the to-dos.
+2. Click "Test Connection". The app creates or reuses `NotchTodo-v1/` inside the given directory and uses temporary files to check the `DAV` header, listing, missing-file 404 behavior, writing, reading back, ETag rotation, conditional updates and deletion. The WebDAV service must support strong, changing ETags, `If-Match` and `If-None-Match`. If the folder was deleted later, the app recreates it and restores files from local copies.
+3. After the test passes, click "Save Configuration", then turn on "Sync To-Dos". The password is stored in the current device's keychain. Configure each device separately; the connection test only touches temporary files.
+
+## iCloud
+
+Sign test devices in to the same iCloud account. Switching a device's iCloud account pauses sync for that list; signing back in to the original account resumes it.
+
+For real iCloud, configure your development team and a CloudKit container named `iCloud.<your-bundle-id>` in `.env` (see [Identifiers and signing](building.md#identifiers-and-signing)), then run a build script so `Config/Local.xcconfig` is refreshed. In the Xcode project's Build Settings, set `NOTCHTODO_CLOUD_ENTITLEMENTS` to `Config/NotchTodo.entitlements` (empty by default for free local testing), check that container for both apps in Signing & Capabilities, and sign both test devices in to the same iCloud account. A real device with a configured team can also build with `NOTCHTODO_ICLOUD=1 ./scripts/run-ios-device.sh`. The Live Activity extension keeps its original signing. The simulator uses local signing for keychain access and can test WebDAV directly. The development environment writes with the `TodoV1` record type and `payload` asset field on first write; before a public release, deploy the validated schema to Production in CloudKit Console.
+
+## Testing sync
+
+Running `python3 scripts/test-webdav.py` on macOS starts a temporary Apache WebDAV service listening only on the loopback address and verifies real HTTP sync with two separate SQLite databases. The server and test directory are cleaned up afterwards. WebDAV uses ordinary app signing; on a real device run with `./scripts/run-ios-device.sh`.
+
+`python3 scripts/test-webdav-cross.py` goes further and verifies both UIs: the script copies the current source to `build/webdav-cross/`, adds only a test probe, builds a macOS app and an iOS simulator app, points them at the same local WebDAV directory, and performs one add, edit and delete in each direction, then checks the peer's data, completion state and deletion state. Each action usually waits one sync polling cycle; the first run builds both targets and takes about 8 minutes. It shuts down the apps, uninstalls the QA builds and cleans the temporary directory; `--device` selects a simulator, and `--keep` keeps the build copy for investigation.

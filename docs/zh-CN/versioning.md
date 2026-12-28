@@ -33,11 +33,11 @@ python3 scripts/version.py bump build
 
 - 当前从首个真实快照开始建立 `v0.0.2` 注释标签。
 - `0.0.1` 仅记录历史交付；因为没有对应历史提交，不补造该版本的 Git 标签。
-- 后续功能开发使用 `codex/` 前缀分支，按有意义的改动提交。
+- 后续功能开发可使用分支，按有意义的改动提交；完成后合并回 `main`。
 - 交付版本时先更新版本和两份更新记录（`CHANGELOG.md`、`CHANGELOG.zh-CN.md`），完成构建验证，再提交并创建 `vX.Y.Z` 注释标签。已发布标签不移动、不覆盖。
 - 发版提交和标签完成后，如果当前分支不是 `main`，把该分支合并回 `main`，让 `main` 始终对应最新发布状态，合并后再回到功能分支继续开发。
 - 构建产物、个人 Xcode 配置和运行数据不提交；第三方渲染资源与许可证随源代码管理。
-- 本地 Git 提交和标签不等于远程发布；推送或创建 GitHub Release 另行执行。
+- 本地 Git 提交和标签不等于远程发布；推送分支和标签、创建 GitHub Release 另行执行（见 [GitHub Releases](#github-releases)）。
 
 ## 打包
 
@@ -58,3 +58,9 @@ NOTCHTODO_NOTARY_PROFILE='notchtodo-notary' \
 参见 [Apple 的 macOS 打包和分发指南](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)及 [公证凭据配置说明](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
 
 `./scripts/package.sh` 生成 `build/demo/NotchTodo-X.Y.Z-macOS.zip` 并同步更新 `NotchTodo-demo.zip`。iOS 用 `./scripts/build.sh ios` 构建模拟器版本，`./scripts/run-ios.sh` 一键构建并在模拟器运行；`./scripts/run-ios-device.sh` 一键构建、安装并在已连接的 iPhone 或 iPad 上启动，所有真机安装仍需在 `.env` 中配置自己的开发团队和 bundle ID。
+
+## GitHub Releases
+
+推送 `v*` 标签会触发 `.github/workflows/release.yml` 中的 `Release` 工作流。工作流在 `macos-26` 运行器上检出仓库、执行 `./scripts/build-dmg.sh`，再为该标签创建 GitHub Release 并附上 `NotchTodo-X.Y.Z-macOS.dmg`。发布说明取自 `CHANGELOG.md` 中对应版本的条目，缺少该条目时改用 GitHub 自动生成的说明。
+
+工作流没有 Developer ID 证书和公证凭据，因此 DMG 与本地构建一样使用临时签名，并使用仓库自带的 `GITHUB_TOKEN` 创建发布。对已有 Release 的标签重新运行工作流，会替换已上传的 DMG。
