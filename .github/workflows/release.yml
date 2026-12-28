@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build DMG and publish GitHub Release
+    runs-on: macos-26
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build DMG
+        run: ./scripts/build-dmg.sh
+
+      - name: Extract release notes from CHANGELOG
+        run: |
+          python3 - <<'PY' > release-notes.md
+          import os
+          import pathlib
+          import re
+
+          version = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          changelog = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          match = re.search(
+              rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              changelog,
+              re.MULTILINE | re.DOTALL,
+          )
+          if match:
+              print(match.group(1).strip())
+          PY
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          dmg="build/dmg/NotchTodo-${version}-macOS.dmg"
+          if [ ! -f "$dmg" ]; then
+            echo "Expected DMG not found: $dmg" >&2
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$dmg" --clobber
+          else
+            notes_args=(--generate-notes)
+            if [ -s release-notes.md ]; then
+              notes_args=(--notes-file release-notes.md)
+            fi
+            gh release create "$GITHUB_REF_NAME" "$dmg" \
+              --title "NotchTodo ${version}" \
+              --verify-tag \
+              "${notes_args[@]}"
+          fi
