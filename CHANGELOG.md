@@ -4,6 +4,14 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.19.0] - 2026-12-29
+
+- macOS: added app update checks. The app checks GitHub Releases shortly after launch and at most once a day by default, then prompts to download the DMG when a newer version is available; a version already prompted is not shown again automatically.
+- macOS: Settings → About adds Check for Updates next to the version number and an Automatically Check for Updates switch (on by default). Inline status shows checking, up to date, available with a download action, or the failure reason.
+- macOS: update checks compare semantic versions, skip draft and pre-release entries, and prefer the macOS DMG asset from the release.
+- Docs: the English and Simplified Chinese READMEs and usage guides document the new update controls.
+- Tests: added coverage for version comparison, GitHub release parsing, error mapping, and automatic check gating.
+
 ## [0.18.1] - 2026-12-28
 
 - NotchTodo is now open source under the [MIT + No Capture License (MITNC-1.1)](LICENSE).

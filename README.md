@@ -41,7 +41,6 @@ NotchTodo lives around the MacBook notch: hover to expand a small panel, write a
 - **Notes** — Markdown, formulas (`$E=mc^2$`, `$$…$$`), tables, checkable subtasks (`- [ ]`) and images inserted from files or pasted from the clipboard. Preview natively offline, or switch to the bundled WebKit / KaTeX compatibility preview for complex formulas.
 - **Sync** — optional iCloud (CloudKit) or self-hosted WebDAV. Notes, images, pins, completion state, deletions and manual order travel together; concurrently edited notes keep a conflict copy.
 - **iPhone & iPad** — the same list with swipe actions, focus controls, and a Live Activity on the Dynamic Island and Lock Screen.
-- **Updates** — the Mac app checks GitHub Releases at launch and once a day by default. Settings → About shows Check for Updates next to the version and lets you turn automatic checks off.
 - **Make it yours** — five accent colors plus custom hex, light / dark appearance, four app icons, a completion sound, and an English / Simplified Chinese interface.
 
 ## Install
