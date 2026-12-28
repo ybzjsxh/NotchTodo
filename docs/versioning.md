@@ -61,6 +61,6 @@ See [Apple's macOS packaging and distribution guide](https://developer.apple.com
 
 ## GitHub Releases
 
-Pushing a `v*` tag triggers the `Release` workflow in `.github/workflows/release.yml`. On a `macos-26` runner it checks out the repository, runs `./scripts/build-dmg.sh`, and creates a GitHub Release for the tag with `NotchTodo-X.Y.Z-macOS.dmg` attached. The release notes are taken from the matching `CHANGELOG.md` section; when that section is missing, GitHub-generated notes are used instead.
+Pushing a `v*` tag triggers the `Release` workflow in `.github/workflows/release.yml`; the same workflow can be started manually from the Actions tab with an existing tag when a run needs to be retried without moving the tag. On a `macos-26-intel` runner it checks out the tag, runs `./scripts/build-dmg.sh`, and creates a GitHub Release for the tag with `NotchTodo-X.Y.Z-macOS.dmg` attached. The release notes are taken from the matching `CHANGELOG.md` section; when that section is missing, GitHub-generated notes are used instead.
 
 The workflow has no Developer ID certificate or notarization credentials, so its DMG is ad-hoc signed like a local build, and the repository's built-in `GITHUB_TOKEN` creates the release. Re-running the workflow for a tag that already has a release replaces the attached DMG.

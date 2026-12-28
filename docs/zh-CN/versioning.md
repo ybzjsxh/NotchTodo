@@ -61,6 +61,6 @@ NOTCHTODO_NOTARY_PROFILE='notchtodo-notary' \
 
 ## GitHub Releases
 
-推送 `v*` 标签会触发 `.github/workflows/release.yml` 中的 `Release` 工作流。工作流在 `macos-26` 运行器上检出仓库、执行 `./scripts/build-dmg.sh`，再为该标签创建 GitHub Release 并附上 `NotchTodo-X.Y.Z-macOS.dmg`。发布说明取自 `CHANGELOG.md` 中对应版本的条目，缺少该条目时改用 GitHub 自动生成的说明。
+推送 `v*` 标签会触发 `.github/workflows/release.yml` 中的 `Release` 工作流；需要重试已有标签的发布时，也可以在 Actions 页面手动运行该工作流并填写已有标签，无需移动标签。工作流在 `macos-26-intel` 运行器上检出该标签、执行 `./scripts/build-dmg.sh`，再为该标签创建 GitHub Release 并附上 `NotchTodo-X.Y.Z-macOS.dmg`。发布说明取自 `CHANGELOG.md` 中对应版本的条目，缺少该条目时改用 GitHub 自动生成的说明。
 
 工作流没有 Developer ID 证书和公证凭据，因此 DMG 与本地构建一样使用临时签名，并使用仓库自带的 `GITHUB_TOKEN` 创建发布。对已有 Release 的标签重新运行工作流，会替换已上传的 DMG。

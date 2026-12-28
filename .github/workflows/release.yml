@@ -4,17 +4,28 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build and publish, for example v0.18.1'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
 jobs:
   release:
     name: Build DMG and publish GitHub Release
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - name: Build DMG
         run: ./scripts/build-dmg.sh
@@ -26,7 +37,7 @@ jobs:
           import pathlib
           import re
 
-          version = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          version = os.environ["RELEASE_TAG"].removeprefix("v")
           changelog = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
           match = re.search(
               rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
@@ -42,20 +53,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           dmg="build/dmg/NotchTodo-${version}-macOS.dmg"
           if [ ! -f "$dmg" ]; then
             echo "Expected DMG not found: $dmg" >&2
             exit 1
           fi
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$dmg" --clobber
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$dmg" --clobber
           else
             notes_args=(--generate-notes)
             if [ -s release-notes.md ]; then
               notes_args=(--notes-file release-notes.md)
             fi
-            gh release create "$GITHUB_REF_NAME" "$dmg" \
+            gh release create "$RELEASE_TAG" "$dmg" \
               --title "NotchTodo ${version}" \
               --verify-tag \
               "${notes_args[@]}"
