@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let controller = NotchController(store: store)
                 self.controller = controller
                 controller.start()
+                AppUpdateCoordinator.startAutomaticChecks()
                 // Workspace launch notifications exclude menu-bar apps with LSUIElement.
                 runningApplicationsObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial, .new]) { [weak self] _, change in
                     let applications = change.newValue ?? []

@@ -142,6 +142,9 @@
 "settings.appIconChangeFailed" = "无法更改应用图标，请重试。";
 "settings.about" = "关于";
 "settings.accentColor" = "主题色";
+"settings.autoUpdateCheck" = "自动检查更新";
+"settings.autoUpdateCheckHelp" = "启动时和每天在 GitHub Releases 检查新版本，发现后提示下载。关闭后仍可手动检查。";
+"settings.checkForUpdates" = "检查更新";
 "settings.accentPreview" = "把重要的事，留在眼前";
 "settings.customColor" = "自定义颜色";
 "settings.customColorApply" = "应用";
@@ -229,6 +232,19 @@
 "settings.pingFang" = "苹方-简";
 "settings.resetTypography" = "恢复默认排版";
 "sync.section" = "同步";
+
+"update.available.message" = "当前版本 %@，最新版本 %@ 已发布。";
+"update.available.status" = "发现新版本 %@";
+"update.available.title" = "发现新版本 %@";
+"update.checking" = "正在检查更新…";
+"update.download" = "下载更新";
+"update.error.invalidResponse" = "更新信息格式无法识别，请稍后再试。";
+"update.error.network" = "无法连接 GitHub，请检查网络后重试。";
+"update.error.noRelease" = "还没有可用的正式版本。";
+"update.error.rateLimited" = "GitHub 暂时限制了请求频率，请稍后再试。";
+"update.error.server" = "检查更新失败（HTTP %d）。";
+"update.later" = "稍后";
+"update.upToDate" = "已是最新版本";
 "sync.provider" = "同步服务";
 "dav.address" = "WebDAV 目录地址";
 "dav.port" = "端口（选填）";

@@ -6,6 +6,7 @@ import AppKit
 struct SettingsView: View {
     @ObservedObject var store: TodoStore
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var updater = AppUpdateChecker.shared
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dismiss) private var dismiss
@@ -257,7 +258,19 @@ struct SettingsView: View {
             CloudSyncSettings(store: store, sync: store.cloudSync, language: language)
             #endif
             Section(language.text("settings.about")) {
-                LabeledContent("NotchTodo", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+                #if os(macOS)
+                versionRow(language: language)
+                updateStatusRow(language: language)
+                Toggle(isOn: $settings.autoUpdateCheckEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(language.text("settings.autoUpdateCheck"))
+                        Text(language.text("settings.autoUpdateCheckHelp"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                #else
+                LabeledContent("NotchTodo", value: versionText)
+                #endif
                 Text(language.text("settings.storageInfo"))
                     .font(.caption).foregroundStyle(.secondary)
                 #if os(iOS)
@@ -274,6 +287,64 @@ struct SettingsView: View {
             }
         }.formStyle(.grouped)
     }
+
+    private var versionText: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        return "\(version) (\(build))"
+    }
+
+    #if os(macOS)
+    private func versionRow(language: AppLanguage) -> some View {
+        HStack(spacing: 10) {
+            Text("NotchTodo")
+            Spacer(minLength: 8)
+            Text(versionText)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            Button(language.text("settings.checkForUpdates")) {
+                Task { await AppUpdateCoordinator.checkManually() }
+            }
+            .disabled(updater.isChecking)
+        }
+    }
+
+    @ViewBuilder
+    private func updateStatusRow(language: AppLanguage) -> some View {
+        switch updater.state {
+        case .idle:
+            EmptyView()
+        case .checking:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(language.text("update.checking"))
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        case .upToDate:
+            Label(language.text("update.upToDate"), systemImage: "checkmark.circle.fill")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .available(let release):
+            HStack(spacing: 8) {
+                Label(language.text("update.available.status", release.version), systemImage: "arrow.down.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(palette.ink)
+                Spacer(minLength: 8)
+                Button(language.text("update.download")) {
+                    updater.markNotified(release)
+                    NSWorkspace.shared.open(release.downloadURL ?? release.pageURL)
+                }
+                .font(.caption)
+                .buttonStyle(.link)
+            }
+        case .failed(let failure):
+            Label(failure.message(in: language), systemImage: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
+    }
+    #endif
 
     private var activitySection: some View {
         Section {

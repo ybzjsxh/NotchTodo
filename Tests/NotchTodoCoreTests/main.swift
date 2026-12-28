@@ -18,6 +18,7 @@ import UniformTypeIdentifiers
         checkActivity()
         checkAccentContrast()
         try checkCompletionSounds(in: root)
+        try await checkUpdates(at: root.appendingPathComponent("updates"))
         checkLocalization(at: root.appendingPathComponent("examples.sqlite"))
         let store = TodoStore(url: url)
         precondition(store.archive.cloudEnabled != true)
@@ -88,6 +89,7 @@ import UniformTypeIdentifiers
         settings.completionRetention = .year
         settings.completionSoundEnabled = false
         settings.completionSound = .custom(fileName: "chime.m4a")
+        settings.autoUpdateCheckEnabled = false
         settings.noteTypography.body = .pingFang
         settings.noteTypography.heading = .georgia
         settings.noteTypography.code = .menlo
@@ -100,6 +102,7 @@ import UniformTypeIdentifiers
         precondition(!restored.hoverEnabled && restored.collapseDelay == 800 && !restored.animationsEnabled)
         precondition(restored.completionRetention == .year)
         precondition(!restored.completionSoundEnabled && restored.completionSound == .custom(fileName: "chime.m4a"))
+        precondition(!restored.autoUpdateCheckEnabled)
         precondition(restored.noteTypography == settings.noteTypography)
         restored.reset()
         let reset = AppSettings(defaults: preferences)
@@ -108,6 +111,7 @@ import UniformTypeIdentifiers
         precondition(reset.noteTypography == NoteTypography())
         precondition(reset.completionRetention == .quarter)
         precondition(reset.completionSoundEnabled && reset.completionSound == .defaultSound)
+        precondition(reset.autoUpdateCheckEnabled)
         precondition(AccentTheme.normalized(" #f0a ") == "#FF00AA")
         precondition(AccentTheme.normalized("4DA3FF") == "#4DA3FF")
         precondition(AccentTheme.normalized("gggggg") == nil)
@@ -621,5 +625,173 @@ import UniformTypeIdentifiers
         precondition(relaunched.items.first?.images.isEmpty == true)
         try? FileManager.default.removeItem(at: source)
         print("PASS: cleared tombstones release image blobs after undo while keeping text for sync")
+    }
+
+    private final class UpdateMockTransport: @unchecked Sendable {
+        var requests: [URLRequest] = []
+        var outcome: Result<(Data, URLResponse), Error>
+
+        init(_ outcome: Result<(Data, URLResponse), Error>) {
+            self.outcome = outcome
+        }
+
+        func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+            requests.append(request)
+            return try outcome.get()
+        }
+    }
+
+    private final class UpdateClock: @unchecked Sendable {
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+    }
+
+    private static func httpResponse(_ status: Int, headers: [String: String] = [:]) -> HTTPURLResponse {
+        HTTPURLResponse(url: AppUpdateChecker.latestReleaseURL, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+    }
+
+    private static func releaseJSON(tag: String, prerelease: Bool = false, draft: Bool = false,
+                                     assets: [[String: String]] = []) -> Data {
+        let json: [String: Any] = [
+            "tag_name": tag,
+            "html_url": "https://github.com/ybzjsxh/NotchTodo/releases/tag/\(tag)",
+            "body": "Release notes for \(tag)",
+            "draft": draft,
+            "prerelease": prerelease,
+            "assets": assets,
+        ]
+        return try! JSONSerialization.data(withJSONObject: json)
+    }
+
+    @MainActor static func checkUpdates(at root: URL) async throws {
+        precondition(AppVersion("v0.19.0")! > AppVersion("0.18.1")!)
+        precondition(AppVersion("0.18.10")! > AppVersion("0.18.9")!)
+        precondition(AppVersion("1.2")! == AppVersion("1.2.0")!)
+        precondition(AppVersion("0.19.0")! == AppVersion("v0.19.0")!)
+        precondition(AppVersion("1.0.0-beta.1")! < AppVersion("1.0.0")!)
+        precondition(AppVersion("1.0.0-beta.2")! < AppVersion("1.0.0-beta.10")!)
+        precondition(AppVersion("2.0.0+build.7")! == AppVersion("2.0.0")!)
+        precondition(AppVersion("not-a-version") == nil)
+        precondition(AppVersion("") == nil)
+
+        let suite = "NotchTodoUpdateTests." + UUID().uuidString
+        let preferences = UserDefaults(suiteName: suite)!
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let clock = UpdateClock()
+        let release = releaseJSON(tag: "v0.19.0", assets: [
+            ["name": "NotchTodo-0.19.0-arm64.zip", "browser_download_url": "https://example.com/NotchTodo.zip"],
+            ["name": "NotchTodo-0.19.0-macOS.dmg", "browser_download_url": "https://github.com/ybzjsxh/NotchTodo/releases/download/v0.19.0/NotchTodo-0.19.0-macOS.dmg"],
+        ])
+        let availableTransport = UpdateMockTransport(.success((release, httpResponse(200))))
+        let checker = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await availableTransport.send(request)
+        })
+        precondition(checker.state == .idle)
+        let available = await checker.checkForUpdates()
+        guard case .available(let found) = available else {
+            preconditionFailure("Expected an available update")
+        }
+        precondition(found.version == "0.19.0" && found.tag == "v0.19.0")
+        precondition(found.downloadURL?.absoluteString.hasSuffix("NotchTodo-0.19.0-macOS.dmg") == true)
+        precondition(found.pageURL.absoluteString.hasSuffix("/tag/v0.19.0"))
+        precondition(found.notes.contains("0.19.0"))
+        let request = availableTransport.requests[0]
+        precondition(request.value(forHTTPHeaderField: "Accept") == "application/vnd.github+json")
+        precondition(request.value(forHTTPHeaderField: "User-Agent") == "NotchTodo/0.18.1")
+        precondition(preferences.object(forKey: "update.lastCheckDate") as? Date == clock.now)
+
+        let currentTransport = UpdateMockTransport(.success((release, httpResponse(200))))
+        let current = AppUpdateChecker(currentVersion: "0.19.0", defaults: preferences, now: { clock.now }, transport: { request in
+            try await currentTransport.send(request)
+        })
+        let currentState = await current.checkForUpdates()
+        precondition(currentState == .upToDate(current: "0.19.0"))
+
+        let newerTransport = UpdateMockTransport(.success((release, httpResponse(200))))
+        let newer = AppUpdateChecker(currentVersion: "0.20.0", defaults: preferences, now: { clock.now }, transport: { request in
+            try await newerTransport.send(request)
+        })
+        let newerState = await newer.checkForUpdates()
+        precondition(newerState == .upToDate(current: "0.20.0"))
+
+        let notesOnly = releaseJSON(tag: "v0.19.0")
+        let fallbackTransport = UpdateMockTransport(.success((notesOnly, httpResponse(200))))
+        let fallback = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await fallbackTransport.send(request)
+        })
+        guard case .available(let fallbackRelease) = await fallback.checkForUpdates() else {
+            preconditionFailure("Expected an available update without a DMG asset")
+        }
+        precondition(fallbackRelease.downloadURL == nil)
+
+        let draftTransport = UpdateMockTransport(.success((releaseJSON(tag: "v0.19.0", draft: true), httpResponse(200))))
+        let draft = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await draftTransport.send(request)
+        })
+        let draftState = await draft.checkForUpdates()
+        precondition(draftState == .failed(.noRelease))
+
+        let prereleaseTransport = UpdateMockTransport(.success((releaseJSON(tag: "v0.19.0", prerelease: true), httpResponse(200))))
+        let prerelease = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await prereleaseTransport.send(request)
+        })
+        let prereleaseState = await prerelease.checkForUpdates()
+        precondition(prereleaseState == .failed(.noRelease))
+
+        let rateLimitTransport = UpdateMockTransport(.success((Data(), httpResponse(403, headers: ["X-RateLimit-Remaining": "0"]))))
+        let rateLimited = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await rateLimitTransport.send(request)
+        })
+        let rateLimitState = await rateLimited.checkForUpdates()
+        precondition(rateLimitState == .failed(.rateLimited))
+
+        let serverTransport = UpdateMockTransport(.success((Data(), httpResponse(503))))
+        let server = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await serverTransport.send(request)
+        })
+        let serverState = await server.checkForUpdates()
+        precondition(serverState == .failed(.server(503)))
+
+        let malformedTransport = UpdateMockTransport(.success((Data("not json".utf8), httpResponse(200))))
+        let malformed = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await malformedTransport.send(request)
+        })
+        let malformedState = await malformed.checkForUpdates()
+        precondition(malformedState == .failed(.invalidResponse))
+
+        let offlineTransport = UpdateMockTransport(.failure(URLError(.notConnectedToInternet)))
+        let offline = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await offlineTransport.send(request)
+        })
+        let offlineState = await offline.checkForUpdates()
+        precondition(offlineState == .failed(.network))
+
+        // Automatic checks respect the setting, run at most once a day, and only prompt once per version.
+        preferences.removeObject(forKey: "update.lastCheckDate")
+        preferences.removeObject(forKey: "update.notifiedVersion")
+        let automaticTransport = UpdateMockTransport(.success((release, httpResponse(200))))
+        let automatic = AppUpdateChecker(currentVersion: "0.18.1", defaults: preferences, now: { clock.now }, transport: { request in
+            try await automaticTransport.send(request)
+        })
+        let disabledCheck = await automatic.checkAutomaticallyIfDue(isEnabled: false)
+        precondition(disabledCheck == nil)
+        precondition(automaticTransport.requests.isEmpty)
+        let first = await automatic.checkAutomaticallyIfDue(isEnabled: true)
+        precondition(first?.version == "0.19.0")
+        precondition(automaticTransport.requests.count == 1)
+        clock.now.addTimeInterval(60 * 60)
+        let throttled = await automatic.checkAutomaticallyIfDue(isEnabled: true)
+        precondition(throttled == nil)
+        precondition(automaticTransport.requests.count == 1)
+        clock.now.addTimeInterval(24 * 60 * 60)
+        automatic.markNotified(first!)
+        let notified = await automatic.checkAutomaticallyIfDue(isEnabled: true)
+        precondition(notified == nil)
+        precondition(automaticTransport.requests.count == 2)
+        preferences.set("0.18.9", forKey: "update.notifiedVersion")
+        clock.now.addTimeInterval(24 * 60 * 60)
+        let again = await automatic.checkAutomaticallyIfDue(isEnabled: true)
+        precondition(again?.version == "0.19.0")
+        precondition(automaticTransport.requests.count == 3)
+        print("PASS: semantic version comparison, GitHub release parsing, error mapping, and automatic check gating")
     }
 }

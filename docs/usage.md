@@ -42,6 +42,7 @@ Click the gear button in the Mac notch panel or full window, or "Settings…" in
 - Sound: "Play sound when completing a to-do" (on by default) can be turned off under Settings → Sound.
 - Mac notch: closed height matches the menu bar or the physical notch; hover can grow the closed notch slightly and then expand it after a 0.1–1.0 s delay; hover-to-expand toggle, collapse delay after leaving (260/500/800 ms), smooth animation toggle.
 - Mac Settings → Appearance adjusts the notch gear, window shadow, corner scaling, collapse animation, and collapsed and expanded widths.
+- Mac Settings → About: **Check for Updates** sits next to the version number and compares the app with the latest GitHub Release. Automatic checks are on by default, run shortly after launch and at most once a day, and prompt you to download the DMG when a newer version is available; the switch turns them off while manual checks stay available.
 - Settings apply immediately and are saved to the current device's UserDefaults; restoring defaults doesn't affect to-dos.
 - Settings are not synced across devices.
 

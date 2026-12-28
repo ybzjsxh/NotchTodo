@@ -142,6 +142,9 @@
 "settings.appIconChangeFailed" = "Couldn’t change the app icon. Please try again.";
 "settings.about" = "About";
 "settings.accentColor" = "Accent Color";
+"settings.autoUpdateCheck" = "Automatically Check for Updates";
+"settings.autoUpdateCheckHelp" = "Checks GitHub Releases at launch and once a day, then offers the download when a newer version is available. Manual checks still work when off.";
+"settings.checkForUpdates" = "Check for Updates";
 "settings.accentPreview" = "Keep what matters in sight";
 "settings.customColor" = "Custom Color";
 "settings.customColorApply" = "Apply";
@@ -229,6 +232,19 @@
 "settings.pingFang" = "PingFang SC";
 "settings.resetTypography" = "Reset Typography";
 "sync.section" = "Sync";
+
+"update.available.message" = "You're running version %@. Version %@ is available on GitHub Releases.";
+"update.available.status" = "Version %@ is available";
+"update.available.title" = "NotchTodo %@ is available";
+"update.checking" = "Checking for updates…";
+"update.download" = "Download Update";
+"update.error.invalidResponse" = "The release information couldn't be read. Try again later.";
+"update.error.network" = "Couldn't reach GitHub. Check your network connection and try again.";
+"update.error.noRelease" = "No published release is available yet.";
+"update.error.rateLimited" = "GitHub is temporarily limiting requests. Try again later.";
+"update.error.server" = "Update check failed (HTTP %d).";
+"update.later" = "Later";
+"update.upToDate" = "You're up to date";
 "sync.provider" = "Sync service";
 "dav.address" = "WebDAV folder URL";
 "dav.port" = "Port (optional)";
