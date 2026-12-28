@@ -25,7 +25,7 @@ NotchTodo 把待办放进 MacBook 的刘海里：鼠标移入展开一个小面�
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src=".github/assets/readme/main-window.gif" alt="在 NotchTodo 完整窗口中拖动待办左侧手柄调整顺序" width="360"><p align="center"><sub>拖动手柄排序</sub></p></td>
+    <td width="50%" align="center"><img src=".github/assets/readme/main-window.gif" alt="在 NotchTodo 刘海面板中拖动待办左侧手柄调整顺序" width="360"><p align="center"><sub>拖动手柄排序</sub></p></td>
     <td width="50%" align="center"><img src=".github/assets/readme/markdown-preview.gif" alt="笔记中的 Markdown、公式与子任务预览" width="360"><p align="center"><sub>离线渲染 Markdown、公式与子任务</sub></p></td>
   </tr>
   <tr>

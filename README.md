@@ -25,7 +25,7 @@ NotchTodo lives around the MacBook notch: hover to expand a small panel, write a
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src=".github/assets/readme/main-window.gif" alt="Dragging a to-do by its handle to reorder it in the full NotchTodo window" width="360"><p align="center"><sub>Drag a handle to reorder</sub></p></td>
+    <td width="50%" align="center"><img src=".github/assets/readme/main-window.gif" alt="Dragging a to-do by its handle to reorder it in the NotchTodo notch panel" width="360"><p align="center"><sub>Drag a handle to reorder</sub></p></td>
     <td width="50%" align="center"><img src=".github/assets/readme/markdown-preview.gif" alt="Markdown, LaTeX and checklist preview in a note" width="360"><p align="center"><sub>Markdown, LaTeX and checklists, offline</sub></p></td>
   </tr>
   <tr>
