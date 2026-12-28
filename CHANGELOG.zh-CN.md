@@ -4,6 +4,13 @@
 
 macOS 与 iOS/iPadOS 共用版本号。版本规则见 [版本管理](docs/zh-CN/versioning.md)。
 
+## [0.18.1] - 2026-12-28
+
+- NotchTodo 以 [MIT + No Capture 许可证（MITNC-1.1）](LICENSE)开源。
+- macOS、iOS 和 iPadOS 文档：重写 `README.md` 与 `README.zh-CN.md` 并更新演示素材：刘海悬停展开 GIF、完整窗口拖拽排序 GIF、Markdown / LaTeX / 可勾选清单滚动预览 GIF、iOS/iPadOS 专注计时截图，以及切换主题色让待办活跃度热力图变色的设置 GIF；致谢补充 Atoll，并去掉完成音效的来源说明文字。
+- 文档：在 `docs/` 与 `docs/zh-CN/` 新增中英文的使用、同步和构建指南；版本管理文档补充 GitHub Actions 发布流程。
+- 发布（macOS）：新增 `Release` GitHub Actions 工作流（`.github/workflows/release.yml`）。推送 `v*` 标签后会在 macOS 运行器上执行 `./scripts/build-dmg.sh` 生成 `NotchTodo-X.Y.Z-macOS.dmg`，并创建附带 DMG 的 GitHub Release，说明取自本更新记录。
+
 ## [0.18.0] - 2026-12-24
 
 - macOS、iOS 和 iPadOS 新增「设置 → 应用图标」，提供对勾（默认）、勾选框、圆章和经典图标四种方案。对勾、勾选框和圆章在所有设备上统一使用药丸形刘海造型，经典图标保留原版圆角方形图标。

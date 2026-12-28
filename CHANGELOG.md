@@ -4,6 +4,13 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.18.1] - 2026-12-28
+
+- NotchTodo is now open source under the [MIT + No Capture License (MITNC-1.1)](LICENSE).
+- macOS, iOS and iPadOS docs: rewrote `README.md` and `README.zh-CN.md` with new demo media — the notch hover-to-expand GIF, the full-window drag-to-reorder GIF, the scrolling Markdown / LaTeX / checklist preview GIF, the iOS/iPadOS Focus timer screenshot, and a Settings GIF that switches the accent color to recolor the To-Do Activity heatmap — added Atoll to the credits, and dropped the completion sound's source credit text.
+- Docs: added English and Simplified Chinese usage, sync and building guides under `docs/` and `docs/zh-CN/`; the versioning guide now documents the GitHub Actions release flow.
+- Release (macOS): added the `Release` GitHub Actions workflow (`.github/workflows/release.yml`). Pushing a `v*` tag builds `NotchTodo-X.Y.Z-macOS.dmg` with `./scripts/build-dmg.sh` on a macOS runner and creates a GitHub Release with the DMG attached and notes taken from this changelog.
+
 ## [0.18.0] - 2026-12-24
 
 - macOS, iOS and iPadOS add Settings → App Icon with four choices: Checkmark (default), Checkbox, Medallion and Classic. Checkmark, Checkbox and Medallion use unified pill-shaped notch artwork on every device; Classic keeps the original rounded-square icon.
