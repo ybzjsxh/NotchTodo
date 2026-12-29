@@ -4,6 +4,10 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.20.1] - 2026-12-29
+
+- macOS, iOS and iPadOS: long to-do titles in the list now scroll right-to-left on a single line instead of wrapping to two lines. Scrolling respects Reduce Motion and the app animation setting, while short titles stay static.
+
 ## [0.20.0] - 2026-12-29
 
 - macOS adds optional due dates and repeat rules. Quick add recognizes natural-language dates and times (today/tomorrow, weekdays, `YYYY-MM-DD`, month/day, `9:30`, `3pm`, Chinese forms such as 明天, 下周三 and 下午六点) and repeat phrases (每天, 工作日, 每周一, 每月15号, every day, weekdays and similar), previews the parsed schedule above the input, and saves it with the to-do.

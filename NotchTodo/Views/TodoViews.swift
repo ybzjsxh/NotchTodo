@@ -826,11 +826,11 @@ struct TodoListView: View {
     @ViewBuilder
     private func titleControl(for item: TodoItem) -> some View {
         let content = VStack(alignment: .leading, spacing: 7) {
-            Text(item.title)
-                .font(.system(size: compact ? 13 : 15, weight: .medium))
+            MarqueeText(text: item.title,
+                        font: .system(size: compact ? 13 : 15, weight: .medium),
+                        height: compact ? 18 : 20)
                 .strikethrough(item.isCompleted)
                 .foregroundStyle(item.isCompleted ? .secondary : .primary)
-                .lineLimit(2)
             if let due = item.dueDate {
                 dueMetadata(due, recurrence: item.recurrence, completed: item.isCompleted)
             }
