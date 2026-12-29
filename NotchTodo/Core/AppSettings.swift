@@ -163,6 +163,20 @@ struct NoteTypography: Equatable {
 }
 
 #if os(macOS)
+enum NotchTitlePosition: String, CaseIterable, Identifiable {
+    case right
+    case below
+
+    var id: String { rawValue }
+
+    func title(in language: AppLanguage) -> String {
+        switch self {
+        case .right: language.text("settings.notchTitleRight")
+        case .below: language.text("settings.notchTitleBelow")
+        }
+    }
+}
+
 enum NotchClosedHeightMode: String, CaseIterable, Identifiable {
     case matchMenuBar
     case matchRealNotch
@@ -248,6 +262,7 @@ final class AppSettings: ObservableObject {
     @Published var hoverRevealEnabled: Bool { didSet { defaults.set(hoverRevealEnabled, forKey: "hoverRevealEnabled") } }
     @Published var hoverOpenDelay: Double { didSet { defaults.set(hoverOpenDelay, forKey: "hoverOpenDelay") } }
     @Published var notchClosedHeightMode: NotchClosedHeightMode { didSet { defaults.set(notchClosedHeightMode.rawValue, forKey: "notchClosedHeightMode") } }
+    @Published var notchTitlePosition: NotchTitlePosition { didSet { defaults.set(notchTitlePosition.rawValue, forKey: "notchTitlePosition") } }
     @Published var showsNotchSettings: Bool { didSet { defaults.set(showsNotchSettings, forKey: "showsNotchSettings") } }
     @Published var notchShadowEnabled: Bool { didSet { defaults.set(notchShadowEnabled, forKey: "notchShadowEnabled") } }
     @Published var scalesNotchCorners: Bool { didSet { defaults.set(scalesNotchCorners, forKey: "scalesNotchCorners") } }
@@ -286,6 +301,8 @@ final class AppSettings: ObservableObject {
         hoverOpenDelay = (min(max(openDelay, 0), 1) * 10).rounded() / 10
         notchClosedHeightMode = defaults.string(forKey: "notchClosedHeightMode")
             .flatMap(NotchClosedHeightMode.init(rawValue:)) ?? .matchMenuBar
+        notchTitlePosition = defaults.string(forKey: "notchTitlePosition")
+            .flatMap(NotchTitlePosition.init(rawValue:)) ?? .right
         showsNotchSettings = defaults.object(forKey: "showsNotchSettings") as? Bool ?? true
         notchShadowEnabled = defaults.bool(forKey: "notchShadowEnabled")
         scalesNotchCorners = defaults.bool(forKey: "scalesNotchCorners")
@@ -310,6 +327,7 @@ final class AppSettings: ObservableObject {
         hoverRevealEnabled = true
         hoverOpenDelay = 0.3
         notchClosedHeightMode = .matchMenuBar
+        notchTitlePosition = .right
         showsNotchSettings = true
         notchShadowEnabled = false
         scalesNotchCorners = false

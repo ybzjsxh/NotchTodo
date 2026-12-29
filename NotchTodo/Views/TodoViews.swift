@@ -723,16 +723,37 @@ struct TodoListView: View {
 
     private var quickAdd: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
-        return HStack(spacing: 10) {
-            Image(systemName: "plus").foregroundStyle(palette.ink)
-            TextField(language.text("list.quickAdd"), text: $newTitle)
-                .textFieldStyle(.plain)
-                .focused($adding)
-                .onSubmit(add)
-            Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3) }
-                .buttonStyle(.plain).symbolRenderingMode(.palette).foregroundStyle(palette.onFill, palette.fill)
-                .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityLabel(language.text("list.add"))
+        let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsed = TodoQuickAddParser.parse(trimmed, now: Date.now, calendar: calendar)
+        let hasSchedule = !trimmed.isEmpty && (parsed.dueDate != nil || parsed.recurrence != nil)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "plus").foregroundStyle(palette.ink)
+                TextField(language.text("list.quickAdd"), text: $newTitle)
+                    .textFieldStyle(.plain)
+                    .focused($adding)
+                    .onSubmit(add)
+                Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3) }
+                    .buttonStyle(.plain).symbolRenderingMode(.palette).foregroundStyle(palette.onFill, palette.fill)
+                    .disabled(trimmed.isEmpty)
+                    .accessibilityLabel(language.text("list.add"))
+            }
+            if hasSchedule {
+                HStack(spacing: 10) {
+                    if let due = parsed.dueDate {
+                        Label(dueSummary(due, completed: false), systemImage: "calendar")
+                    }
+                    if let rule = parsed.recurrence {
+                        Label(TodoSchedule.summary(of: rule, anchor: parsed.dueDate ?? Date.now,
+                                                   language: language, calendar: calendar), systemImage: "repeat")
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(palette.ink)
+                .lineLimit(1)
+                .padding(.leading, 26)
+                .accessibilityElement(children: .combine)
+            }
         }
         .padding(14)
         .background(Theme.surface(for: colorScheme), in: shape)
@@ -745,14 +766,37 @@ struct TodoListView: View {
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(contentSpace)) }) { quickAddFrame = $0 }
     }
 
+    /// Compact human summary of a due date for row badges and the quick-add preview.
+    private func dueSummary(_ date: Date, completed: Bool) -> String {
+        let now = Date.now
+        let time = date.formatted(.dateTime.hour().minute().locale(language.locale))
+        if calendar.isDateInToday(date) { return "\(language.text("schedule.today")) \(time)" }
+        if calendar.isDateInTomorrow(date) { return "\(language.text("schedule.tomorrow")) \(time)" }
+        if calendar.isDateInYesterday(date) {
+            return completed ? "\(language.text("schedule.yesterday")) \(time)"
+                : "\(language.text("schedule.overdue")) · \(time)"
+        }
+        if date < now && !completed {
+            return "\(language.text("schedule.overdue")) · " + date.formatted(
+                .dateTime.month(.abbreviated).day().hour().minute().locale(language.locale))
+        }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: date)).day ?? 0
+        if days > 0 && days < 7 {
+            return date.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(language.locale))
+        }
+        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(language.locale))
+    }
+
     private func emptyTitle(completed: Bool) -> String {
         guard query.isEmpty else { return language.text("list.noMatches") }
         return language.text(completed ? "list.emptyCompleted" : "list.emptyPending")
     }
 
     private func toggleCompletion(_ item: TodoItem) {
+        let wasCompleted = item.isCompleted
         store.toggle(item)
-        if store.items.first(where: { $0.id == item.id })?.isCompleted == true {
+        if !wasCompleted {
             CompletionSoundPlayer.shared.play(settings: settings)
         }
     }
@@ -787,6 +831,9 @@ struct TodoListView: View {
                 .strikethrough(item.isCompleted)
                 .foregroundStyle(item.isCompleted ? .secondary : .primary)
                 .lineLimit(2)
+            if let due = item.dueDate {
+                dueMetadata(due, recurrence: item.recurrence, completed: item.isCompleted)
+            }
             if !item.notes.isEmpty { noteMetadata(item.notes) }
             if let seconds = item.focusSeconds, seconds >= 1 {
                 Text(language.text("focus.total", FocusDuration.short(seconds, language: language)))
@@ -806,6 +853,22 @@ struct TodoListView: View {
         Button { selected = item } label: { content }
             .buttonStyle(.plain)
         #endif
+    }
+
+    private func dueMetadata(_ due: Date, recurrence: TodoRecurrence?, completed: Bool) -> some View {
+        let urgent = !completed && (due < Date.now || calendar.isDateInToday(due))
+        return HStack(spacing: 8) {
+            Label(dueSummary(due, completed: completed), systemImage: "calendar")
+                .foregroundStyle(urgent ? palette.ink : .secondary)
+            if let recurrence {
+                Label(TodoSchedule.summary(of: recurrence, anchor: due, language: language, calendar: calendar),
+                      systemImage: "repeat")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.system(size: 10))
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 
     private func noteMetadata(_ notes: String) -> some View {
@@ -1640,6 +1703,7 @@ struct TodoEditor: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            scheduleControls
             Divider()
             ZStack(alignment: .topLeading) {
                 Group {
@@ -1788,6 +1852,78 @@ struct TodoEditor: View {
         renderedNote.source.isEmpty ? language.text("editor.emptyNotes") : renderedNote.source
     }
 
+    private var dueEnabled: Binding<Bool> {
+        Binding(get: { item.dueDate != nil }, set: { on in
+            if on {
+                if item.dueDate == nil { item.dueDate = TodoSchedule.defaultDueDate(now: Date.now) }
+            } else {
+                item.dueDate = nil
+                item.recurrence = nil
+            }
+        })
+    }
+
+    private var dueBinding: Binding<Date> {
+        Binding(get: { item.dueDate ?? Date.now }, set: { item.dueDate = $0 })
+    }
+
+    private var recurrenceOption: Binding<Int> {
+        Binding(get: {
+            switch item.recurrence?.kind {
+            case .daily: return 1
+            case .weekdays: return 2
+            case .weekly: return 3
+            case .monthly: return 4
+            case nil: return 0
+            }
+        }, set: { value in
+            let calendar = Calendar.current
+            if item.dueDate == nil { item.dueDate = TodoSchedule.defaultDueDate(now: Date.now, calendar: calendar) }
+            switch value {
+            case 1: item.recurrence = TodoRecurrence(kind: .daily)
+            case 2: item.recurrence = TodoRecurrence(kind: .weekdays)
+            case 3:
+                let weekday = item.dueDate.map { calendar.component(.weekday, from: $0) } ?? calendar.component(.weekday, from: Date.now)
+                item.recurrence = TodoRecurrence(kind: .weekly, weekdays: [weekday])
+            case 4:
+                let day = item.dueDate.map { calendar.component(.day, from: $0) } ?? calendar.component(.day, from: Date.now)
+                item.recurrence = TodoRecurrence(kind: .monthly, dayOfMonth: day)
+            default: item.recurrence = nil
+            }
+        })
+    }
+
+    private var scheduleControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Toggle(isOn: dueEnabled) { Label(language.text("schedule.due"), systemImage: "calendar") }
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                Spacer(minLength: 8)
+                if item.dueDate != nil {
+                    DatePicker("", selection: dueBinding, displayedComponents: [.date, .hourAndMinute])
+                        .labelsHidden()
+                }
+            }
+            if item.dueDate != nil {
+                HStack(spacing: 12) {
+                    Label(language.text("schedule.repeat"), systemImage: "repeat")
+                    Spacer(minLength: 8)
+                    Picker("", selection: recurrenceOption) {
+                        Text(language.text("schedule.never")).tag(0)
+                        Text(language.text("schedule.everyDay")).tag(1)
+                        Text(language.text("schedule.weekdays")).tag(2)
+                        Text(language.text("schedule.weekly")).tag(3)
+                        Text(language.text("schedule.monthly")).tag(4)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                }
+            }
+        }
+        .font(.callout)
+    }
+
     private func titleFont(_ typography: NoteTypography) -> Font {
         #if os(macOS)
         let size = NSFont.preferredFont(forTextStyle: .title2).pointSize
@@ -1820,6 +1956,8 @@ struct TodoEditor: View {
         var updated = store.items.first { $0.id == item.id } ?? item
         if item.title != original.title { updated.title = item.title }
         if !item.notes.utf8.elementsEqual(original.notes.utf8) { updated.notes = item.notes }
+        if item.dueDate != original.dueDate { updated.dueDate = item.dueDate }
+        if item.recurrence != original.recurrence { updated.recurrence = item.recurrence }
         let imageIDs = NoteMarkdownImages(updated.notes).ids
         let imports = imageDrafts.filter { imageIDs.contains($0.attachment.id) }
         let removed = Set(updated.images.map(\.id)).subtracting(imageIDs)

@@ -17,6 +17,13 @@ struct TodoItem: Identifiable, Codable, Equatable {
     /// Finished focus time accumulated across sessions, in seconds. Optional so archives
     /// written by earlier builds still decode; a missing value means no time recorded yet.
     var focusSeconds: TimeInterval? = nil
+    /// When the to-do is scheduled. Optional for the same reason: older archives have no dates.
+    var dueDate: Date? = nil
+    /// Repeat rule anchored on `dueDate`. The repeating series keeps one active
+    /// occurrence at a time; the next one is generated when its calendar day arrives.
+    var recurrence: TodoRecurrence? = nil
+    /// Identifies all occurrences belonging to the same repeating series.
+    var seriesID: UUID? = nil
 
     var completionDate: Date? {
         guard isCompleted else { return nil }

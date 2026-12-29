@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/readme/hero-hover.gif" alt="Moving the pointer to the notch expands the NotchTodo panel to show the to-do list" width="420">
+  <img src=".github/assets/readme/hero-hover.gif" alt="A MacBook shows NotchTodo at the notch; the camera zooms in to the notch, then the pointer moves to it and expands the panel to reveal the to-do list" width="420">
 </p>
 
 NotchTodo lives around the MacBook notch: hover to expand a small panel, write a to-do in the add bar, tick it off, or start a focus timer — and pick the same list up on your iPhone or iPad. Notes render Markdown, LaTeX and checkable subtasks offline, and to-dos can sync through iCloud or your own WebDAV server.

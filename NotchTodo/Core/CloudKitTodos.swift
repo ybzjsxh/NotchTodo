@@ -53,6 +53,7 @@ struct TodoCloudPayload: Codable {
               item.createdAt.timeIntervalSince1970.isFinite,
               item.updatedAt.timeIntervalSince1970.isFinite,
               item.deletedAt.map({ $0.timeIntervalSince1970.isFinite }) ?? true,
+              item.dueDate.map({ $0.timeIntervalSince1970.isFinite }) ?? true,
               ids.count == Set(ids).count, Set(images.keys) == Set(ids),
               images.values.allSatisfy({ !$0.isEmpty }) else { throw CocoaError(.fileReadCorruptFile) }
         let totalImageBytes = images.values.reduce(0) { $0 + $1.count }

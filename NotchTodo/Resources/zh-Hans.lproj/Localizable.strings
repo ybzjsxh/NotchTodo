@@ -198,6 +198,9 @@
 "settings.notchHeight" = "收起时的刘海高度";
 "settings.notchHeightMenuBar" = "与菜单栏高度相同";
 "settings.notchHeightReal" = "与实体刘海高度相同";
+"settings.notchTitlePosition" = "标题位置";
+"settings.notchTitleRight" = "刘海右侧";
+"settings.notchTitleBelow" = "刘海下方居中";
 "settings.hoverReveal" = "展开前先略微放大";
 "settings.hoverRevealHelp" = "鼠标移入后刘海先放大一点；开启悬停展开时，停留到设定时长后再完全展开。";
 "settings.hoverOpenDelay" = "悬停多久后展开";
@@ -276,3 +279,23 @@
 "dav.ats" = "服务器使用 HTTP。系统要求非本地地址使用 HTTPS，请改用 https:// 地址。";
 "dav.tls" = "无法验证服务器的 TLS 证书。请安装其 CA 证书，或使用系统信任的证书。";
 "dav.unreachable" = "无法连接服务器，请检查地址、端口和网络连接。";
+
+"schedule.due" = "截止";
+"schedule.repeat" = "重复";
+"schedule.never" = "不重复";
+"schedule.everyDay" = "每天";
+"schedule.weekdays" = "工作日";
+"schedule.weekly" = "每周";
+"schedule.monthly" = "每月";
+"schedule.weeklyOn" = "每周 %@";
+"schedule.monthlyOn" = "每月 %lld 日";
+"schedule.today" = "今天";
+"schedule.tomorrow" = "明天";
+"schedule.yesterday" = "昨天";
+"schedule.overdue" = "已超时";
+"schedule.soon" = "不到1分钟";
+"schedule.minutes" = "%lld分";
+"schedule.hoursOnly" = "%lld小时";
+"schedule.hoursMinutes" = "%lld小时%lld分";
+"schedule.daysOnly" = "%lld天";
+"schedule.daysHours" = "%lld天%lld小时";

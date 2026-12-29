@@ -226,6 +226,11 @@ struct SettingsView: View {
                         Text(mode.title(in: language)).tag(mode)
                     }
                 }
+                Picker(language.text("settings.notchTitlePosition"), selection: $settings.notchTitlePosition) {
+                    ForEach(NotchTitlePosition.allCases) { position in
+                        Text(position.title(in: language)).tag(position)
+                    }
+                }
                 Toggle(language.text("settings.hover"), isOn: $settings.hoverEnabled)
                 Toggle(isOn: $settings.hoverRevealEnabled) {
                     VStack(alignment: .leading, spacing: 2) {

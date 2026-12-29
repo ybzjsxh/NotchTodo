@@ -13,6 +13,8 @@ import UniformTypeIdentifiers
         try checkCurrentTask(at: root.appendingPathComponent("focus.sqlite"))
         try checkImages(at: root.appendingPathComponent("images.sqlite"))
         try checkClearedImageReclamation(at: root.appendingPathComponent("cleared-images.sqlite"))
+        try checkSchedule(at: root.appendingPathComponent("schedule.sqlite"))
+        try checkMCP(at: root.appendingPathComponent("mcp.sqlite"))
         try await checkCloudSync(in: root)
         try await checkWebDAV(in: root)
         checkActivity()
@@ -159,6 +161,7 @@ import UniformTypeIdentifiers
         settings.hoverRevealEnabled = false
         settings.hoverOpenDelay = 0.8
         settings.notchClosedHeightMode = .matchRealNotch
+        settings.notchTitlePosition = .below
         settings.notchWidths.collapsed = 350
         settings.notchWidths.expanded = 800
 
@@ -168,6 +171,7 @@ import UniformTypeIdentifiers
         precondition(!restored.showsMenuBarIcon)
         precondition(!restored.hoverRevealEnabled && restored.hoverOpenDelay == 0.8)
         precondition(restored.notchClosedHeightMode == .matchRealNotch)
+        precondition(restored.notchTitlePosition == .below)
 
         let physical = NotchWidthLimits(physicalCutout: 174.5, displayWidth: 1440)
         let capsule = NotchWidthLimits(physicalCutout: nil, displayWidth: 640)
@@ -191,12 +195,15 @@ import UniformTypeIdentifiers
         precondition(resetAll.showsMenuBarIcon)
         precondition(resetAll.hoverRevealEnabled && resetAll.hoverOpenDelay == 0.3)
         precondition(resetAll.notchClosedHeightMode == .matchMenuBar)
+        precondition(resetAll.notchTitlePosition == .right)
         precondition(!resetAll.notchShadowEnabled && !resetAll.scalesNotchCorners && !resetAll.usesSimpleNotchClose)
         // Older builds have no stored values; oversized or unknown values fall back safely.
         defaults.set(4.5, forKey: "hoverOpenDelay")
         defaults.set("diagonal", forKey: "notchClosedHeightMode")
+        defaults.set("sideways", forKey: "notchTitlePosition")
         let invalidNotch = AppSettings(defaults: defaults)
         precondition(invalidNotch.hoverOpenDelay == 1 && invalidNotch.notchClosedHeightMode == .matchMenuBar)
+        precondition(invalidNotch.notchTitlePosition == .right)
         defaults.set(-3.0, forKey: "hoverOpenDelay")
         precondition(AppSettings(defaults: defaults).hoverOpenDelay == 0)
         print("PASS: notch appearance persistence, width limits across screens, and resets")
@@ -794,4 +801,259 @@ import UniformTypeIdentifiers
         precondition(automaticTransport.requests.count == 3)
         print("PASS: semantic version comparison, GitHub release parsing, error mapping, and automatic check gating")
     }
+
+    // MARK: - Schedule parsing, recurrence and next-up
+
+    private static func testCalendar() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return calendar
+    }
+
+    private static func fixedDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int,
+                                  _ minute: Int, _ calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+    }
+
+    @MainActor private static func checkSchedule(at url: URL) throws {
+        let calendar = testCalendar()
+        let now = fixedDate(2026, 12, 29, 8, 0, calendar) // Tuesday
+        func parse(_ text: String) -> TodoQuickAdd {
+            TodoQuickAddParser.parse(text, now: now, calendar: calendar)
+        }
+
+        var result = parse("9:30 开会")
+        precondition(result.title == "开会")
+        precondition(result.dueDate == fixedDate(2026, 12, 29, 9, 30, calendar))
+        precondition(result.recurrence == nil)
+
+        result = parse("下午六点 取快递")
+        precondition(result.title == "取快递")
+        precondition(result.dueDate == fixedDate(2026, 12, 29, 18, 0, calendar))
+
+        result = parse("下午六点取快递")
+        precondition(result.title == "取快递" && result.dueDate == fixedDate(2026, 12, 29, 18, 0, calendar))
+
+        result = parse("明天 9:30 开会")
+        precondition(result.title == "开会" && result.dueDate == fixedDate(2026, 12, 30, 9, 30, calendar))
+
+        result = parse("明天下午三点 开会")
+        precondition(result.title == "开会" && result.dueDate == fixedDate(2026, 12, 30, 15, 0, calendar))
+
+        result = parse("晚上八点 看电影")
+        precondition(result.title == "看电影" && result.dueDate == fixedDate(2026, 12, 29, 20, 0, calendar))
+
+        result = parse("10:00 吃药 每天")
+        precondition(result.title == "吃药")
+        precondition(result.dueDate == fixedDate(2026, 12, 29, 10, 0, calendar))
+        precondition(result.recurrence == TodoRecurrence(kind: .daily))
+
+        result = parse("每天 8:00 喝水")
+        precondition(result.title == "喝水")
+        precondition(result.dueDate == fixedDate(2026, 12, 30, 8, 0, calendar))
+        precondition(result.recurrence?.kind == .daily)
+
+        result = parse("每周一三五 10:00 复盘")
+        precondition(result.title == "复盘")
+        precondition(result.recurrence == TodoRecurrence(kind: .weekly, weekdays: [2, 4, 6]))
+        precondition(result.dueDate == fixedDate(2026, 12, 30, 10, 0, calendar))
+
+        result = parse("每周一 10:00 站会")
+        precondition(result.title == "站会" && result.recurrence == TodoRecurrence(kind: .weekly, weekdays: [2]))
+        precondition(result.dueDate == fixedDate(2027, 1, 4, 10, 0, calendar))
+
+        result = parse("every Monday 10am standup")
+        precondition(result.title == "standup" && result.recurrence == TodoRecurrence(kind: .weekly, weekdays: [2]))
+        precondition(result.dueDate == fixedDate(2027, 1, 4, 10, 0, calendar))
+
+        result = parse("工作日 9:00 站会")
+        precondition(result.title == "站会" && result.recurrence == TodoRecurrence(kind: .weekdays))
+        precondition(result.dueDate == fixedDate(2026, 12, 29, 9, 0, calendar))
+
+        result = parse("12月31日 20:00 跨年")
+        precondition(result.title == "跨年" && result.dueDate == fixedDate(2026, 12, 31, 20, 0, calendar))
+
+        result = parse("每月 1 号 10:00 交房租")
+        precondition(result.title == "交房租")
+        precondition(result.recurrence == TodoRecurrence(kind: .monthly, dayOfMonth: 1))
+        precondition(result.dueDate == fixedDate(2027, 1, 1, 10, 0, calendar))
+
+        result = parse("3pm call")
+        precondition(result.title == "call" && result.dueDate == fixedDate(2026, 12, 29, 15, 0, calendar))
+
+        result = parse("tomorrow at 9:30am dentist")
+        precondition(result.title == "dentist" && result.dueDate == fixedDate(2026, 12, 30, 9, 30, calendar))
+
+        result = parse("买 3 个苹果")
+        precondition(result.title == "买 3 个苹果" && result.dueDate == nil && result.recurrence == nil)
+
+        result = parse("下午六点")
+        precondition(result.title == "下午六点" && result.dueDate == nil)
+
+        // Recurrence stepping: daily, weekdays, multi-day weekly and month-end clamping.
+        let daily = TodoRecurrence(kind: .daily)
+        let dailyAnchor = fixedDate(2026, 12, 29, 10, 0, calendar)
+        precondition(TodoSchedule.nextOccurrence(of: daily, after: dailyAnchor, anchor: dailyAnchor, calendar: calendar)
+            == fixedDate(2026, 12, 30, 10, 0, calendar))
+
+        let weekdays = TodoRecurrence(kind: .weekdays)
+        let friday = fixedDate(2027, 1, 1, 10, 0, calendar)
+        precondition(TodoSchedule.nextOccurrence(of: weekdays, after: friday, anchor: friday, calendar: calendar)
+            == fixedDate(2027, 1, 4, 10, 0, calendar))
+
+        let weekly = TodoRecurrence(kind: .weekly, weekdays: [2, 4, 6])
+        let wednesday = fixedDate(2026, 12, 30, 10, 0, calendar)
+        precondition(TodoSchedule.nextOccurrence(of: weekly, after: wednesday, anchor: wednesday, calendar: calendar)
+            == fixedDate(2027, 1, 1, 10, 0, calendar))
+
+        let monthly = TodoRecurrence(kind: .monthly, dayOfMonth: 31)
+        let january = fixedDate(2026, 1, 31, 10, 0, calendar)
+        precondition(TodoSchedule.nextOccurrence(of: monthly, after: january, anchor: january, calendar: calendar)
+            == fixedDate(2026, 2, 28, 10, 0, calendar))
+
+        // Store integration: parsed add, next-up selection and repeating rollover.
+        var clock = now
+        let store = TodoStore(url: url, now: { clock })
+        let meetingID = store.add(title: "明天 9:30 开会")!
+        precondition(store.active.count == 1)
+        precondition(store.active[0].title == "开会")
+        precondition(store.active[0].dueDate == fixedDate(2026, 12, 30, 9, 30, calendar))
+        precondition(store.nextUp?.id == meetingID)
+
+        let errandID = store.add(title: "下午六点 取快递")!
+        precondition(store.nextUp?.id == errandID)
+        precondition(store.nextUp?.title == "取快递")
+
+        let medicineID = store.add(title: "每天 10:00 吃药")!
+        precondition(store.active.first { $0.id == medicineID }?.recurrence?.kind == .daily)
+
+        clock = fixedDate(2026, 12, 29, 10, 5, calendar)
+        let medicine = store.active.first { $0.id == medicineID }!
+        store.toggle(medicine)
+        let history = store.active.first { $0.id == medicineID }!
+        precondition(history.isCompleted)
+        // Unlike the old rollover, checking off keeps this day's occurrence checked
+        // and does not spawn tomorrow's pending item in today's list.
+        precondition(history.recurrence?.kind == .daily)
+        precondition(history.seriesID != nil)
+        precondition(!store.pending.contains { $0.title == "吃药" })
+
+        let oneOff = store.active.first { $0.id == meetingID }!
+        store.toggle(oneOff)
+        precondition(store.active.first { $0.id == meetingID }?.isCompleted == true)
+        precondition(store.nextUp?.id == errandID)
+
+        // The next day arrives: materialize the next occurrence once, without spawning
+        // another until this one is checked off.
+        clock = fixedDate(2026, 12, 30, 0, 5, calendar)
+        precondition(store.materializeRecurring())
+        let rolled = store.pending.first { $0.title == "吃药" }!
+        precondition(rolled.id != medicineID)
+        precondition(rolled.recurrence?.kind == .daily)
+        precondition(rolled.seriesID == history.seriesID)
+        precondition(rolled.dueDate == fixedDate(2026, 12, 30, 10, 0, calendar))
+        precondition(store.active.first { $0.id == medicineID }?.recurrence == nil)
+        precondition(!store.materializeRecurring())
+
+        // schedule survives a reload from SQLite
+        let reloaded = TodoStore(url: url)
+        precondition(reloaded.active.first { $0.id == errandID }?.dueDate == fixedDate(2026, 12, 29, 18, 0, calendar))
+        precondition(reloaded.active.first { $0.id == medicineID }?.isCompleted == true)
+        precondition(reloaded.pending.contains { $0.id == rolled.id && $0.recurrence?.kind == .daily })
+        print("PASS: quick-add schedule parsing, recurrence stepping, next-up and repeating completion")
+    }
+
+    @MainActor private static func checkMCP(at url: URL) throws {
+        let calendar = testCalendar()
+        let fixed = fixedDate(2026, 12, 29, 8, 0, calendar)
+        let lines: [String] = [
+            #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"tests","version":"1"}}}"#,
+            #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+            #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+            #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"todo_add","arguments":{"title":"明天 9:30 开会"}}}"#,
+            #"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"todo_add","arguments":{"title":"每天 8:00 吃药"}}}"#,
+            #"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"todo_list","arguments":{}}}"#,
+            #"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"todo_complete","arguments":{"title":"吃药"}}}"#,
+            #"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"todo_next","arguments":{}}}"#,
+            #"{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"todo_delete","arguments":{"title":"开会"}}}"#,
+            #"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"todo_list","arguments":{}}}"#,
+            #"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"unknown_tool","arguments":{}}}"#
+        ]
+        var index = 0
+        var outputs: [String] = []
+        var notifications = 0
+        let server = TodoMCPServer(
+            repository: TodoRepository(url: url), version: "test",
+            now: { fixed }, calendar: calendar,
+            readLine: {
+                guard index < lines.count else { return nil }
+                defer { index += 1 }
+                return lines[index]
+            },
+            writeLine: { outputs.append($0) },
+            notifyChange: { notifications += 1 }
+        )
+        server.run()
+
+        func response(_ id: Int) -> [String: Any] {
+            for line in outputs {
+                guard let data = line.data(using: .utf8),
+                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      (object["id"] as? NSNumber)?.intValue == id else { continue }
+                return object
+            }
+            preconditionFailure("missing response \(id)")
+        }
+        func payload(_ id: Int) -> [String: Any] {
+            let result = response(id)["result"] as? [String: Any]
+            let content = result?["content"] as? [[String: Any]]
+            let text = content?.first?["text"] as? String ?? "{}"
+            let data = Data(text.utf8)
+            return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        }
+
+        precondition(outputs.count == 10)
+        let initResult = response(1)["result"] as? [String: Any]
+        precondition((initResult?["serverInfo"] as? [String: Any])?["name"] as? String == "notchtodo")
+
+        let tools = (response(2)["result"] as? [String: Any])?["tools"] as? [[String: Any]]
+        let names = Set(tools?.compactMap { $0["name"] as? String } ?? [])
+        precondition(names == ["todo_list", "todo_add", "todo_complete", "todo_update", "todo_delete", "todo_next"])
+
+        let added = payload(3)
+        precondition(added["ok"] as? Bool == true)
+        let addedItem = added["item"] as? [String: Any]
+        precondition(addedItem?["title"] as? String == "开会")
+        precondition((addedItem?["due"] as? String)?.hasPrefix("2026-12-30T09:30:00") == true)
+
+        let repeating = payload(4)
+        let repeatingItem = repeating["item"] as? [String: Any]
+        precondition((repeatingItem?["recurrence"] as? [String: Any])?["kind"] as? String == "daily")
+        precondition((repeatingItem?["due"] as? String)?.hasPrefix("2026-12-30T08:00:00") == true)
+
+        precondition(payload(5)["count"] as? Int == 2)
+
+        // Checking off a repeating item keeps this occurrence checked; next is a preview
+        // of the following occurrence, not a newly inserted pending item.
+        let completed = payload(6)
+        let completedItem = completed["item"] as? [String: Any]
+        precondition(completedItem?["completed"] as? Bool == true)
+        let successor = completed["next"] as? [String: Any]
+        precondition(successor?["completed"] as? Bool == false)
+        precondition(successor?["id"] as? String != completedItem?["id"] as? String)
+        precondition((successor?["due"] as? String)?.hasPrefix("2026-12-31T08:00:00") == true)
+
+        // The following occurrence is on 12-31, so the 12-30 meeting is next up.
+        let next = payload(7)
+        precondition((next["item"] as? [String: Any])?["title"] as? String == "开会")
+        precondition(next["overdue"] as? Bool == false)
+
+        precondition(payload(8)["ok"] as? Bool == true)
+        precondition(payload(9)["count"] as? Int == 0)
+        precondition((response(10)["error"] as? [String: Any])?["code"] as? Int == -32602)
+
+        precondition(notifications == 4)
+        print("PASS: stdio MCP initialize, tools/list, add, list, complete, next, delete and validation")
+    }
+
 }

@@ -4,6 +4,16 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 macOS, iOS and iPadOS share the same version number. See [version management](docs/versioning.md) for the rules.
 
+## [0.20.0] - 2026-12-29
+
+- macOS adds optional due dates and repeat rules. Quick add recognizes natural-language dates and times (today/tomorrow, weekdays, `YYYY-MM-DD`, month/day, `9:30`, `3pm`, Chinese forms such as 明天, 下周三 and 下午六点) and repeat phrases (每天, 工作日, 每周一, 每月15号, every day, weekdays and similar), previews the parsed schedule above the input, and saves it with the to-do.
+- The to-do editor adds a Due switch with a date and time picker and a Repeat menu (Never, Every Day, Weekdays, Weekly, Monthly). Rows show due and repeat badges, highlight overdue and today's items, and support both English and Simplified Chinese.
+- A repeating to-do keeps one active occurrence at a time: checking it off marks that occurrence complete without immediately spawning a new row, and the next occurrence is created when its calendar day arrives at launch or from a one-minute timer while the app runs. Changing a completed occurrence to Never or another rule stops future occurrences. Due dates, repeat rules and series identifiers travel with the to-do payload, and non-finite due dates are rejected during validation.
+- When no focus task is running, the closed notch now shows the next scheduled pending to-do with its time, title and a live countdown, falling back to the pending count when nothing is scheduled. A new Title Position setting places the collapsed title either to the right of the notch or centered below it. Long titles scroll right-to-left with a short pause at each end, respecting Reduce Motion and the app animation setting.
+- macOS adds a local stdio MCP server launched with `NotchTodo --mcp`. It exposes `todo_list`, `todo_add`, `todo_complete`, `todo_update`, `todo_delete` and `todo_next` over the same SQLite database, and the running app reloads automatically after external writes.
+- Docs and media: updated the README hero GIF to a MacBook demo — the camera zooms in on the notch, a native macOS pointer moves in, and the panel expands and holds.
+- Tests: added coverage for quick-add schedule parsing, recurrence stepping and single-occurrence materialization, next-up selection and countdown, and the MCP handshake, tools and validation.
+
 ## [0.19.0] - 2026-12-29
 
 - macOS: added app update checks. The app checks GitHub Releases shortly after launch and at most once a day by default, then prompts to download the DMG when a newer version is available; a version already prompted is not shown again automatically.

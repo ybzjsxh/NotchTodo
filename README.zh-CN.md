@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/readme/hero-hover.gif" alt="鼠标移到刘海后，NotchTodo 面板展开显示待办列表" width="420">
+  <img src=".github/assets/readme/hero-hover.gif" alt="MacBook 上的 NotchTodo 在刘海处显示下一件日程；镜头先拉近，鼠标再移到刘海并展开待办面板" width="420">
 </p>
 
 NotchTodo 把待办放进 MacBook 的刘海里：鼠标移入展开一个小面板，在新增栏写下一件事、勾选完成，或开始专注计时；同一份列表也能在 iPhone 和 iPad 上继续用。笔记离线支持 Markdown、LaTeX 和可勾选子任务，待办可通过 iCloud 或自建 WebDAV 同步。

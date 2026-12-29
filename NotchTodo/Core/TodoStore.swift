@@ -27,6 +27,7 @@ final class TodoStore: ObservableObject {
     @Published private(set) var lastFocusSummary: FocusSummary? = nil
     lazy var cloudSync = TodoCloudSync(store: self)
     let repository: TodoRepository
+    private let usesDefaultLocation: Bool
     private let now: () -> Date
     private var loadFailed = false
     private var revision: Int64 = 0
@@ -41,6 +42,8 @@ final class TodoStore: ObservableObject {
     var remaining: Int { pending.count }
     var completedCount: Int { completed.count }
     var currentTask: TodoItem? { items.first { $0.id == archive.focus?.taskID } }
+    /// Soonest pending to-do with a date, shown in the closed notch when no focus task runs.
+    var nextUp: TodoItem? { TodoItem.nextUp(in: pending) }
     var isCurrentTaskPaused: Bool { archive.focus?.isPaused == true }
     var nextTask: TodoItem? {
         let tasks = pending
@@ -50,12 +53,14 @@ final class TodoStore: ObservableObject {
 
     init(url: URL? = nil, now: @escaping () -> Date = Date.init) {
         self.now = now
+        usesDefaultLocation = url == nil
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         repository = TodoRepository(url: url ?? root.appendingPathComponent("NotchTodo/tasks.sqlite"))
         do {
             try reload()
             // A quit during the undo window leaves blobs behind; the next launch drops them.
             discardImagesFromTombstones()
+            materializeRecurring()
             if url == nil, archive.cloudEnabled == true { cloudSync.schedule() }
         }
         catch {
@@ -63,11 +68,16 @@ final class TodoStore: ObservableObject {
             self.error = .load(error)
         }
     }
+    /// Adds a to-do from quick-add text, reading a leading date/time and repeat rule out of it.
     @discardableResult
     func add(title: String, notes: String = "") -> UUID? {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return nil }
-        var item = TodoItem(title: title, notes: notes)
+        let raw = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        let parsed = TodoQuickAddParser.parse(raw, now: now())
+        var item = TodoItem(title: parsed.title, notes: notes)
+        item.dueDate = parsed.dueDate
+        item.recurrence = parsed.recurrence
+        if item.recurrence != nil { item.seriesID = item.id }
         if archive.cloud != nil {
             item.cloudOrder = min(-item.createdAt.timeIntervalSinceReferenceDate, (items.first?.cloudOrder ?? 0) - 1)
         }
@@ -154,6 +164,11 @@ final class TodoStore: ObservableObject {
         updated.cloudOrder = copy[index].cloudOrder
         updated.title = title
         updated.updatedAt = updatedAt
+        if updated.recurrence != nil {
+            if updated.seriesID == nil { updated.seriesID = updated.id }
+        } else {
+            updated.seriesID = nil
+        }
         // Completion time belongs to the moment the box was checked, not to later edits.
         // The editor and older archives can hand us a completed item without one.
         if updated.isCompleted {
@@ -178,10 +193,75 @@ final class TodoStore: ObservableObject {
         return commitArchive(next, importing: imports, removing: removed)
     }
     func toggle(_ item: TodoItem) {
-        var copy = item
+        guard let index = items.firstIndex(where: { $0.id == item.id && $0.deletedAt == nil }) else { return }
+        var copy = items[index]
+        let date = now()
         copy.isCompleted.toggle()
-        copy.completedAt = copy.isCompleted ? now() : nil
-        update(copy)
+        copy.completedAt = copy.isCompleted ? date : nil
+        if update(copy), copy.isCompleted {
+            // Completing yesterday's overdue occurrence can make today's occurrence
+            // due immediately; generate it only when its own calendar day has arrived.
+            materializeRecurring(now: date)
+        }
+    }
+
+    /// Creates the next pending item of each repeating series once the new occurrence's
+    /// calendar day arrives. Until then the completed occurrence stays checked off and
+    /// is the only row shown for that series, so checking off never spawns a duplicate.
+    @discardableResult
+    func materializeRecurring(now date: Date? = nil) -> Bool {
+        let current = date ?? now()
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: current)
+        let repeating = items.filter { $0.deletedAt == nil && $0.recurrence != nil }
+        guard !repeating.isEmpty else { return false }
+        var groups: [UUID: [TodoItem]] = [:]
+        for item in repeating {
+            groups[item.seriesID ?? item.id, default: []].append(item)
+        }
+        var nextItems = items
+        var changed = false
+        for (series, group) in groups {
+            // The active occurrence is still open; wait until it is checked off.
+            guard !group.contains(where: { !$0.isCompleted }) else { continue }
+            guard let latest = group.max(by: { lhs, rhs in
+                let left = lhs.dueDate ?? .distantPast
+                let right = rhs.dueDate ?? .distantPast
+                if left != right { return left < right }
+                return lhs.createdAt < rhs.createdAt
+            }) else { continue }
+            guard let successor = latest.nextOccurrenceItem(now: current, calendar: calendar),
+                  let nextDue = successor.dueDate,
+                  calendar.startOfDay(for: nextDue) <= today else { continue }
+            // Only the newest occurrence carries the rule; older ones stay as history.
+            for index in nextItems.indices where nextItems[index].deletedAt == nil
+                && nextItems[index].isCompleted
+                && (nextItems[index].seriesID ?? nextItems[index].id) == series {
+                nextItems[index].recurrence = nil
+                nextItems[index].seriesID = nil
+            }
+            var pending = successor
+            if archive.cloud != nil {
+                pending.cloudOrder = min(-pending.createdAt.timeIntervalSinceReferenceDate,
+                                         (nextItems.first?.cloudOrder ?? 0) - 1)
+            }
+            nextItems.insert(pending, at: 0)
+            changed = true
+        }
+        guard changed else { return false }
+        var updated = archive
+        updated.items = nextItems
+        return commitArchive(updated)
+    }
+    /// Re-reads the database after another process (the MCP helper) wrote to it.
+    func reloadFromDisk() {
+        do {
+            try reload()
+            materializeRecurring()
+            if usesDefaultLocation, archive.cloudEnabled == true { cloudSync.schedule(after: 1) }
+        } catch {
+            self.error = .load(error)
+        }
     }
     func pin(_ item: TodoItem) { var copy = item; copy.isPinned.toggle(); update(copy) }
     /// Moves finished to-dos into the archive with a tombstone so the deletion reaches other

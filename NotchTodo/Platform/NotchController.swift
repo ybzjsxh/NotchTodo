@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: NotchController?
     private var runningApplicationsObservation: NSKeyValueObservation?
     private var reopenOnStart = false
+    private var recurringTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -25,9 +26,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
                 guard try await instance.claim() else { NSApp.terminate(nil); return }
                 AppIconController.apply(AppSettings.shared.appIcon)
+                // The MCP helper writes the same database from another process; reload when it does.
+                DistributedNotificationCenter.default().addObserver(
+                    self, selector: #selector(handleExternalDataChange(_:)), name: .todoDataDidChange,
+                    object: nil, suspensionBehavior: .deliverImmediately
+                )
                 let controller = NotchController(store: store)
                 self.controller = controller
                 controller.start()
+                // A long-running menu-bar app crosses midnight; materialize each repeating
+                // series when its next occurrence's calendar day arrives.
+                let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+                    Task { @MainActor in self?.store.materializeRecurring() }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+                recurringTimer = timer
                 AppUpdateCoordinator.startAutomaticChecks()
                 // Workspace launch notifications exclude menu-bar apps with LSUIElement.
                 runningApplicationsObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial, .new]) { [weak self] _, change in
@@ -54,6 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func handleReopenNotification(_ notification: Notification) {
         reopen()
+    }
+
+    @objc private func handleExternalDataChange(_ notification: Notification) {
+        Task { @MainActor in store.reloadFromDisk() }
     }
 
     private func reopen() {
@@ -122,21 +139,32 @@ final class NotchState: ObservableObject {
     @Published var revealProgress: CGFloat = 0
     @Published var titleReveal: CGFloat = 0
     @Published var showsCurrentTask = false
+    /// When true, the closed-notch title row hangs centered below the camera cutout
+    /// instead of extending to the right of it.
+    @Published var titleBelow = false
+    static let belowTitleRowHeight: CGFloat = 24
     /// The closed notch borrows extra width for the current task. `titleReveal` lets it
     /// grow and shrink with the same spring as the panel instead of snapping the frame.
     /// A wide custom closed width must not make the collapsed panel wider than the
     /// expanded one, or opening it would visibly narrow the surface.
     var titleExtension: CGFloat {
+        guard !titleBelow else { return 0 }
         let room = max(0, expandedWidth - closedWidth)
         return min(120, room) * titleReveal * (1 - progress)
+    }
+    /// Extra height below the notch bar used by the centered-below title placement.
+    var belowTitleExtension: CGFloat {
+        titleBelow ? Self.belowTitleRowHeight * titleReveal * (1 - progress) : 0
     }
     var centeredWidth: CGFloat { closedWidth + (expandedWidth - closedWidth) * progress }
     /// The hover hint grows the whole surface and fades away as the panel opens.
     var revealGrowth: CGFloat { 8 * revealProgress * (1 - progress) }
     var panelWidth: CGFloat { centeredWidth + titleExtension + revealGrowth }
+    /// Height of the top bar around the camera cutout, before any below-notch title row.
+    var barHeight: CGFloat { closedHeight + (cutoutHeight - closedHeight) * progress + revealGrowth }
     /// The header keeps the closed height until the panel is open, then settles at the physical notch.
-    var headerHeight: CGFloat { closedHeight + (cutoutHeight - closedHeight) * progress + revealGrowth }
-    var panelHeight: CGFloat { closedHeight + (expandedHeight - closedHeight) * progress + revealGrowth }
+    var headerHeight: CGFloat { barHeight + belowTitleExtension }
+    var panelHeight: CGFloat { closedHeight + (expandedHeight - closedHeight) * progress + revealGrowth + belowTitleExtension }
 }
 
 @MainActor
@@ -151,6 +179,7 @@ final class NotchController: NSObject {
     private var focusSubscription: AnyCancellable?
     private var widthSubscription: AnyCancellable?
     private var heightModeSubscription: AnyCancellable?
+    private var titlePositionSubscription: AnyCancellable?
     private var shadowSubscription: AnyCancellable?
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
@@ -186,12 +215,24 @@ final class NotchController: NSObject {
         heightModeSubscription = AppSettings.shared.$notchClosedHeightMode.removeDuplicates().sink { [weak self] _ in
             self?.position()
         }
+        state.titleBelow = AppSettings.shared.notchTitlePosition == .below
+        titlePositionSubscription = AppSettings.shared.$notchTitlePosition.removeDuplicates().sink { [weak self] position in
+            guard let self else { return }
+            self.state.titleBelow = position == .below
+            self.applyFrame()
+        }
         shadowSubscription = AppSettings.shared.$notchShadowEnabled.removeDuplicates().sink { [weak self] enabled in
             self?.panel.hasShadow = enabled
         }
-        focusSubscription = store.$archive.map { $0.focus != nil }.removeDuplicates().sink { [weak self] showsTask in
+        // The closed strip shows the focus task when one runs, otherwise the soonest
+        // scheduled to-do, and falls back to the pending count when neither exists.
+        focusSubscription = store.$archive.map { archive in
+            archive.focus != nil || archive.items.contains {
+                $0.deletedAt == nil && !$0.isCompleted && $0.dueDate != nil
+            }
+        }.removeDuplicates().sink { [weak self] showsTitle in
             guard let self else { return }
-            self.state.showsCurrentTask = showsTask
+            self.state.showsCurrentTask = showsTitle
             self.animateTitleReveal()
         }
         panel.orderFrontRegardless()
@@ -538,6 +579,108 @@ final class NotchController: NSObject {
     }
 }
 
+private struct MarqueeTextWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Single-line title that scrolls right-to-left when it is wider than the available
+/// space. Used by the narrow closed-notch strip for long task titles.
+private struct MarqueeText: View {
+    let text: String
+    var font: Font? = nil
+    var height: CGFloat = 15
+    var speed: CGFloat = 24
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var settings = AppSettings.shared
+    @State private var textWidth: CGFloat = 0
+    @State private var startDate = Date()
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = max(geometry.size.width, 1)
+            let overflow = max(0, textWidth - width)
+            let moving = overflow > 0.5 && !reduceMotion && settings.animationsEnabled
+            ZStack(alignment: .leading) {
+                if moving {
+                    TimelineView(PeriodicTimelineSchedule(from: .now, by: 1.0 / 30.0)) { context in
+                        Text(text)
+                            .font(font)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .offset(x: offset(at: context.date, overflow: overflow))
+                    }
+                } else {
+                    Text(text)
+                        .font(font)
+                        .lineLimit(1)
+                        .frame(width: width, alignment: .leading)
+                }
+            }
+            .frame(width: width, height: geometry.size.height, alignment: .leading)
+            .clipped()
+            .background(alignment: .leading) {
+                Text(text)
+                    .font(font)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: MarqueeTextWidthKey.self, value: proxy.size.width)
+                        }
+                    )
+            }
+            .onPreferenceChange(MarqueeTextWidthKey.self) { width in
+                textWidth = width
+            }
+        }
+        .frame(height: height)
+        .onChange(of: text) { startDate = Date() }
+    }
+
+    private func offset(at date: Date, overflow: CGFloat) -> CGFloat {
+        let pause = 1.2
+        let travel = max(1.8, Double(overflow / speed))
+        let cycle = pause + travel + pause
+        let elapsed = date.timeIntervalSince(startDate)
+        let phase = elapsed.truncatingRemainder(dividingBy: cycle)
+        if phase < pause { return 0 }
+        if phase < pause + travel {
+            return -CGFloat((phase - pause) * Double(speed))
+        }
+        return -overflow
+    }
+}
+
+/// Closed-notch strip for the next scheduled to-do: compact time, title and a
+/// countdown that refreshes every half minute while the panel sits collapsed.
+private struct NextUpNotchText: View {
+    let item: TodoItem
+    let due: Date
+    @Environment(\.appLanguage) private var language
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(spacing: 6) {
+                Text(due.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(language.locale)))
+                    .foregroundStyle(Theme.accent)
+                    .monospacedDigit()
+                    .fixedSize()
+                MarqueeText(text: item.title, font: .system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(TodoSchedule.countdownText(from: context.date, to: due, language: language))
+                    .foregroundStyle(Theme.accent)
+                    .monospacedDigit()
+                    .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct NotchView: View {
     @ObservedObject var state: NotchState
     @ObservedObject private var settings = AppSettings.shared
@@ -591,41 +734,91 @@ struct NotchView: View {
 
     private var notchHeader: some View {
         let task = state.expanded ? nil : store.currentTask
+        let nextUp = state.expanded || task != nil ? nil : store.nextUp
+        let below = state.titleBelow && !state.expanded
+        let hasTitle = task != nil || nextUp != nil
+        let symbol = task != nil
+            ? (store.isCurrentTaskPaused ? "pause.circle.fill" : "play.circle.fill")
+            : (nextUp != nil ? "calendar.circle.fill" : "checkmark.circle.fill")
         return Button(action: onToggle) {
-            HStack(spacing: 0) {
-                Image(systemName: task == nil ? "checkmark.circle.fill" : (store.isCurrentTaskPaused ? "pause.circle.fill" : "play.circle.fill"))
-                    .foregroundStyle(Theme.accent)
-                    .padding(.leading, 18)
-                    .frame(width: (state.centeredWidth - state.cutoutWidth) / 2, alignment: .leading)
-                    .accessibilityHidden(true)
-                Color.clear.frame(width: state.cutoutWidth)
-                if let task, let focus = store.archive.focus {
-                    HStack(spacing: 8) {
-                        Text(task.title)
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .allowsTightening(true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        FocusElapsedText(focus: focus, isVisible: true)
-                            .foregroundStyle(Theme.accent)
-                    }
-                    .font(.system(size: 11, weight: .semibold))
-                    .padding(.leading, 10)
-                } else {
-                    Text("\(store.remaining)")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Image(systemName: symbol)
                         .foregroundStyle(Theme.accent)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.leading, 18)
+                        .frame(width: (state.centeredWidth - state.cutoutWidth) / 2, alignment: .leading)
+                        .accessibilityHidden(true)
+                    Color.clear.frame(width: state.cutoutWidth)
+                    if !below {
+                        inlineHeaderTitle(task: task, nextUp: nextUp)
+                    } else if !hasTitle {
+                        Text("\(store.remaining)")
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Theme.accent)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(.trailing, 18)
+                .frame(width: state.panelWidth, height: state.barHeight)
+                if below, hasTitle, state.belowTitleExtension > 0.5 {
+                    belowHeaderTitle(task: task, nextUp: nextUp)
+                        .frame(width: state.panelWidth, height: state.belowTitleExtension)
+                        .opacity(Double(max(0, min(1, state.titleReveal * (1 - state.progress)))))
                 }
             }
-            .padding(.trailing, 18)
-            .frame(width: state.panelWidth, height: state.headerHeight)
+            .frame(width: state.panelWidth, height: state.headerHeight, alignment: .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(task?.title ?? language.text("menu.toggleNotch"))
+        .help(task?.title ?? nextUp?.title ?? language.text("menu.toggleNotch"))
+    }
+
+    @ViewBuilder
+    private func inlineHeaderTitle(task: TodoItem?, nextUp: TodoItem?) -> some View {
+        if let task, let focus = store.archive.focus {
+            HStack(spacing: 8) {
+                MarqueeText(text: task.title, font: .system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                FocusElapsedText(focus: focus, isVisible: true)
+                    .foregroundStyle(Theme.accent)
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .padding(.leading, 10)
+        } else if let nextUp, let due = nextUp.dueDate {
+            NextUpNotchText(item: nextUp, due: due)
+                .font(.system(size: 11, weight: .semibold))
+                .padding(.leading, 10)
+        } else {
+            Text("\(store.remaining)")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Theme.accent)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    @ViewBuilder
+    private func belowHeaderTitle(task: TodoItem?, nextUp: TodoItem?) -> some View {
+        if let task, let focus = store.archive.focus {
+            HStack(spacing: 8) {
+                MarqueeText(text: task.title, font: .system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                FocusElapsedText(focus: focus, isVisible: true)
+                    .foregroundStyle(Theme.accent)
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        } else if let nextUp, let due = nextUp.dueDate {
+            NextUpNotchText(item: nextUp, due: due)
+                .font(.system(size: 11, weight: .semibold))
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        }
     }
 
     private func currentTaskControls(_ task: TodoItem, focus: TodoFocus) -> some View {
