@@ -25,12 +25,12 @@ NotchTodo lives around the MacBook notch: hover to expand a small panel, write a
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src=".github/assets/readme/main-window.gif" alt="Dragging a to-do by its handle to reorder it in the NotchTodo notch panel" width="360"><p align="center"><sub>Drag a handle to reorder</sub></p></td>
-    <td width="50%" align="center"><img src=".github/assets/readme/markdown-preview.gif" alt="Markdown, LaTeX and checklist preview in a note" width="360"><p align="center"><sub>Markdown, LaTeX and checklists, offline</sub></p></td>
+    <td width="50%" align="center"><img src=".github/assets/readme/main-window.gif" alt="Dragging a to-do by its handle to reorder it in the NotchTodo notch panel" width="334"><p align="center"><sub>Drag a handle to reorder</sub></p></td>
+    <td width="50%" align="center"><img src=".github/assets/readme/markdown-preview.gif" alt="Markdown, LaTeX and checklist preview in a note" width="398"><p align="center"><sub>Markdown, LaTeX and checklists, offline</sub></p></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src=".github/assets/readme/ios-focus.png" alt="Focus timer running on iPhone" width="240"><p align="center"><sub>Focus timer on iPhone and iPad</sub></p></td>
-    <td width="50%" align="center"><img src=".github/assets/readme/settings-activity.gif" alt="Switching the accent color in Settings recolors the To-Do Activity heatmap" width="240"><p align="center"><sub>To-Do Activity and accent colors in Settings</sub></p></td>
+    <td width="50%" align="center"><img src=".github/assets/readme/ios-focus.png" alt="Focus timer running on iPhone" width="179"><p align="center"><sub>Focus timer on iPhone and iPad</sub></p></td>
+    <td width="50%" align="center"><img src=".github/assets/readme/settings-activity.gif" alt="Switching the accent color in Settings recolors the To-Do Activity heatmap" width="179"><p align="center"><sub>To-Do Activity and accent colors in Settings</sub></p></td>
   </tr>
 </table>
 
