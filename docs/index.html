@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NotchTodo — Make a little room for what matters</title>
+  <meta name="description" content="NotchTodo lives around the MacBook notch: to-dos, focus timer, Markdown &amp; LaTeX notes, and iCloud or WebDAV sync across Mac, iPhone and iPad.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f5f6f0">
+  <link rel="icon" type="image/png" href="assets/landing/logo.png">
+  <link rel="apple-touch-icon" href="assets/landing/logo.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="NotchTodo">
+  <meta property="og:title" content="NotchTodo — Make a little room for what matters">
+  <meta property="og:description" content="To-dos, focus timer and offline Markdown notes around the MacBook notch — on Mac, iPhone and iPad.">
+  <meta property="og:url" content="https://ybzjsxh.github.io/NotchTodo/">
+  <meta property="og:image" content="https://ybzjsxh.github.io/NotchTodo/assets/landing/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://ybzjsxh.github.io/NotchTodo/assets/landing/og.png">
+  <script>document.documentElement.classList.add('js');</script>
+  <style>
+    /* ===== Tokens ===== */
+    :root {
+      --bg: #f5f6f0;
+      --bg-2: #eef1e5;
+      --card: #ffffff;
+      --ink: #10140d;
+      --ink-2: #394131;
+      --muted: #636e59;
+      --line: rgba(16, 20, 13, .11);
+      --line-soft: rgba(16, 20, 13, .06);
+      --accent: #4c771d;
+      --accent-bright: #9cc861;
+      --leaf: #e0f0c7;
+      --leaf-2: #cdeaa6;
+      --night: #0b0e0a;
+      --night-2: #151a12;
+      --radius: 24px;
+      --max: 1120px;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    }
+
+    /* ===== Base ===== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(760px 520px at 76% 40px, rgba(168, 214, 112, .32), transparent 70%),
+        radial-gradient(640px 460px at 4% 0px, rgba(224, 240, 199, .95), transparent 70%),
+        var(--bg);
+      color: var(--ink);
+      font: 400 17px/1.62 var(--sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+    img { max-width: 100%; }
+    a { color: inherit; }
+    code {
+      font-family: var(--mono);
+      font-size: .86em;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #e9efdd;
+      border: 1px solid rgba(16, 20, 13, .06);
+      color: #2c4012;
+      word-break: break-word;
+    }
+    pre code { background: none; border: 0; padding: 0; border-radius: 0; color: inherit; font-size: inherit; word-break: normal; }
+    ::selection { background: var(--leaf-2); color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+    .skip {
+      position: absolute; left: 16px; top: -60px; z-index: 100;
+      background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px;
+      text-decoration: none; font-size: 14px; transition: top .2s;
+    }
+    .skip:focus { top: 12px; }
+
+    /* ===== Header ===== */
+    .site-header {
+      position: fixed; inset: 0 0 auto 0; z-index: 50;
+      background: rgba(245, 246, 240, .72);
+      -webkit-backdrop-filter: saturate(1.6) blur(18px);
+      backdrop-filter: saturate(1.6) blur(18px);
+      border-bottom: 1px solid transparent;
+      transition: border-color .25s, background .25s;
+    }
+    .site-header.scrolled { border-bottom-color: var(--line-soft); background: rgba(245, 246, 240, .86); }
+    .header-inner {
+      max-width: var(--max); margin: 0 auto; height: 64px; padding: 0 24px;
+      display: flex; align-items: center; gap: 28px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 750; letter-spacing: -.02em; font-size: 17px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; box-shadow: 0 1px 2px rgba(16, 20, 13, .12); }
+    .nav { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+    .nav a {
+      text-decoration: none; font-size: 14.5px; font-weight: 500; color: var(--ink-2);
+      padding: 8px 12px; border-radius: 999px; transition: background .2s, color .2s;
+      white-space: nowrap;
+    }
+    .nav a:hover { background: rgba(16, 20, 13, .05); color: var(--ink); }
+    .header-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .lang { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(16, 20, 13, .06); }
+    .lang button {
+      border: 0; background: transparent; cursor: pointer; padding: 5px 11px; border-radius: 999px;
+      font: 600 12.5px/1.2 var(--sans); color: var(--muted); transition: background .2s, color .2s, box-shadow .2s;
+    }
+    .lang button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(16, 20, 13, .14); }
+    .icon-link {
+      width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+      color: var(--ink-2); text-decoration: none; transition: background .2s, color .2s;
+    }
+    .icon-link:hover { background: rgba(16, 20, 13, .06); color: var(--ink); }
+
+    /* ===== Hero ===== */
+    .hero {
+      position: relative; max-width: var(--max); margin: 0 auto;
+      padding: 148px 24px 92px;
+      display: grid; grid-template-columns: 1.04fr .96fr; gap: 56px; align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 9px; margin: 0;
+      padding: 7px 14px 7px 11px; border-radius: 999px;
+      background: rgba(255, 255, 255, .72); border: 1px solid var(--line-soft);
+      font-size: 13px; font-weight: 600; color: var(--ink-2); letter-spacing: .005em;
+      backdrop-filter: blur(8px);
+    }
+    .eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: #6fa534; box-shadow: 0 0 0 4px rgba(111, 165, 52, .18); }
+    h1 {
+      margin: 22px 0 22px; font-size: clamp(2.65rem, 5.5vw, 4.65rem); line-height: 1.03;
+      letter-spacing: -.042em; font-weight: 800; text-wrap: balance;
+    }
+    h1 em {
+      font-style: normal; color: var(--accent);
+      background: linear-gradient(transparent 80%, var(--leaf-2) 80%);
+      padding: 0 .05em; border-radius: 2px;
+    }
+    .lead { margin: 0; font-size: clamp(1.02rem, 1.25vw, 1.15rem); line-height: 1.68; color: var(--ink-2); max-width: 35em; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      height: 50px; padding: 0 23px; border-radius: 999px; border: 1px solid transparent;
+      font: 650 15.5px/1 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer;
+      transition: transform .2s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+    }
+    .btn svg { flex: none; }
+    .btn-primary {
+      background: #17210f; color: #f4f9ea;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 12px 26px -12px rgba(23, 33, 15, .65);
+    }
+    .btn-primary:hover { background: #223117; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, .14) inset, 0 16px 30px -12px rgba(23, 33, 15, .6); }
+    .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); box-shadow: 0 1px 2px rgba(16, 20, 13, .04); }
+    .btn-ghost:hover { border-color: rgba(16, 20, 13, .22); transform: translateY(-1px); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; padding: 0; list-style: none; }
+    .chips li {
+      font-size: 12.5px; font-weight: 550; color: var(--muted);
+      padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .55);
+      border: 1px solid var(--line-soft);
+    }
+    .hero-media { position: relative; }
+    .hero-media .glow {
+      position: absolute; inset: 8% 4% 4% 4%; z-index: -1; filter: blur(52px);
+      background: radial-gradient(closest-side, rgba(156, 200, 97, .55), rgba(205, 234, 166, .2) 60%, transparent);
+      border-radius: 50%;
+    }
+    .media-card {
+      margin: 0; background: #fff; border: 1px solid var(--line-soft); border-radius: 26px; overflow: hidden;
+      box-shadow: 0 2px 4px rgba(16, 20, 13, .03), 0 30px 60px -28px rgba(35, 54, 14, .38);
+    }
+    .hero-card { padding: 10px; border-radius: 30px; animation: float 7s ease-in-out infinite alternate; }
+    .hero-card img { display: block; width: 100%; height: auto; border-radius: 21px; }
+    @keyframes float { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+    .caption { margin: 14px 0 0; text-align: center; font-size: 13.5px; color: var(--muted); }
+    .caption::before { content: "↑"; display: inline-block; margin-right: 6px; color: var(--accent); transform: rotate(-45deg); }
+
+    /* ===== Sections ===== */
+    .section { max-width: var(--max); margin: 0 auto; padding: 100px 24px; }
+    .section-head { max-width: 720px; margin-bottom: 46px; }
+    .kicker {
+      margin: 0 0 14px; font-size: 12.5px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; color: var(--accent);
+    }
+    h2 {
+      margin: 0; font-size: clamp(2rem, 3.7vw, 3.05rem); line-height: 1.08; letter-spacing: -.035em; font-weight: 800; text-wrap: balance;
+    }
+    .section-sub { margin: 16px 0 0; font-size: 1.07rem; line-height: 1.68; color: var(--muted); max-width: 38em; }
+    h3 { margin: 0; font-size: 1.1rem; line-height: 1.35; letter-spacing: -.012em; font-weight: 700; }
+
+    /* ===== Features ===== */
+    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .feature-card {
+      background: rgba(255, 255, 255, .78); border: 1px solid var(--line-soft); border-radius: 22px;
+      padding: 26px 24px 26px; transition: transform .25s ease, box-shadow .25s ease, background .25s ease;
+    }
+    .feature-card:hover { transform: translateY(-3px); background: #fff; box-shadow: 0 18px 36px -24px rgba(30, 48, 12, .35); }
+    .feature-icon {
+      width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
+      background: var(--leaf); color: #2d4a10; border: 1px solid rgba(45, 74, 16, .08);
+    }
+    .feature-card h3 { margin: 18px 0 8px; }
+    .feature-card p { margin: 0; font-size: .96rem; line-height: 1.68; color: var(--muted); }
+
+    .mcp > *, .band-inner > *, .install-grid > * { min-width: 0; }
+    .mcp {
+      margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px; align-items: center;
+      padding: 32px 34px; border-radius: 24px; color: #eef5e3;
+      background:
+        radial-gradient(520px 280px at 92% 0%, rgba(156, 200, 97, .22), transparent 70%),
+        linear-gradient(135deg, #141d0d, #1f2e13);
+      box-shadow: 0 24px 48px -30px rgba(20, 29, 13, .7);
+    }
+    .mcp .kicker { color: var(--accent-bright); margin-bottom: 10px; }
+    .mcp h3 { color: #fff; font-size: 1.42rem; letter-spacing: -.02em; }
+    .mcp p { margin: 10px 0 0; font-size: .97rem; line-height: 1.7; color: rgba(238, 245, 227, .72); }
+    .mcp code { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .12); color: #dcf0bd; }
+    .mcp-code {
+      margin: 0; padding: 18px 20px; border-radius: 16px; overflow-x: auto;
+      background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .08);
+      font: 500 13px/1.95 var(--mono); color: #cfe3ad;
+    }
+
+    /* ===== Mobile band ===== */
+    .mobile-band {
+      position: relative; overflow: hidden; color: #f1f5ea; padding: 104px 24px;
+      background:
+        radial-gradient(700px 460px at 18% 10%, rgba(122, 164, 66, .22), transparent 65%),
+        radial-gradient(640px 520px at 86% 88%, rgba(156, 200, 97, .12), transparent 70%),
+        var(--night);
+    }
+    .band-inner { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr); gap: 56px; align-items: center; }
+    .mobile-band .kicker { color: var(--accent-bright); }
+    .mobile-band h2 { color: #fbfdf8; }
+    .mobile-band .section-sub { color: rgba(241, 245, 234, .66); }
+    .check-list { list-style: none; margin: 30px 0 0; padding: 0; display: grid; gap: 14px; }
+    .check-list li { display: flex; gap: 13px; align-items: flex-start; font-size: 1rem; line-height: 1.55; color: rgba(241, 245, 234, .9); }
+    .check-list .tick {
+      flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(156, 200, 97, .16); color: var(--accent-bright); border: 1px solid rgba(156, 200, 97, .25);
+    }
+    .phones { display: flex; justify-content: center; align-items: flex-start; gap: 22px; }
+    .phone { margin: 0; width: min(46%, 232px); }
+    .phone:nth-child(2) { transform: translateY(26px); }
+    .phone-frame {
+      border-radius: 30px; overflow: hidden; background: #0f120e;
+      border: 1px solid rgba(255, 255, 255, .1);
+      box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .85), 0 0 0 6px rgba(255, 255, 255, .03);
+    }
+    .phone-frame img { display: block; width: 100%; height: auto; }
+    .phone figcaption { margin-top: 14px; text-align: center; font-size: 13px; color: rgba(241, 245, 234, .56); }
+    .phone:nth-child(2) figcaption { margin-top: 14px; }
+
+    /* ===== Gallery ===== */
+    .gallery-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: stretch; }
+    .gallery-card {
+      display: flex; flex-direction: column; padding: 12px 12px 26px; border-radius: 28px;
+      background: rgba(255, 255, 255, .82); border: 1px solid var(--line-soft);
+      transition: transform .25s ease, box-shadow .25s ease, background .25s ease;
+    }
+    .gallery-card:hover { background: #fff; transform: translateY(-3px); box-shadow: 0 24px 44px -28px rgba(30, 48, 12, .38); }
+    .gallery-card .media-card {
+      flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px;
+      background: linear-gradient(180deg, #fbfcf8, #f2f5ea); border-radius: 20px; box-shadow: none; border: 1px solid var(--line-soft);
+      aspect-ratio: 6 / 5;
+    }
+    .gallery-card .media-card img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 12px; }
+    .gallery-text { padding: 22px 12px 0; }
+    .gallery-text p { margin: 9px 0 0; font-size: .97rem; line-height: 1.68; color: var(--muted); }
+
+    /* ===== Install ===== */
+    .install-grid { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); gap: 48px; align-items: start; }
+    .steps { list-style: none; margin: 30px 0 0; padding: 0; display: grid; gap: 20px; }
+    .steps li { display: grid; grid-template-columns: 32px 1fr; gap: 14px; align-items: start; }
+    .step-num {
+      width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--leaf); color: #2c4610; font-size: 13.5px; font-weight: 750; margin-top: 1px;
+    }
+    .steps strong { display: block; font-weight: 680; font-size: 1.02rem; letter-spacing: -.01em; }
+    .steps .step-desc { display: block; margin-top: 3px; font-size: .95rem; line-height: 1.62; color: var(--muted); }
+    .install-copy .cta-row { margin-top: 28px; }
+    .fineprint { margin: 20px 0 0; font-size: 13.5px; line-height: 1.62; color: var(--muted); }
+    .build-card {
+      border-radius: 24px; overflow: hidden; background: #10150d; color: #e8f0dd;
+      border: 1px solid rgba(255, 255, 255, .07);
+      box-shadow: 0 28px 56px -32px rgba(16, 21, 13, .75);
+    }
+    .build-head {
+      display: flex; align-items: center; gap: 12px; padding: 15px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+      font-size: 13px; font-weight: 600; color: rgba(232, 240, 221, .64); letter-spacing: .01em;
+    }
+    .dots { display: inline-flex; gap: 6px; }
+    .dots i { width: 10px; height: 10px; border-radius: 50%; background: #3a4531; display: block; }
+    .dots i:nth-child(1) { background: #5d7f3a; }
+    .build-card pre { margin: 0; padding: 22px 22px 6px; overflow-x: auto; font: 450 13.5px/1.85 var(--mono); color: #d8e9c0; }
+    .build-card .tok-c { color: #7f9369; }
+    .build-note { margin: 0; padding: 14px 22px 22px; font-size: 13.5px; line-height: 1.68; color: rgba(232, 240, 221, .6); }
+    .build-note code { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .1); color: #d8e9c0; }
+
+    .docs-bar {
+      margin-top: 60px; padding: 24px 26px; border-radius: 22px; background: #fff; border: 1px solid var(--line-soft);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px;
+    }
+    .docs-bar strong { font-size: 15px; font-weight: 700; margin-right: 6px; }
+    .doc-link {
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+      font-size: 13.5px; font-weight: 600; color: var(--ink-2);
+      padding: 8px 14px; border-radius: 999px; background: #f7f9f2; border: 1px solid var(--line);
+      transition: background .2s, border-color .2s, color .2s;
+    }
+    .doc-link svg { opacity: .5; }
+    .doc-link:hover { background: var(--leaf); border-color: transparent; color: #24390c; }
+
+    /* ===== Footer ===== */
+    .site-footer { border-top: 1px solid var(--line-soft); padding: 40px 24px 52px; }
+    .footer-inner {
+      max-width: var(--max); margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 20px 32px;
+    }
+    .footer-brand { display: flex; align-items: center; gap: 12px; }
+    .footer-brand img { width: 34px; height: 34px; border-radius: 9px; display: block; }
+    .footer-brand strong { display: block; font-size: 15.5px; letter-spacing: -.01em; }
+    .footer-brand span { display: block; font-size: 13px; color: var(--muted); }
+    .footer-meta { text-align: right; font-size: 13px; line-height: 1.7; color: var(--muted); }
+    .footer-meta a { color: var(--ink-2); text-decoration: none; font-weight: 600; }
+    .footer-meta a:hover { text-decoration: underline; }
+
+    /* ===== Reveal ===== */
+    .js .reveal { opacity: 0; transform: translateY(22px); transition: opacity .75s cubic-bezier(.2, .7, .2, 1) var(--d, 0s), transform .75s cubic-bezier(.2, .7, .2, 1) var(--d, 0s); }
+    .js .reveal.in { opacity: 1; transform: none; }
+    .phone:nth-child(2).reveal.in { transform: translateY(26px); }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: minmax(0, 1fr); padding-top: 124px; gap: 44px; }
+      .hero-copy { max-width: 640px; }
+      .hero-media { max-width: 520px; margin: 0 auto; width: 100%; }
+      .feature-grid { grid-template-columns: 1fr 1fr; }
+      .mcp { grid-template-columns: minmax(0, 1fr); }
+      .band-inner { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+      .mobile-copy { max-width: 640px; }
+      .phones { max-width: 520px; margin: 0 auto; width: 100%; }
+      .install-grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+      .build-card { max-width: 640px; }
+    }
+    @media (max-width: 900px) {
+      .nav { display: none; }
+    }
+    @media (max-width: 700px) {
+      .section { padding: 76px 20px; }
+      .hero { padding: 112px 20px 68px; }
+      .header-inner { padding: 0 18px; gap: 14px; }
+      .hero-copy { text-align: center; margin: 0 auto; }
+      .eyebrow { margin: 0 auto; }
+      .lead { margin-left: auto; margin-right: auto; }
+      .cta-row, .chips { justify-content: center; }
+      .feature-grid, .gallery-grid { grid-template-columns: 1fr; }
+      .mcp { padding: 26px 22px; }
+      .mobile-band { padding: 80px 20px; }
+      .phones { gap: 14px; }
+      .phone:nth-child(2) { transform: translateY(16px); }
+      .phone:nth-child(2).reveal.in { transform: translateY(16px); }
+      .docs-bar { padding: 20px; margin-top: 44px; }
+      .docs-bar strong { width: 100%; }
+      .footer-meta { text-align: left; }
+      .gallery-card .media-card { aspect-ratio: auto; min-height: 280px; }
+      .build-card pre { white-space: pre-wrap; font-size: 12.5px; }
+    }
+    @media (max-width: 420px) {
+      .btn { width: 100%; }
+      .chips li { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .js .reveal { opacity: 1; transform: none; transition: none; }
+      .hero-card { animation: none; }
+      .btn, .feature-card, .gallery-card { transition: none; }
+      .phone:nth-child(2), .phone:nth-child(2).reveal.in { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+  <!-- ===== Header ===== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top" aria-label="NotchTodo">
+        <img src="assets/landing/logo.png" alt="" width="30" height="30">
+        <span>NotchTodo</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#mobile" data-i18n="nav.mobile">iPhone &amp; iPad</a>
+        <a href="#gallery" data-i18n="nav.gallery">Gallery</a>
+        <a href="#download" data-i18n="nav.download">Download</a>
+        <a href="https://github.com/ybzjsxh/NotchTodo/blob/main/docs/usage.md" data-doc="usage" data-i18n="nav.docs">Docs</a>
+      </nav>
+      <div class="header-actions">
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-set-lang="zh" aria-pressed="false">中文</button>
+        </div>
+        <a class="icon-link" href="https://github.com/ybzjsxh/NotchTodo" aria-label="NotchTodo on GitHub" data-i18n-aria="github.aria">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===== Hero ===== -->
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow reveal">
+          <span class="dot" aria-hidden="true"></span>
+          <span><span data-release-version>v0.20.1</span> · <span data-i18n="hero.badge">macOS 14+ · iOS &amp; iPadOS 17+ · Source-available</span></span>
+        </p>
+        <h1 class="reveal" style="--d:.05s" data-i18n-html="hero.title">Make a little room for <em>what matters.</em></h1>
+        <p class="lead reveal" style="--d:.1s" data-i18n="hero.lead">NotchTodo turns your MacBook's notch into a quiet home for to-dos. Hover to expand, write a task, tick it off or start a focus timer — then pick up the same list on iPhone and iPad. Notes stay sharp offline, and your list syncs through iCloud or your own WebDAV server.</p>
+        <div class="cta-row reveal" style="--d:.15s">
+          <a class="btn btn-primary" href="https://github.com/ybzjsxh/NotchTodo/releases/latest" data-download-link>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <span data-i18n="hero.cta.download">Download for macOS</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/ybzjsxh/NotchTodo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            <span data-i18n="hero.cta.github">View on GitHub</span>
+          </a>
+        </div>
+        <ul class="chips reveal" style="--d:.2s">
+          <li data-i18n="hero.chip1">Universal · Apple Silicon &amp; Intel</li>
+          <li data-i18n="hero.chip2">macOS 14 or later</li>
+          <li data-i18n="hero.chip3">MITNC-1.1 licensed</li>
+        </ul>
+      </div>
+      <div class="hero-media reveal" style="--d:.12s">
+        <div class="glow" aria-hidden="true"></div>
+        <figure class="media-card hero-card">
+          <img src="assets/landing/hero-hover.gif" width="640" height="747" fetchpriority="high" alt="A MacBook shows NotchTodo at the notch; the camera zooms in, the pointer moves to the notch and the panel expands to reveal the to-do list" data-i18n-alt="hero.imgAlt">
+        </figure>
+        <p class="caption" data-i18n="hero.caption">Hover the notch — the panel unfolds.</p>
+      </div>
+    </section>
+
+    <!-- ===== Features ===== -->
+    <section class="section" id="features">
+      <header class="section-head reveal">
+        <p class="kicker" data-i18n="features.kicker">Features</p>
+        <h2 data-i18n="features.title">Everything fits in the notch.</h2>
+        <p class="section-sub" data-i18n="features.sub">A small panel that stays out of the way — until you need it.</p>
+      </header>
+      <div class="feature-grid">
+        <article class="feature-card reveal">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a3 3 0 0 1 3-3h3.6a1 1 0 0 1 .9.55l.6 1.2a1 1 0 0 0 1.8 0l.6-1.2a1 1 0 0 1 .9-.55H18a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path d="M8 18.5h8"/></svg>
+          </div>
+          <h3 data-i18n="f1.title">The notch panel</h3>
+          <p data-i18n-html="f1.body">Hover to expand, <code>⌘⇧Space</code> to toggle, click to pin. Displays without a notch get a tidy top capsule. Swipe a row to pin or delete, or drag the left handle to reorder.</p>
+        </article>
+        <article class="feature-card reveal" style="--d:.05s">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8"/><path d="M9.5 2.5h5"/><path d="M12 2.5V6"/></svg>
+          </div>
+          <h3 data-i18n="f2.title">Focus timer</h3>
+          <p data-i18n-html="f2.body">Start a task from a row's menu. The collapsed notch keeps the current task and elapsed time in view, and the panel can pause, switch or end focus. Elapsed time adds up on each to-do.</p>
+        </article>
+        <article class="feature-card reveal" style="--d:.1s">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 17.8h.01M12 17.8h.01"/></svg>
+          </div>
+          <h3 data-i18n="f3.title">Due dates &amp; repeats</h3>
+          <p data-i18n-html="f3.body">Quick add understands natural language — today, tomorrow, weekdays, <code>9:30</code>, 明天, 下周三, 下午六点 — and repeat rules like 每天 or weekdays. The closed notch counts down to the next scheduled task.</p>
+        </article>
+        <article class="feature-card reveal">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+          </div>
+          <h3 data-i18n="f4.title">Notes that hold more</h3>
+          <p data-i18n-html="f4.body">Markdown, tables, LaTeX formulas and checkable <code>- [ ]</code> subtasks, plus images from files or the clipboard. Native offline preview, with a bundled WebKit / KaTeX preview for complex formulas.</p>
+        </article>
+        <article class="feature-card reveal" style="--d:.05s">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
+          </div>
+          <h3 data-i18n="f5.title">Sync your way</h3>
+          <p data-i18n-html="f5.body">Optional iCloud (CloudKit) or a self-hosted WebDAV server. Notes, images, pins, completion state and manual order travel together; concurrently edited notes keep a conflict copy.</p>
+        </article>
+        <article class="feature-card reveal" style="--d:.1s">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h9M19 7.5h1M4 16.5h1M11 16.5h9"/><circle cx="16" cy="7.5" r="2.4"/><circle cx="8" cy="16.5" r="2.4"/></svg>
+          </div>
+          <h3 data-i18n="f6.title">Make it yours</h3>
+          <p data-i18n-html="f6.body">Five accent colors or your own hex, light and dark appearance, four app icons, a completion sound, and an English or Simplified Chinese interface.</p>
+        </article>
+      </div>
+
+      <aside class="mcp reveal" aria-label="Local MCP server">
+        <div>
+          <p class="kicker">MCP</p>
+          <h3 data-i18n="mcp.title">Your to-dos, available to local tools.</h3>
+          <p data-i18n-html="mcp.body">Launch the app with <code>NotchTodo --mcp</code> to expose a local stdio MCP server. Reads and writes share the same SQLite database, and the running app reloads the moment an external tool makes a change.</p>
+        </div>
+        <pre class="mcp-code" aria-label="MCP tools"><code>todo_list   todo_add   todo_complete
+todo_update todo_delete todo_next</code></pre>
+      </aside>
+    </section>
+
+    <!-- ===== iPhone & iPad band ===== -->
+    <section class="mobile-band" id="mobile">
+      <div class="band-inner">
+        <div class="mobile-copy reveal">
+          <p class="kicker" data-i18n="mobile.kicker">iPhone &amp; iPad</p>
+          <h2 data-i18n="mobile.title">The same list, in your pocket.</h2>
+          <p class="section-sub" data-i18n="mobile.sub">The iPhone and iPad app shares the list, editor and previews with the Mac. Swipe to pin or delete, run focus from a row's menu, and follow along from the Dynamic Island and Lock Screen.</p>
+          <ul class="check-list">
+            <li><span class="tick" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-i18n="mobile.li1">Live Activity on the Dynamic Island and Lock Screen</span></li>
+            <li><span class="tick" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-i18n="mobile.li2">Check off to-dos and control focus right from the Lock Screen</span></li>
+            <li><span class="tick" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-i18n="mobile.li3">12-week To-Do Activity heatmap at a glance</span></li>
+            <li><span class="tick" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-i18n="mobile.li4">Five accent colors, four app icons and a bundled completion sound</span></li>
+          </ul>
+        </div>
+        <div class="phones reveal" style="--d:.1s">
+          <figure class="phone">
+            <div class="phone-frame">
+              <img src="assets/landing/ios-focus.png" width="478" height="1040" loading="lazy" alt="Focus timer running on iPhone" data-i18n-alt="mobile.imgAlt1">
+            </div>
+            <figcaption data-i18n="mobile.cap1">Focus timer on iPhone</figcaption>
+          </figure>
+          <figure class="phone">
+            <div class="phone-frame">
+              <img src="assets/landing/settings-activity.gif" width="402" height="874" loading="lazy" alt="Switching the accent color in Settings recolors the To-Do Activity heatmap" data-i18n-alt="mobile.imgAlt2">
+            </div>
+            <figcaption data-i18n="mobile.cap2">To-Do Activity and accent colors</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Gallery ===== -->
+    <section class="section" id="gallery">
+      <header class="section-head reveal">
+        <p class="kicker" data-i18n="gallery.kicker">Gallery</p>
+        <h2 data-i18n="gallery.title">Small at the notch. Thoughtful everywhere else.</h2>
+        <p class="section-sub" data-i18n="gallery.sub">A closer look at the interactions that make NotchTodo feel at home on your Mac.</p>
+      </header>
+      <div class="gallery-grid">
+        <article class="gallery-card reveal">
+          <figure class="media-card">
+            <img src="assets/landing/main-window.gif" width="640" height="747" loading="lazy" alt="Dragging a to-do by its handle to reorder it in the NotchTodo notch panel" data-i18n-alt="g1.alt">
+          </figure>
+          <div class="gallery-text">
+            <h3 data-i18n="g1.title">Drag a handle to reorder</h3>
+            <p data-i18n="g1.body">Hold the handle on the left edge of any row and drop it where it belongs. Swipe a row to pin or delete; finished to-dos gather in a calm archive, grouped by month.</p>
+          </div>
+        </article>
+        <article class="gallery-card reveal" style="--d:.08s">
+          <figure class="media-card">
+            <img src="assets/landing/markdown-preview.gif" width="640" height="627" loading="lazy" alt="Markdown, LaTeX and checklist preview in a note" data-i18n-alt="g2.alt">
+          </figure>
+          <div class="gallery-text">
+            <h3 data-i18n="g2.title">Markdown, formulas and checklists — offline</h3>
+            <p data-i18n="g2.body">Headings, tables, code, LaTeX formulas and checkable subtasks render natively without a network connection. Tick subtasks right in the preview, and the main list shows progress like 2/5.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== Install ===== -->
+    <section class="section" id="download">
+      <div class="install-grid">
+        <div class="install-copy reveal">
+          <p class="kicker" data-i18n="install.kicker">Install</p>
+          <h2 data-i18n="install.title">Up and running in a minute.</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-num" aria-hidden="true">1</span>
+              <div>
+                <strong data-i18n="install.s1t">Download the latest DMG</strong>
+                <span class="step-desc" data-i18n="install.s1b">A universal build for Apple Silicon and Intel, for macOS 14 or later.</span>
+              </div>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">2</span>
+              <div>
+                <strong data-i18n="install.s2t">Drag NotchTodo into Applications</strong>
+                <span class="step-desc" data-i18n="install.s2b">Launch it from Applications or Spotlight. There is no App Store release yet.</span>
+              </div>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">3</span>
+              <div>
+                <strong data-i18n="install.s3t">First launch blocked?</strong>
+                <span class="step-desc" data-i18n="install.s3b">The build is ad-hoc signed. Open System Settings → Privacy &amp; Security and choose “Open Anyway” after confirming where the installer came from.</span>
+              </div>
+            </li>
+          </ol>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/ybzjsxh/NotchTodo/releases/latest" data-download-link>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+              <span data-i18n="hero.cta.download">Download for macOS</span>
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/ybzjsxh/NotchTodo/releases" data-i18n="install.cta.releases">All releases</a>
+          </div>
+          <p class="fineprint" data-i18n="install.note">NotchTodo checks GitHub Releases for updates automatically (once a day at most) and lets you check manually in Settings → About.</p>
+        </div>
+        <div class="build-card reveal" style="--d:.08s">
+          <div class="build-head">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span data-i18n="build.title">Build from source</span>
+          </div>
+          <pre><code>git clone https://github.com/ybzjsxh/NotchTodo.git
+cd NotchTodo
+./scripts/run.sh          <span class="tok-c"># build &amp; run on Mac</span>
+./scripts/build.sh ios    <span class="tok-c"># build for the iOS simulator</span>
+./scripts/test.sh         <span class="tok-c"># run the core test suite</span></code></pre>
+          <p class="build-note" data-i18n-html="build.note">Requires Xcode 26.3 or later and the Swift 6.2 toolchain. The first build downloads Swift packages; the app runs offline afterwards. To sign with your own team, copy <code>.env.example</code> to <code>.env</code> and fill in your identifiers.</p>
+        </div>
+      </div>
+
+      <div class="docs-bar reveal">
+        <strong data-i18n="docs.title">Read the docs</strong>
+        <a class="doc-link" data-doc="usage" href="https://github.com/ybzjsxh/NotchTodo/blob/main/docs/usage.md"><span data-i18n="doc.usage">Usage</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+        <a class="doc-link" data-doc="sync" href="https://github.com/ybzjsxh/NotchTodo/blob/main/docs/sync.md"><span data-i18n="doc.sync">Sync</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+        <a class="doc-link" data-doc="building" href="https://github.com/ybzjsxh/NotchTodo/blob/main/docs/building.md"><span data-i18n="doc.building">Building &amp; testing</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+        <a class="doc-link" data-doc="versioning" href="https://github.com/ybzjsxh/NotchTodo/blob/main/docs/versioning.md"><span data-i18n="doc.versioning">Versioning</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+        <a class="doc-link" data-doc="changelog" href="https://github.com/ybzjsxh/NotchTodo/blob/main/CHANGELOG.md"><span data-i18n="doc.changelog">Changelog</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+        <a class="doc-link" data-doc="license" href="https://github.com/ybzjsxh/NotchTodo/blob/main/LICENSE"><span data-i18n="doc.license">License</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Footer ===== -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="assets/landing/logo.png" alt="" width="34" height="34">
+        <div>
+          <strong>NotchTodo</strong>
+          <span data-i18n="footer.tag">Make a little room for what matters.</span>
+        </div>
+      </div>
+      <div class="footer-meta">
+        <div data-i18n-html="footer.meta">Source-available under MITNC-1.1 · Inspiration: <a href="https://github.com/Ebullioscopic/Atoll" rel="noopener">Atoll</a> · Made with SwiftUI</div>
+        <div><a href="https://github.com/ybzjsxh/NotchTodo" rel="noopener">github.com/ybzjsxh/NotchTodo</a> · <span data-i18n="footer.rights">© 2026 NotchTodo</span></div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var REPO = 'ybzjsxh/NotchTodo';
+      var DOC_PATHS = {
+        en: {
+          usage: 'docs/usage.md',
+          sync: 'docs/sync.md',
+          building: 'docs/building.md',
+          versioning: 'docs/versioning.md',
+          changelog: 'CHANGELOG.md',
+          license: 'LICENSE'
+        },
+        zh: {
+          usage: 'docs/zh-CN/usage.md',
+          sync: 'docs/zh-CN/sync.md',
+          building: 'docs/zh-CN/building.md',
+          versioning: 'docs/zh-CN/versioning.md',
+          changelog: 'CHANGELOG.zh-CN.md',
+          license: 'LICENSE'
+        }
+      };
+
+      var I18N = {
+        en: {
+          'meta.title': 'NotchTodo — Make a little room for what matters',
+          'meta.desc': 'NotchTodo lives around the MacBook notch: to-dos, focus timer, Markdown & LaTeX notes, and iCloud or WebDAV sync across Mac, iPhone and iPad.',
+          'skip': 'Skip to content',
+          'github.aria': 'NotchTodo on GitHub',
+          'nav.features': 'Features',
+          'nav.mobile': 'iPhone & iPad',
+          'nav.gallery': 'Gallery',
+          'nav.download': 'Download',
+          'nav.docs': 'Docs',
+          'hero.badge': 'macOS 14+ · iOS & iPadOS 17+ · Source-available',
+          'hero.title': 'Make a little room for <em>what matters.</em>',
+          'hero.lead': "NotchTodo turns your MacBook's notch into a quiet home for to-dos. Hover to expand, write a task, tick it off or start a focus timer — then pick up the same list on iPhone and iPad. Notes stay sharp offline, and your list syncs through iCloud or your own WebDAV server.",
+          'hero.cta.download': 'Download for macOS',
+          'hero.cta.github': 'View on GitHub',
+          'hero.chip1': 'Universal · Apple Silicon & Intel',
+          'hero.chip2': 'macOS 14 or later',
+          'hero.chip3': 'MITNC-1.1 licensed',
+          'hero.imgAlt': 'A MacBook shows NotchTodo at the notch; the camera zooms in, the pointer moves to the notch and the panel expands to reveal the to-do list',
+          'hero.caption': 'Hover the notch — the panel unfolds.',
+          'features.kicker': 'Features',
+          'features.title': 'Everything fits in the notch.',
+          'features.sub': 'A small panel that stays out of the way — until you need it.',
+          'f1.title': 'The notch panel',
+          'f1.body': "Hover to expand, <code>⌘⇧Space</code> to toggle, click to pin. Displays without a notch get a tidy top capsule. Swipe a row to pin or delete, or drag the left handle to reorder.",
+          'f2.title': 'Focus timer',
+          'f2.body': "Start a task from a row's menu. The collapsed notch keeps the current task and elapsed time in view, and the panel can pause, switch or end focus. Elapsed time adds up on each to-do.",
+          'f3.title': 'Due dates & repeats',
+          'f3.body': 'Quick add understands natural language — today, tomorrow, weekdays, <code>9:30</code>, 明天, 下周三, 下午六点 — and repeat rules like 每天 or weekdays. The closed notch counts down to the next scheduled task.',
+          'f4.title': 'Notes that hold more',
+          'f4.body': 'Markdown, tables, LaTeX formulas and checkable <code>- [ ]</code> subtasks, plus images from files or the clipboard. Native offline preview, with a bundled WebKit / KaTeX preview for complex formulas.',
+          'f5.title': 'Sync your way',
+          'f5.body': 'Optional iCloud (CloudKit) or a self-hosted WebDAV server. Notes, images, pins, completion state and manual order travel together; concurrently edited notes keep a conflict copy.',
+          'f6.title': 'Make it yours',
+          'f6.body': 'Five accent colors or your own hex, light and dark appearance, four app icons, a completion sound, and an English or Simplified Chinese interface.',
+          'mcp.title': 'Your to-dos, available to local tools.',
+          'mcp.body': 'Launch the app with <code>NotchTodo --mcp</code> to expose a local stdio MCP server. Reads and writes share the same SQLite database, and the running app reloads the moment an external tool makes a change.',
+          'mobile.kicker': 'iPhone & iPad',
+          'mobile.title': 'The same list, in your pocket.',
+          'mobile.sub': "The iPhone and iPad app shares the list, editor and previews with the Mac. Swipe to pin or delete, run focus from a row's menu, and follow along from the Dynamic Island and Lock Screen.",
+          'mobile.li1': 'Live Activity on the Dynamic Island and Lock Screen',
+          'mobile.li2': 'Check off to-dos and control focus right from the Lock Screen',
+          'mobile.li3': '12-week To-Do Activity heatmap at a glance',
+          'mobile.li4': 'Five accent colors, four app icons and a bundled completion sound',
+          'mobile.imgAlt1': 'Focus timer running on iPhone',
+          'mobile.imgAlt2': 'Switching the accent color in Settings recolors the To-Do Activity heatmap',
+          'mobile.cap1': 'Focus timer on iPhone',
+          'mobile.cap2': 'To-Do Activity and accent colors',
+          'gallery.kicker': 'Gallery',
+          'gallery.title': 'Small at the notch. Thoughtful everywhere else.',
+          'gallery.sub': 'A closer look at the interactions that make NotchTodo feel at home on your Mac.',
+          'g1.title': 'Drag a handle to reorder',
+          'g1.body': 'Hold the handle on the left edge of any row and drop it where it belongs. Swipe a row to pin or delete; finished to-dos gather in a calm archive, grouped by month.',
+          'g1.alt': 'Dragging a to-do by its handle to reorder it in the NotchTodo notch panel',
+          'g2.title': 'Markdown, formulas and checklists — offline',
+          'g2.body': 'Headings, tables, code, LaTeX formulas and checkable subtasks render natively without a network connection. Tick subtasks right in the preview, and the main list shows progress like 2/5.',
+          'g2.alt': 'Markdown, LaTeX and checklist preview in a note',
+          'install.kicker': 'Install',
+          'install.title': 'Up and running in a minute.',
+          'install.s1t': 'Download the latest DMG',
+          'install.s1b': 'A universal build for Apple Silicon and Intel, for macOS 14 or later.',
+          'install.s2t': 'Drag NotchTodo into Applications',
+          'install.s2b': 'Launch it from Applications or Spotlight. There is no App Store release yet.',
+          'install.s3t': 'First launch blocked?',
+          'install.s3b': 'The build is ad-hoc signed. Open System Settings → Privacy & Security and choose “Open Anyway” after confirming where the installer came from.',
+          'install.cta.releases': 'All releases',
+          'install.note': 'NotchTodo checks GitHub Releases for updates automatically (once a day at most) and lets you check manually in Settings → About.',
+          'build.title': 'Build from source',
+          'build.note': 'Requires Xcode 26.3 or later and the Swift 6.2 toolchain. The first build downloads Swift packages; the app runs offline afterwards. To sign with your own team, copy <code>.env.example</code> to <code>.env</code> and fill in your identifiers.',
+          'docs.title': 'Read the docs',
+          'doc.usage': 'Usage',
+          'doc.sync': 'Sync',
+          'doc.building': 'Building & testing',
+          'doc.versioning': 'Versioning',
+          'doc.changelog': 'Changelog',
+          'doc.license': 'License',
+          'footer.tag': 'Make a little room for what matters.',
+          'footer.meta': 'Source-available under MITNC-1.1 · Inspiration: <a href="https://github.com/Ebullioscopic/Atoll" rel="noopener">Atoll</a> · Made with SwiftUI',
+          'footer.rights': '© 2026 NotchTodo'
+        },
+        zh: {
+          'meta.title': 'NotchTodo — 留一点空间，给重要的事',
+          'meta.desc': 'NotchTodo 把待办放进 MacBook 的刘海：待办、专注计时、Markdown 与 LaTeX 笔记，并通过 iCloud 或 WebDAV 在 Mac、iPhone 与 iPad 之间同步。',
+          'skip': '跳到正文',
+          'github.aria': '在 GitHub 查看 NotchTodo',
+          'nav.features': '功能',
+          'nav.mobile': 'iPhone 与 iPad',
+          'nav.gallery': '图库',
+          'nav.download': '下载',
+          'nav.docs': '文档',
+          'hero.badge': 'macOS 14+ · iOS 与 iPadOS 17+ · 源码可用',
+          'hero.title': '留一点空间，给<em>重要的事。</em>',
+          'hero.lead': 'NotchTodo 把 MacBook 的刘海变成待办的小天地：鼠标移入即展开，写下待办、勾选完成，或开始一段专注计时；同一份列表还能在 iPhone 和 iPad 上继续使用。笔记离线也能完整渲染，待办可通过 iCloud 或自建 WebDAV 同步。',
+          'hero.cta.download': '下载 macOS 版',
+          'hero.cta.github': '在 GitHub 查看源码',
+          'hero.chip1': '通用 · 支持 Apple Silicon 与 Intel',
+          'hero.chip2': 'macOS 14 及以上',
+          'hero.chip3': 'MITNC-1.1 许可',
+          'hero.imgAlt': 'MacBook 上的 NotchTodo 在刘海处显示下一件待办；镜头拉近，鼠标移到刘海并展开待办面板',
+          'hero.caption': '鼠标移到刘海，面板自然展开。',
+          'features.kicker': '功能',
+          'features.title': '都装进刘海这一小块。',
+          'features.sub': '平时安静地待在一旁，需要时刚好在手边。',
+          'f1.title': '刘海面板',
+          'f1.body': '悬停展开，<code>⌘⇧Space</code> 展开或收起，点击固定。没有刘海的显示器会得到一个利落的顶部胶囊。在待办行上横滑可置顶或删除，按住最左侧手柄可拖动排序。',
+          'f2.title': '专注计时',
+          'f2.body': '在待办行菜单里开始任务。刘海收起时仍显示当前任务和用时，展开后可暂停、切换或结束专注，用时累计到每条待办。',
+          'f3.title': '截止日期与重复',
+          'f3.body': '快速添加能听懂自然语言：今天、明天、周三、<code>9:30</code>、明天下午六点，以及「每天」「工作日」这样的重复规则。刘海收起时会倒计时下一件日程。',
+          'f4.title': '笔记不止于文字',
+          'f4.body': '支持 Markdown、表格、LaTeX 公式和可勾选的 <code>- [ ]</code> 子任务，还能从文件插入或从剪贴板粘贴图片。默认原生离线预览，复杂公式可切换到随应用打包的 WebKit / KaTeX 预览。',
+          'f5.title': '按你的方式同步',
+          'f5.body': '可选 iCloud（CloudKit）或自建 WebDAV 服务器。笔记、图片、置顶、完成状态与手动排序一起同步；同时编辑的笔记会保留冲突副本。',
+          'f6.title': '随心定制',
+          'f6.body': '五种主题色或自定义十六进制色值、浅色与深色外观、四种应用图标、完成音效，以及英文或简体中文界面。',
+          'mcp.title': '让本地工具也能用你的待办。',
+          'mcp.body': '使用 <code>NotchTodo --mcp</code> 启动应用即可获得本地 stdio MCP 服务。读写共用同一个 SQLite 数据库，外部工具一有改动，正在运行的应用会立即刷新。',
+          'mobile.kicker': 'iPhone 与 iPad',
+          'mobile.title': '同一份列表，也装进口袋。',
+          'mobile.sub': 'iPhone 和 iPad 应用与 Mac 共用列表、编辑器和预览。横滑置顶或删除，从待办行菜单开始专注，并通过灵动岛和锁定屏幕随时跟进。',
+          'mobile.li1': '灵动岛与锁定屏幕上的实时活动',
+          'mobile.li2': '直接在锁定屏幕勾选待办、控制专注',
+          'mobile.li3': '一眼看清最近 12 周的待办活跃度热力图',
+          'mobile.li4': '五种主题色、四种应用图标与内置完成音效',
+          'mobile.imgAlt1': 'iPhone 上的专注计时',
+          'mobile.imgAlt2': '在设置里切换主题色，待办活跃度热力图随之变色',
+          'mobile.cap1': 'iPhone 上的专注计时',
+          'mobile.cap2': '待办活跃度与主题色',
+          'gallery.kicker': '图库',
+          'gallery.title': '在刘海处很小，在细节里很用心。',
+          'gallery.sub': '近距离看看这些让 NotchTodo 融入 Mac 的交互。',
+          'g1.title': '拖动手柄，调整顺序',
+          'g1.body': '按住任意待办行左侧的手柄，拖到目标位置松开即可。横滑待办行可以置顶或删除；已完成的待办按月归档，安静地收在一处。',
+          'g1.alt': '在 NotchTodo 刘海面板中拖动待办左侧手柄调整顺序',
+          'g2.title': '离线渲染 Markdown、公式与清单',
+          'g2.body': '标题、表格、代码、LaTeX 公式与可勾选子任务无需联网即可原生渲染。在预览中直接勾选子任务，主列表会显示类似 2/5 的进度。',
+          'g2.alt': '笔记中的 Markdown、公式与子任务预览',
+          'install.kicker': '安装',
+          'install.title': '一分钟就能用上。',
+          'install.s1t': '下载最新的 DMG',
+          'install.s1b': '同时包含 Apple Silicon 与 Intel 版本的通用安装包，适用于 macOS 14 及以上。',
+          'install.s2t': '把 NotchTodo 拖进「应用程序」',
+          'install.s2b': '从「应用程序」或聚焦搜索启动。暂未上架 App Store。',
+          'install.s3t': '首次打开被拦截？',
+          'install.s3b': '默认使用临时签名。确认安装包来源后，前往 系统设置 → 隐私与安全性 选择「仍要打开」。',
+          'install.cta.releases': '所有版本',
+          'install.note': 'NotchTodo 会自动检查 GitHub Releases 更新（每天最多一次），也可以在 设置 → 关于 中手动检查。',
+          'build.title': '从源码构建',
+          'build.note': '需要 Xcode 26.3 及以上和 Swift 6.2 工具链。首次构建会下载 Swift 包，之后可离线运行。要用自己的团队签名，请复制 <code>.env.example</code> 为 <code>.env</code> 并填写标识符。',
+          'docs.title': '阅读文档',
+          'doc.usage': '使用',
+          'doc.sync': '同步',
+          'doc.building': '构建与测试',
+          'doc.versioning': '版本管理',
+          'doc.changelog': '更新日志',
+          'doc.license': '许可证',
+          'footer.tag': '留一点空间，给重要的事。',
+          'footer.meta': '基于 MITNC-1.1 源码可用 · 灵感来自 <a href="https://github.com/Ebullioscopic/Atoll" rel="noopener">Atoll</a> · 使用 SwiftUI 构建',
+          'footer.rights': '© 2026 NotchTodo'
+        }
+      };
+
+      var root = document.documentElement;
+      var lang = 'en';
+      try {
+        var saved = localStorage.getItem('notchtodo-lang');
+        if (saved === 'en' || saved === 'zh') {
+          lang = saved;
+        } else if ((navigator.language || '').toLowerCase().indexOf('zh') === 0) {
+          lang = 'zh';
+        }
+      } catch (e) {}
+
+      function applyLang(next, persist) {
+        lang = I18N[next] ? next : 'en';
+        var dict = I18N[lang];
+        root.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        root.setAttribute('data-lang', lang);
+        document.title = dict['meta.title'];
+        var desc = document.querySelector('meta[name="description"]');
+        if (desc) desc.setAttribute('content', dict['meta.desc']);
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n');
+          if (dict[key] != null) el.textContent = dict[key];
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n-html');
+          if (dict[key] != null) el.innerHTML = dict[key];
+        });
+        document.querySelectorAll('[data-i18n-alt]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n-alt');
+          if (dict[key] != null) el.setAttribute('alt', dict[key]);
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n-aria');
+          if (dict[key] != null) el.setAttribute('aria-label', dict[key]);
+        });
+        document.querySelectorAll('[data-set-lang]').forEach(function (btn) {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-lang') === lang));
+        });
+        document.querySelectorAll('a[data-doc]').forEach(function (a) {
+          var path = DOC_PATHS[lang][a.getAttribute('data-doc')];
+          if (path) a.href = 'https://github.com/' + REPO + '/blob/main/' + path;
+        });
+        if (persist) {
+          try { localStorage.setItem('notchtodo-lang', lang); } catch (e) {}
+        }
+      }
+
+      document.querySelectorAll('[data-set-lang]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyLang(btn.getAttribute('data-set-lang'), true);
+        });
+      });
+      applyLang(lang, false);
+
+      // Header border on scroll
+      var header = document.querySelector('.site-header');
+      var onScroll = function () {
+        if (header) header.classList.toggle('scrolled', window.scrollY > 8);
+      };
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
+
+      // Reveal on scroll
+      var revealEls = document.querySelectorAll('.reveal');
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if ('IntersectionObserver' in window && !reduceMotion) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.1, rootMargin: '0px 0px -6% 0px' });
+        revealEls.forEach(function (el) { io.observe(el); });
+      } else {
+        revealEls.forEach(function (el) { el.classList.add('in'); });
+      }
+
+      // Latest release version and direct DMG link, with a static fallback.
+      fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json' }
+      }).then(function (res) {
+        return res.ok ? res.json() : null;
+      }).then(function (data) {
+        if (!data || data.draft || data.prerelease) return;
+        if (data.tag_name) {
+          document.querySelectorAll('[data-release-version]').forEach(function (el) {
+            el.textContent = data.tag_name;
+          });
+        }
+        var dmg = (data.assets || []).filter(function (asset) {
+          return /\.dmg$/i.test(asset.name || '') && asset.browser_download_url;
+        })[0];
+        if (dmg) {
+          document.querySelectorAll('[data-download-link]').forEach(function (a) {
+            a.href = dmg.browser_download_url;
+          });
+        }
+      }).catch(function () {});
+    })();
+  </script>
+</body>
+</html>

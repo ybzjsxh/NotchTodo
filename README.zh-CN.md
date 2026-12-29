@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a>
+  <a href="README.md">English</a> · <a href="https://ybzjsxh.github.io/NotchTodo/">官网</a>
 </p>
 
 <p align="center">

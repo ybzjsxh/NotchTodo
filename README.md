@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="https://ybzjsxh.github.io/NotchTodo/">Website</a> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
